@@ -1,0 +1,48 @@
+from config import *
+
+def clamp(v, lo, hi):
+    return max(lo, min(v, hi))
+
+class GameState:
+    def __init__(self):
+        self.player = dict(x=MAP_WIDTH/2,y=MAP_HEIGHT/2,prev_x=MAP_WIDTH/2,prev_y=MAP_HEIGHT/2,radius=PLAYER_RADIUS,speed=PLAYER_SPEED,hp=PLAYER_MAX_HP,max_hp=PLAYER_MAX_HP,damage_timer=0.,level=1,xp=0.)
+        self.enemies = []
+        self.projectiles = []
+        self.xp_gems = []
+        self.next_uid = 0
+        self.kills = 0
+        self.main_weapon = {}
+        self.pending_upgrades = 0
+        self.upgrade_choices = []
+        self.passive_upgrades = {}
+        self.auxiliary_upgrades = {}
+        self.show_range = False
+        self.attack_enabled = True
+        self.camera = dict(x=0.,y=0.)
+        self.render_camera = self.camera.copy()
+        self.cell_size = SPATIAL_CELL_SIZE
+        self.collision_mode = "center"
+        self.show_hitboxes = False
+        self.debug = {}
+        self.resize(WINDOW_WIDTH, WINDOW_HEIGHT)
+
+    def resize(self,w,h):
+        self.width,self.height = w,h
+        self.scale = h/BASE_VIEW_HEIGHT
+        self.view_width,self.view_height = w/self.scale,BASE_VIEW_HEIGHT
+        self.update_camera()
+
+    def camera_at(self,x,y):
+        def axis(p,view,extent):
+            return (extent-view)/2 if view>=extent else clamp(p-view/2,0,extent-view)
+        return dict(x=axis(x,self.view_width,MAP_WIDTH),y=axis(y,self.view_height,MAP_HEIGHT))
+
+    def update_camera(self):
+        self.camera = self.camera_at(self.player['x'],self.player['y'])
+
+    def snapshot_positions(self):
+        for e in [self.player,*self.enemies,*self.projectiles,*self.xp_gems]:
+            e['prev_x'],e['prev_y']=e['x'],e['y']
+
+    def reset_debug(self):
+        self.debug = dict(active=0,far=0,visible=0,checks=0,contacts=0,duplicates=0,cells=0,entries=0,density=0)
