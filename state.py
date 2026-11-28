@@ -1,4 +1,5 @@
 from config import *
+import random
 
 def clamp(v, lo, hi):
     return max(lo, min(v, hi))
@@ -11,6 +12,14 @@ class GameState:
         self.xp_gems = []
         self.next_uid = 0
         self.kills = 0
+        self.elapsed_ticks = 0
+        self.spawn_credit = 0.
+        self.spawn_enabled = True
+        self.spawn_rng = random.Random()
+        self.damage_texts = []
+        self.show_damage_text = True
+        self.show_enemy_hp = True
+        self.show_hit_flash = True
         self.main_weapon = {}
         self.pending_upgrades = 0
         self.upgrade_choices = []

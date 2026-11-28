@@ -3,7 +3,7 @@ from collections import deque
 from config import *
 from entities import update_player,update_enemies,update_damage
 import collision
-import weapons, projectiles, experience
+import weapons, projectiles, experience, spawner, effects
 
 class Simulation:
     def __init__(self,s,p):
@@ -22,6 +22,9 @@ class Simulation:
             update_player(s,dx,dy,dt)
             s.player['hp']=min(s.player['max_hp'],s.player['hp']+s.player.get('regeneration',0)*dt)
         with p.measure('Camera Update'): s.update_camera()
+        s.elapsed_ticks+=1
+        with p.measure('Spawn Update'): spawner.update(s,dt)
+        with p.measure('Effects Update'): effects.update(s,dt)
         with p.measure('Enemy Update'): update_enemies(s,dt)
         collision.update(s,dt,p)
         with p.measure('Damage Update'): update_damage(s,dt)

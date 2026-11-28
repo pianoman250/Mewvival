@@ -4,7 +4,7 @@ from contextlib import contextmanager
 from config import TPS_LIMIT
 
 class PerformanceProfiler:
-    names=('Input Update','Snapshot','Player Update','Camera Update','Enemy Update','Spatial Hash','Collision Solve','Damage Update','Weapon Update','Projectile Update','Experience Update','Gem Render','Range Render','Projectile Render','Render Camera','Map Render','Player Render','Enemy Render','Hitbox Render','Minimap Render','UI Render','Display Flip','Profiler Render')
+    names=('Input Update','Snapshot','Player Update','Camera Update','Spawn Update','Effects Update','Enemy Update','Spatial Hash','Collision Solve','Damage Update','Weapon Update','Projectile Update','Experience Update','Gem Render','Range Render','Projectile Render','Render Camera','Map Render','Player Render','Enemy Render','Damage Text Render','Hitbox Render','Minimap Render','UI Render','Display Flip','Profiler Render')
     def __init__(self,sample_count=120):
         self.enabled=False; self.sample_count=sample_count; self.reset()
     def reset(self):
@@ -48,7 +48,7 @@ class PerformanceProfiler:
         for i,line in enumerate(lines): text(line,15,10+i*23,(127,183,241) if i in (0,15) else (220,230,240))
         values=[self.avg(self.samples[n]) for n in self.names]; maximum=max(.001,*values)
         for i,(n,v) in enumerate(zip(self.names,values)):
-            row=390+i*21; text(n,15,row); text(f'{v:6.3f} ms',340,row)
+            row=390+i*18; text(n,15,row); text(f'{v:6.3f} ms',340,row)
             pygame.draw.rect(screen,(50,62,74),(x+S(225),y+S(row+5),S(100),S(10)))
             pygame.draw.rect(screen,(224,155,101) if v==maximum else (127,183,241),(x+S(225),y+S(row+5),round(S(100)*v/maximum),S(10)))
         text(f'Total Work: {self.avg(self.samples["Total Work"]):.3f} ms',15,880)

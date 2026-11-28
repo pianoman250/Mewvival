@@ -29,7 +29,7 @@ def reset(s):
     s.enemies.clear(); s.projectiles.clear(); s.xp_gems.clear(); s.next_uid=0; s.kills=0; s.reset_debug()
     from weapons import equip
     equip(s); s.pending_upgrades=0; s.upgrade_choices.clear(); s.passive_upgrades.clear(); s.auxiliary_upgrades.clear()
-    spawn(s,'normal',s.player['x']+400,s.player['y'])
+    s.elapsed_ticks=0; s.spawn_credit=0.; s.damage_texts.clear()
     s.snapshot_positions(); s.update_camera()
 
 def update_player(s,dx,dy,dt):

@@ -1,5 +1,6 @@
 import pygame
-import upgrades, weapons
+import upgrades, weapons, spawner
+from effects import HIT_CONFIG
 from config import *
 from version import VERSION
 from state import clamp
@@ -40,7 +41,21 @@ class Renderer:
             g=e['graphics']; r=g['radius']; x,y=self.sim.position(e)
             if x+r<c['x'] or x-r>c['x']+s.view_width or y+r<c['y'] or y-r>c['y']+s.view_height: continue
             s.debug['visible']+=1; pos=self.point(x,y); rr=self.size(r)
-            pygame.draw.circle(screen,g['color'],pos,rr); pygame.draw.circle(screen,g['border_color'],pos,rr,min(rr,self.size(g['border_width'])))
+            color=(255,255,255) if s.show_hit_flash and e.get('hit_flash',0)>0 else g['color']
+            pygame.draw.circle(screen,color,pos,rr); pygame.draw.circle(screen,g['border_color'],pos,rr,min(rr,self.size(g['border_width'])))
+            if s.show_enemy_hp and e['hp']<e['max_hp']:
+                w=self.size(36); h=self.size(4); left=pos[0]-w//2; top=pos[1]-rr-self.size(7)
+                pygame.draw.rect(screen,HEALTH_BACKGROUND_COLOR,(left,top,w,h))
+                pygame.draw.rect(screen,LOW_HEALTH_COLOR,(left,top,round(w*e['hp']/e['max_hp']),h))
+    def damage_text(self,screen):
+        if not self.s.show_damage_text: return
+        bounds=screen.get_rect().inflate(self.size(80),self.size(40))
+        for t in self.s.damage_texts:
+            pos=self.point(t['x'],t['y']-t['age']*HIT_CONFIG['text_speed'])
+            if not bounds.collidepoint(pos): continue
+            img=self.font.render(f"{t['damage']:.1f}".rstrip('0').rstrip('.'),True,(255,209,123))
+            img.set_alpha(round(255*max(0,1-t['age']/HIT_CONFIG['text_duration'])))
+            screen.blit(img,img.get_rect(center=pos))
     def hitboxes(self,screen):
         if not self.s.show_hitboxes: return
         for e in self.s.enemies:
@@ -85,6 +100,9 @@ class Renderer:
         need=required_xp(p['level']); w=min(self.size(400),s.width//3); h=self.size(28); x=(s.width-w)//2; y=self.size(20)
         pygame.draw.rect(screen,HEALTH_BACKGROUND_COLOR,(x,y,w,h)); pygame.draw.rect(screen,(85,191,139),(x,y,int(w*clamp(p['xp']/need,0,1)),h)); pygame.draw.rect(screen,TEXT_COLOR,(x,y,w,h),self.size(2))
         self.text(screen,f'Lv. {p["level"]} | XP: {p["xp"]:g} / {need:,}',(x+w//2,y+h//2),center=True)
+        seconds=s.elapsed_ticks//TPS_LIMIT
+        self.text(screen,f'{seconds//60:02d}:{seconds%60:02d} | Kills: {s.kills}',(s.width//2,y+h+self.size(18)),center=True)
+        self.text(screen,f'Y: Spawn {"ON" if s.spawn_enabled else "OFF"} ({spawner.rate(seconds):.2f}/s) | H: HP | J: Text | K: Flash',(s.width//2,y+h+self.size(42)),center=True)
         if p['hp']<=0:
             screen.blit(self.overlay,(0,0)); self.text(screen,'GAME OVER',(s.width//2,s.height//2-self.size(30)),LOW_HEALTH_COLOR,self.large,True); self.text(screen,'Press F2 to restart',(s.width//2,s.height//2+self.size(35)),center=True)
     def upgrade_rects(self):
@@ -106,7 +124,7 @@ class Renderer:
                 self.text(screen,line,(rect.centerx,rect.top+self.size(35+j*36)),color if j==0 else TEXT_COLOR,center=True)
     def draw(self,screen,clock):
         with self.p.measure('Render Camera'): self.s.render_camera=self.s.camera_at(*self.sim.position(self.s.player))
-        for name,fn in [('Map Render',self.map),('Range Render',self.attack_range),('Gem Render',self.gems),('Projectile Render',self.projectiles),('Enemy Render',self.enemies),('Hitbox Render',self.hitboxes),('Player Render',self.player),('Minimap Render',self.minimap)]:
+        for name,fn in [('Map Render',self.map),('Range Render',self.attack_range),('Gem Render',self.gems),('Projectile Render',self.projectiles),('Enemy Render',self.enemies),('Hitbox Render',self.hitboxes),('Player Render',self.player),('Damage Text Render',self.damage_text),('Minimap Render',self.minimap)]:
             with self.p.measure(name): fn(screen)
         with self.p.measure('UI Render'): self.ui(screen,clock)
         with self.p.measure('Profiler Render'): self.p.draw(screen,self.font,self.s,self.sim,self.benchmark.saved is not None)

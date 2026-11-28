@@ -1,4 +1,5 @@
 import math
+import effects
 from experience import spawn_gem
 from config import MAP_WIDTH, MAP_HEIGHT
 
@@ -30,7 +31,9 @@ def update(s,dt):
             hits.append((t,e))
         consumed=False
         for _,e in sorted(hits,key=lambda pair:pair[0]):
+            damage=min(e['hp'],b['damage'])
             e['hp']=max(0,e['hp']-b['damage']); b['hit_ids'].add(e['uid'])
+            effects.hit(s,e,damage)
             if b['pierce']<=0: consumed=True; break
             b['pierce']-=1
         b['x']=x+dx; b['y']=y+dy; b['remaining']-=length*factor
