@@ -34,8 +34,8 @@ Survivor는 Python과 Pygame을 기반으로 개발 중인 2D 서바이벌 게�
 Python 3.13을 권장합니다.
 
 ```sh
-python -m pip install -r requirements.txt
-python main.py
+py -3.13 -m pip install -r src/requirements.txt
+py -3.13 src/main.py
 ```
 
 
