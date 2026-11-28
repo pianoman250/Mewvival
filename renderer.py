@@ -1,5 +1,5 @@
 import pygame
-import upgrades, weapons, spawner
+import upgrades, weapons, spawner, auxiliary
 from effects import HIT_CONFIG
 from config import *
 from version import VERSION
@@ -68,6 +68,17 @@ class Renderer:
             g=b['graphics']; pos=self.point(*self.sim.position(b)); r=self.size(g['radius'])
             pygame.draw.circle(screen,g['color'],pos,r)
             pygame.draw.circle(screen,g['border_color'],pos,r,min(r,self.size(g['border_width'])))
+    def auxiliary(self,screen):
+        c=auxiliary.AUXILIARY_TYPES['familiar']
+        for f in self.s.familiars:
+            x,y=self.point(*self.sim.position(f)); r=self.size(c['radius'])
+            pygame.draw.circle(screen,c['color'],(x,y),r)
+            for side in (-1,1): pygame.draw.circle(screen,(25,55,40),(x+side*self.size(3),y-self.size(2)),self.size(1.5))
+        c=auxiliary.AUXILIARY_TYPES['pulse']
+        for w in self.s.pulse_waves:
+            t=w['age']/c['duration']; r=self.size(c['attack_range']*(.25+.75*t))
+            color=tuple(round(v*(1-.65*t)) for v in c['color'])
+            pygame.draw.circle(screen,color,self.point(w['x'],w['y']),r,min(r,self.size(3)))
     def gems(self,screen):
         bounds=screen.get_rect()
         for g in self.s.xp_gems:
@@ -116,15 +127,16 @@ class Renderer:
         self.text(screen,'LEVEL UP!', (s.width//2,s.height//2-self.size(175)),font=self.large,center=True)
         self.text(screen,f'Choose an upgrade | Pending: {s.pending_upgrades}',(s.width//2,s.height//2-self.size(130)),center=True)
         for i,(key,rect) in enumerate(zip(s.upgrade_choices,self.upgrade_rects())):
-            u=upgrades.UPGRADE_TYPES[key]; color=(224,155,101) if u['category']=='weapon' else PLAYER_COLOR
+            u=upgrades.UPGRADE_TYPES[key]; color=(224,155,101) if u['category']=='weapon' else (85,191,139) if u['category']=='auxiliary' else PLAYER_COLOR
             pygame.draw.rect(screen,(32,40,49),rect,border_radius=self.size(8))
             pygame.draw.rect(screen,color,rect,self.size(2),border_radius=self.size(8))
             effect=f'+{u["value"]*100:g}%' if u['operation']=='percent_add' else f'+{u["value"]:g}/s'
+            if u['category']=='auxiliary': effect=f'+{u["value"]:g}'
             for j,line in enumerate([f'{i+1}. {u["name"]}',u['category'].upper(),u['stat'].replace('_',' ').title(),effect,f'Stack: {upgrades.stacks(s,key)} -> {upgrades.stacks(s,key)+1}']):
                 self.text(screen,line,(rect.centerx,rect.top+self.size(35+j*36)),color if j==0 else TEXT_COLOR,center=True)
     def draw(self,screen,clock):
         with self.p.measure('Render Camera'): self.s.render_camera=self.s.camera_at(*self.sim.position(self.s.player))
-        for name,fn in [('Map Render',self.map),('Range Render',self.attack_range),('Gem Render',self.gems),('Projectile Render',self.projectiles),('Enemy Render',self.enemies),('Hitbox Render',self.hitboxes),('Player Render',self.player),('Damage Text Render',self.damage_text),('Minimap Render',self.minimap)]:
+        for name,fn in [('Map Render',self.map),('Range Render',self.attack_range),('Gem Render',self.gems),('Projectile Render',self.projectiles),('Enemy Render',self.enemies),('Hitbox Render',self.hitboxes),('Auxiliary Render',self.auxiliary),('Player Render',self.player),('Damage Text Render',self.damage_text),('Minimap Render',self.minimap)]:
             with self.p.measure(name): fn(screen)
         with self.p.measure('UI Render'): self.ui(screen,clock)
         with self.p.measure('Profiler Render'): self.p.draw(screen,self.font,self.s,self.sim,self.benchmark.saved is not None)

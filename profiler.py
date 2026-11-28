@@ -4,7 +4,7 @@ from contextlib import contextmanager
 from config import TPS_LIMIT
 
 class PerformanceProfiler:
-    names=('Input Update','Snapshot','Player Update','Camera Update','Spawn Update','Effects Update','Enemy Update','Spatial Hash','Collision Solve','Damage Update','Weapon Update','Projectile Update','Experience Update','Gem Render','Range Render','Projectile Render','Render Camera','Map Render','Player Render','Enemy Render','Damage Text Render','Hitbox Render','Minimap Render','UI Render','Display Flip','Profiler Render')
+    names=('Input Update','Snapshot','Player Update','Camera Update','Spawn Update','Effects Update','Enemy Update','Spatial Hash','Collision Solve','Damage Update','Weapon Update','Auxiliary Update','Projectile Update','Experience Update','Gem Render','Range Render','Projectile Render','Render Camera','Map Render','Player Render','Auxiliary Render','Enemy Render','Damage Text Render','Hitbox Render','Minimap Render','UI Render','Display Flip','Profiler Render')
     def __init__(self,sample_count=120):
         self.enabled=False; self.sample_count=sample_count; self.reset()
     def reset(self):

@@ -3,7 +3,7 @@ from collections import deque
 from config import *
 from entities import update_player,update_enemies,update_damage
 import collision
-import weapons, projectiles, experience, spawner, effects
+import weapons, projectiles, experience, spawner, effects, auxiliary
 
 class Simulation:
     def __init__(self,s,p):
@@ -30,6 +30,7 @@ class Simulation:
         with p.measure('Damage Update'): update_damage(s,dt)
         with p.measure('Weapon Update'):
             if s.attack_enabled: weapons.update(s,dt)
+        with p.measure('Auxiliary Update'): auxiliary.update(s,dt)
         with p.measure('Projectile Update'): projectiles.update(s,dt)
         with p.measure('Experience Update'): experience.update(s,dt)
         p.end_tick(s.debug)

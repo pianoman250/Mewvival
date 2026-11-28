@@ -45,7 +45,7 @@ def main():
                     elif k==pygame.K_j: s.show_damage_text=not s.show_damage_text; s.damage_texts.clear()
                     elif k==pygame.K_k: s.show_hit_flash=not s.show_hit_flash
                     elif k==pygame.K_r: s.show_range=not s.show_range
-                    elif k==pygame.K_t: s.attack_enabled=not s.attack_enabled; s.projectiles.clear(); restart=True
+                    elif k==pygame.K_t: s.attack_enabled=not s.attack_enabled; s.projectiles.clear(); s.pulse_waves.clear(); restart=True
                     elif k==pygame.K_F5: p.toggle()
                     elif k==pygame.K_F6: restart=True
                     elif k in cells: s.cell_size=cells[k]; bench.restore(s); restart=True

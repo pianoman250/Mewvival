@@ -25,6 +25,10 @@ class GameState:
         self.upgrade_choices = []
         self.passive_upgrades = {}
         self.auxiliary_upgrades = {}
+        self.familiars = []
+        self.pulse_waves = []
+        self.pulse_cooldown = 0.
+        self.follow_angle = 0.
         self.show_range = False
         self.attack_enabled = True
         self.camera = dict(x=0.,y=0.)
@@ -50,7 +54,7 @@ class GameState:
         self.camera = self.camera_at(self.player['x'],self.player['y'])
 
     def snapshot_positions(self):
-        for e in [self.player,*self.enemies,*self.projectiles,*self.xp_gems]:
+        for e in [self.player,*self.enemies,*self.projectiles,*self.xp_gems,*self.familiars]:
             e['prev_x'],e['prev_y']=e['x'],e['y']
 
     def reset_debug(self):
