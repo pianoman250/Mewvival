@@ -1,43 +1,150 @@
-# Survivor
+# Changelog
 
-프로젝트 버전은 `version.py`에서 관리합니다. 실행 진입점은 `main.py`입니다.
+Survivor의 주요 버전별 변경 사항을 기록합니다.
 
-## 실행
 
-```sh
-python -m pip install -r requirements.txt
-python main.py
-```
+## v0.4.2 — 보조 공격 및 업그레이드 개선
 
-## 조작키
+### 추가
 
-WASD/방향키 이동, ESC 종료. F1 적 1개, F4 적 100개 생성. F2 게임 초기화(벤치마크 저장도 삭제), F3 히트박스, F5 프로파일러, F6 측정 초기화.
+- Familiar 소환수 추가
+- Pulse 범위 공격 추가
+- 중첩 가능한 보조 공격 시스템 구현
+- 보조 공격 관리 모듈 `auxiliary.py` 추가
 
-F7/F8/F9/F10/F11: 셀 크기 25/32/48/64/128. TPS는 60 고정. 기본 셀 25. TAB: 중심 좌표 방식(CENTER, 기본)과 기존 방식(LEGACY) 전환. 전환 시 저장 배치 복원 및 측정 초기화.
-F12: 살아 있는 현재 배치를 메모리에 저장(다시 누르면 덮어쓰기). 이후 셀 또는 알고리즘 변경 시 저장 배치 복원 및 측정 초기화. 저장하지 않으면 현재 배치 유지. 저장은 실행 중에만 유지됩니다.
+### 변경
 
-## 벤치마크
+- 레벨업 선택지 구성 개선
+  - 첫 번째 선택지: 주력 무기 강화
+  - 두 번째 선택지: 보조 공격
+  - 세 번째 선택지: 전체 업그레이드 중 무작위
+- 전체 업그레이드 종류 9개에서 11개로 확장
+- 적 자동 생성 곡선 조정
+- 보조 공격의 벤치마크 상태 저장 및 복원 지원
 
-동일 창 크기, 동일 입력 및 동일 측정 시간으로 비교하세요. F12 저장 후 각 셀 키를 누르고 동일 시간 경과 후 기록하세요. 적 배치는 충돌 결과에 따라 달라질 수 있습니다. 게임 오버 후 측정은 유효하지 않습니다.
+### 밸런스
 
-Hash/Solve per Tick은 최근 120틱 평균, 프레임 항목은 최근 120프레임 평균입니다. 검사/중복/보정 수는 두 반복의 합, 셀 수/등록 수/최대 밀도는 마지막 반복의 값에 대한 평균입니다. 1% Low는 짧은 표본의 참고값입니다. 추가 통계 자체의 비용이 있으므로 이전 버전과 완전히 동일한 측정 환경은 아닙니다.
+- Familiar 기본 공격력: 10
+- Familiar 공격 간격: 1초
+- Familiar 공격 범위: 350
+- Pulse 기본 공격력: 15
+- Pulse 공격 간격: 2초
+- Pulse 공격 범위: 120
+- 적 초기 생성량: 초당 0.5마리
+- 적 최대 생성량: 초당 30마리
 
-## 모듈
 
-main: 실행 및 입력 이벤트 / version: 전체 버전 / config: 설정 / state: 상태 / entities: 이동·생성 / collision: 충돌 / simulation: 고정 틱 / renderer: 출력 / profiler: 측정 / benchmark: 배치 저장.
+## v0.4.1 — 적 자동 생성 및 피격 효과
 
-## v0.2.8
+### 추가
 
-CENTER는 중심 셀 하나에 등록하고 같은 셀 및 한쪽 방향의 인접 셀을 검사합니다. 큰 히트박스는 검사 범위를 확장합니다. 두 반복마다 해시를 다시 생성합니다. 보정 도중 위치가 변하므로 검사 순서에 따라 결과가 달라질 수 있습니다.
+- 시간에 따른 적 자동 생성 시스템
+- 사인 함수 기반 적 생성량 성장 곡선
+- 화면 바깥 무작위 적 생성
+- 생존 타이머
+- 적 제거 카운터
+- 적 피격 플래시
+- 피해량 텍스트 및 애니메이션
+- 적 체력 바
+- `spawner.py` 및 `effects.py` 모듈
+
+### 변경
+
+- 게임 시작 시 기본 적 생성 제거
+- 생존 시간 및 자동 생성 상태의 벤치마크 저장 지원
+- 레벨업 선택 및 게임 오버 시 생존 타이머 정지
+
+### 조작키
+
+- Y: 적 자동 생성 전환
+- H: 적 체력 바 표시 전환
+- J: 피해량 텍스트 표시 전환
+- K: 적 피격 플래시 전환
+
+
+## v0.4.0 — 공개 개발 시작
+
+- GitHub 공개 저장소 생성
+- 기존 v0.3.2를 기반으로 새로운 Git 개발 기록 시작
+- 프로젝트 소개 및 README 정리
+- 버전별 변경 기록 분리
+
+게임 기능은 v0.3.2와 동일합니다.
+
+
+## 초기 프로토타입 개발 기록
+
+다음 버전들은 GitHub 공개 이전에 개발된 버전입니다.
+
+
+## v0.3.2 — 업그레이드 시스템
+
+- 레벨업 시 시뮬레이션 일시정지
+- 중복되지 않는 세 가지 업그레이드 선택지 제공
+- 마우스 및 숫자키 1~3 선택 지원
+- 연속 레벨업 선택 대기열 구현
+- 동일 능력치의 비율 강화 합연산 적용
+- 최대 체력 증가 시 증가량만큼 현재 체력 회복
+- 9종류의 능력치 업그레이드 추가
+- F2 업그레이드 초기화 지원
+- F12 업그레이드 상태 및 선택지 저장 지원
+- `upgrades.py` 모듈 추가
+
+
+## v0.3.1 — 경험치 시스템
+
+- Magic Staff 공격력 25에서 40으로 증가
+- 적 제거 시 경험치 보석 생성
+- 경험치 보석 자동 흡수 및 수집
+- 경험치 바 및 레벨 표시
+- 사인 함수 기반 경험치 성장 곡선 구현
+- 50레벨 이후 필요 경험치 100,000 고정
+- 초과 경험치 이월 및 연속 레벨업 처리
+- F2 경험치 초기화 지원
+- F12 경험치 상태 저장 및 복원 지원
+- `experience.py` 모듈 추가
+
+### 경험치 보석 기본 설정
+
+- 일반 보석 경험치: 1 XP
+- 보석 반지름: 3.75
+- 흡수 반경: 45
+- 흡수 속도: 1000/s
 
 
 ## v0.3.0 — Magic Staff
 
-Automatic magic projectiles: 25 damage, 2 attacks/s, 500 range, 1000 speed. R toggles range display; T toggles automatic attacks (off for collision benchmarks). F12 snapshots include combat state. Weapon definitions live in weapon_types.py. Upgrade application and weapon selection UI are not implemented yet.
+- 주력 무기 시스템 구현
+- Magic Staff 기본 무기 추가
+- 가장 가까운 적 자동 탐색
+- 마법 투사체 생성 및 이동
+- 투사체 충돌 및 피해 처리
+- 적 체력 감소 및 제거
+- 전투 상태의 벤치마크 저장 지원
+- `weapon_types.py`, `weapons.py`, `projectiles.py` 모듈 추가
 
-## v0.3.1 — Experience System
+### Magic Staff 초기 능력치
 
-Magic Staff 공격력 40. 적 제거 시 XP 보석 생성, 중심 반경 45에서 흡수 시작, 속도 1000/s, 접촉 시 수집. 레벨별 필요 XP는 experience.py에서 사인 곡선으로 미리 계산하며 Lv.50 이후 100,000 고정. 초과 XP 이월, F2 초기화 및 F12 경험치 상태 복원. 업그레이드 UI는 미구현.
+- 공격력: 25
+- 초당 공격 횟수: 2
+- 공격 범위: 500
+- 투사체 속도: 1000/s
 
-## v0.3.2
-Level-up pauses simulation and offers three distinct weighted upgrades. Select with mouse or 1–3. Pending levels are processed in order. All percentage bonuses to the same stat add together. Vitality adds the gained maximum HP to current HP. F2 resets upgrades; benchmark snapshots include pending choices. Nine stat upgrades are defined in upgrades.py; multishot, auxiliary attacks, rarity and weapon switching are deferred.
+### 조작키
+
+- R: 공격 범위 표시 전환
+- T: 자동 공격 전환
+
+
+## v0.2.8 — 공간 해시 최적화
+
+- CENTER 충돌 알고리즘 추가
+- 기존 LEGACY 알고리즘 유지
+- 적 중심 좌표를 기준으로 하나의 셀에 등록
+- 동일 셀 및 한쪽 방향의 인접 셀 검사
+- 큰 히트박스에 대한 검사 범위 확장
+- 충돌 보정 반복마다 공간 해시 재생성
+- TAB을 통한 충돌 알고리즘 전환
+- 기본 셀 크기 25 적용
+
+충돌 보정 도중 개체의 위치가 변경되므로 검사 순서에 따라 결과가 달라질 수 있습니다.
