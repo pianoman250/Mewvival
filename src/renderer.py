@@ -1,5 +1,6 @@
 import pygame
 import upgrades, weapons, spawner, auxiliary
+from localization import KO, upgrade_name, category_name, stat_name, korean_font
 from effects import HIT_CONFIG
 from config import *
 from version import VERSION
@@ -15,6 +16,8 @@ class Renderer:
         s=self.s
         self.font=pygame.font.SysFont('consolas',max(8,self.size(18)))
         self.large=pygame.font.SysFont('consolas',self.size(64),bold=True)
+        self.upgrade_font=korean_font(pygame,max(8,self.size(18)))
+        self.upgrade_large=korean_font(pygame,self.size(64),bold=True)
         self.overlay=pygame.Surface((s.width,s.height),pygame.SRCALPHA); self.overlay.fill((0,0,0,150))
     def size(self,n): return max(1,round(n*self.s.scale))
     def point(self,x,y):
@@ -124,16 +127,17 @@ class Renderer:
         s=self.s
         if not s.pending_upgrades or s.player['hp']<=0: return
         screen.blit(self.overlay,(0,0))
-        self.text(screen,'LEVEL UP!', (s.width//2,s.height//2-self.size(175)),font=self.large,center=True)
-        self.text(screen,f'Choose an upgrade | Pending: {s.pending_upgrades}',(s.width//2,s.height//2-self.size(130)),center=True)
+        self.text(screen,KO['level_up'], (s.width//2,s.height//2-self.size(175)),font=self.upgrade_large,center=True)
+        self.text(screen,KO['choose'].format(count=s.pending_upgrades),(s.width//2,s.height//2-self.size(130)),font=self.upgrade_font,center=True)
         for i,(key,rect) in enumerate(zip(s.upgrade_choices,self.upgrade_rects())):
             u=upgrades.UPGRADE_TYPES[key]; color=(224,155,101) if u['category']=='weapon' else (85,191,139) if u['category']=='auxiliary' else PLAYER_COLOR
             pygame.draw.rect(screen,(32,40,49),rect,border_radius=self.size(8))
             pygame.draw.rect(screen,color,rect,self.size(2),border_radius=self.size(8))
             effect=f'+{u["value"]*100:g}%' if u['operation']=='percent_add' else f'+{u["value"]:g}/s'
             if u['category']=='auxiliary': effect=f'+{u["value"]:g}'
-            for j,line in enumerate([f'{i+1}. {u["name"]}',u['category'].upper(),u['stat'].replace('_',' ').title(),effect,f'Stack: {upgrades.stacks(s,key)} -> {upgrades.stacks(s,key)+1}']):
-                self.text(screen,line,(rect.centerx,rect.top+self.size(35+j*36)),color if j==0 else TEXT_COLOR,center=True)
+            elif u['operation']=='add': effect=f'초당 +{u["value"]:g}'
+            for j,line in enumerate([f'{i+1}. {upgrade_name(key)}',category_name(u['category']),stat_name(u['stat']),effect,KO['stack'].format(old=upgrades.stacks(s,key),new=upgrades.stacks(s,key)+1)]):
+                self.text(screen,line,(rect.centerx,rect.top+self.size(35+j*36)),color if j==0 else TEXT_COLOR,font=self.upgrade_font,center=True)
     def draw(self,screen,clock):
         with self.p.measure('Render Camera'): self.s.render_camera=self.s.camera_at(*self.sim.position(self.s.player))
         for name,fn in [('Map Render',self.map),('Range Render',self.attack_range),('Gem Render',self.gems),('Projectile Render',self.projectiles),('Enemy Render',self.enemies),('Hitbox Render',self.hitboxes),('Auxiliary Render',self.auxiliary),('Player Render',self.player),('Damage Text Render',self.damage_text),('Minimap Render',self.minimap)]:
