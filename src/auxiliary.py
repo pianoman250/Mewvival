@@ -47,6 +47,8 @@ def update(s, dt):
     emp=AUXILIARY_TYPES['emp']
     emp_count=s.auxiliary_upgrades.get('emp',0)
     for field in s.emp_fields:
+        # The active EMP field is centered on the player's current position.
+        field['x'], field['y'] = p['x'], p['y']
         field['age'] += dt
         field['tick_timer'] -= dt
         while field['tick_timer'] <= 1e-9 and field['age'] < emp['duration']:

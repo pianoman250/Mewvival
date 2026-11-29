@@ -23,6 +23,7 @@ class GameState:
         self.pending_upgrades = 0
         self.upgrade_choices = []
         self.show_upgrade_status = False
+        self.auto_paused = False
         self.passive_upgrades = {}
         self.auxiliary_upgrades = {}
         self.familiars = []

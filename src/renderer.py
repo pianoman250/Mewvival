@@ -14,6 +14,7 @@ class Renderer:
     def __init__(self,s,sim,p,benchmark):
         self.s,self.sim,self.p,self.benchmark=s,sim,p,benchmark
         self.sprites={}
+        self.game_over_restart_rect=pygame.Rect(0,0,0,0)
         asset_dir=__import__('os').path.join(__import__('os').path.dirname(__file__),'assets')
         for i in range(8):
             path=__import__('os').path.join(asset_dir,f'player_{i}.png')
@@ -226,7 +227,15 @@ class Renderer:
         w=min(self.size(400),s.width-20); h=self.size(28); x=(s.width-w)//2; y=s.height-h-self.size(30); ratio=clamp(p['hp']/p['max_hp'],0,1)
         pygame.draw.rect(screen,HEALTH_BACKGROUND_COLOR,(x,y,w,h)); pygame.draw.rect(screen,LOW_HEALTH_COLOR if ratio<=.3 else HEALTH_COLOR,(x,y,int(w*ratio),h)); pygame.draw.rect(screen,TEXT_COLOR,(x,y,w,h),self.size(2)); self.text(screen,f'HP: {p["hp"]:.1f} / {p["max_hp"]:g}',(x+w//2,y+h//2),center=True)
         if p['hp']<=0:
-            screen.blit(self.overlay,(0,0)); self.text(screen,'GAME OVER',(s.width//2,s.height//2-self.size(30)),LOW_HEALTH_COLOR,self.large,True); self.text(screen,'Press F2 to restart',(s.width//2,s.height//2+self.size(35)),center=True)
+            screen.blit(self.overlay,(0,0))
+            self.text(screen,'게임 오버',(s.width//2,s.height//2-self.size(90)),LOW_HEALTH_COLOR,self.upgrade_large,True)
+            self.text(screen,f'생존 시간 {self.s.elapsed_ticks/60:05.2f} · 처치 {s.kills}',(s.width//2,s.height//2-self.size(35)),font=self.upgrade_font,center=True)
+            bw=min(self.size(220),s.width-self.size(40)); bh=self.size(58)
+            self.game_over_restart_rect=pygame.Rect((s.width-bw)//2,s.height//2+self.size(15),bw,bh)
+            pygame.draw.rect(screen,(67,142,213),self.game_over_restart_rect,border_radius=self.size(9))
+            pygame.draw.rect(screen,(160,205,245),self.game_over_restart_rect,self.size(2),border_radius=self.size(9))
+            self.text(screen,'다시 시작',(s.width//2,self.game_over_restart_rect.centery),color=(255,255,255),font=self.upgrade_font,center=True)
+            self.text(screen,'F2',(s.width//2,self.game_over_restart_rect.bottom+self.size(18)),font=self.font,center=True)
     def upgrade_rects(self):
         s=self.s; gap=self.size(18); w=min(self.size(280),(s.width-4*gap)//3); h=self.size(270)
         n=len(s.upgrade_choices); left=(s.width-n*w-(n-1)*gap)//2
@@ -241,7 +250,9 @@ class Renderer:
         self.text(screen,title, (s.width//2,s.height//2-self.size(175)),font=self.upgrade_large,center=True)
         self.text(screen,subtitle,(s.width//2,s.height//2-self.size(130)),font=self.upgrade_font,center=True)
         for i,(key,rect) in enumerate(zip(s.upgrade_choices,self.upgrade_rects())):
-            u=upgrades.choice_info(key); color=(224,155,101) if u['category'] in ('weapon','weapon_change','evolution') else (85,191,139) if u['category']=='auxiliary' else PLAYER_COLOR
+            u=upgrades.choice_info(key)
+            rarity_colors={'common':(145,153,163),'rare':(67,142,213),'epic':(167,122,224),'legendary':(214,163,72)}
+            color=rarity_colors.get(u.get('rarity'),(224,155,101) if u['category'] in ('weapon','weapon_change','evolution') else (85,191,139) if u['category']=='auxiliary' else PLAYER_COLOR)
             pygame.draw.rect(screen,(32,40,49),rect,border_radius=self.size(8))
             pygame.draw.rect(screen,color,rect,self.size(2),border_radius=self.size(8))
             if upgrades.is_evolution(key):
@@ -334,7 +345,7 @@ class Renderer:
         left=panel.left+self.size(28)
         y=panel.top+self.size(24)
         line=self.size(29)
-        self.text(screen,'업그레이드 현황',(panel.centerx,y),font=self.upgrade_large,center=True)
+        self.text(screen,'플레이어 스탯',(panel.centerx,y),font=self.upgrade_large,center=True)
         y+=self.size(52)
         tab_img=self.upgrade_font.render('TAB: 닫기',True,(175,190,205)); screen.blit(tab_img,tab_img.get_rect(topright=(panel.right-self.size(20),panel.top+self.size(22))))
 
@@ -345,9 +356,10 @@ class Renderer:
         stats=weapons.effective_stats(s)
         self.text(screen,'주력 무기',(left,y),color=(235,180,105),font=self.upgrade_font)
         y+=line
+        base_stats=definition['stats']
         self.text(screen,f"{definition['name']}  |  무기 업그레이드 Lv.{level}",(left,y),font=self.upgrade_font)
         y+=line
-        self.text(screen,f"공격력 {stats['damage']:.1f}  |  공격 속도 {stats['attack_speed']:.2f}/s",(left,y),font=self.upgrade_font)
+        self.text(screen,f"공격력 {base_stats['damage']:g} → {stats['damage']:.1f}  |  공격 속도 {base_stats['attack_speed']:g} → {stats['attack_speed']:.2f}/s",(left,y),font=self.upgrade_font)
         y+=line
         self.text(screen,f"사거리 {stats['attack_range']:.0f}  |  관통 {stats.get('pierce',0)}  |  탄창 {weapon.get('ammo',0)}/{definition['magazine_size']}",(left,y),font=self.upgrade_font)
         y+=line
@@ -357,10 +369,23 @@ class Renderer:
         self.text(screen,'플레이어 업그레이드',(left,y),color=(110,205,150),font=self.upgrade_font)
         y+=line
         player_names={'vitality':'최대 체력 강화','speed':'이동 속도 강화','magnet':'경험치 흡수 범위 강화','wisdom':'경험치 획득량 강화','regeneration':'체력 재생','reload_speed':'재장전 속도 강화','magazine':'탄창 확장','damage_reduction':'피해 감소','projectile_speed':'투사체 속도 강화','critical':'치명타 확률','kill_heal':'처치 회복'}
-        player_items=[(player_names.get(key,key),value) for key,value in s.passive_upgrades.items() if value>0]
+        player_items=[(key,player_names.get(key,key),value) for key,value in s.passive_upgrades.items() if value>0]
         if player_items:
-            for name,value in player_items:
-                self.text(screen,f'{name}  Lv.{value}',(left,y),font=self.upgrade_font); y+=line
+            for key,name,value in player_items:
+                data=upgrades.UPGRADE_TYPES.get(key,{})
+                per=data.get('value',0)
+                if data.get('operation')=='percent_add':
+                    sign='-' if key in ('damage_reduction','reload_speed') else '+'
+                    contribution=f'{sign}{per*value*100:g}%'
+                elif key=='critical':
+                    contribution=f'+{per*value*100:g}%p'
+                elif key=='kill_heal':
+                    contribution=f'+{per*value:g}HP/처치'
+                elif key=='regeneration':
+                    contribution=f'+{per*value:g}/초'
+                else:
+                    contribution=f'+{per*value:g}'
+                self.text(screen,f'{name}  Lv.{value}  ({contribution})',(left,y),font=self.upgrade_font); y+=line
         else:
             self.text(screen,'없음',(left,y),color=(165,175,185),font=self.upgrade_font); y+=line
         y+=self.size(18)
@@ -368,10 +393,15 @@ class Renderer:
         self.text(screen,'보조 공격',(left,y),color=(110,205,150),font=self.upgrade_font)
         y+=line
         auxiliary_names={'familiar':'전투 드론','emp':'전기 자기장','slow_field':'교란 자기장'}
-        auxiliary_items=[(auxiliary_names.get(key,key),value) for key,value in s.auxiliary_upgrades.items() if value>0]
+        auxiliary_items=[(key,auxiliary_names.get(key,key),value) for key,value in s.auxiliary_upgrades.items() if value>0]
         if auxiliary_items:
-            for name,value in auxiliary_items:
-                self.text(screen,f'{name}  Lv.{value}',(left,y),font=self.upgrade_font); y+=line
+            for key,name,value in auxiliary_items:
+                data=upgrades.UPGRADE_TYPES.get(key,{})
+                per=data.get('value',0)
+                if key=='emp': contribution=f'+{per*value:g} 피해/틱'
+                elif key=='slow_field': contribution=f'+{per*value*100:g}%p 감속'
+                else: contribution=f'+{per*value:g}대'
+                self.text(screen,f'{name}  Lv.{value}  ({contribution})',(left,y),font=self.upgrade_font); y+=line
         else:
             self.text(screen,'없음',(left,y),color=(165,175,185),font=self.upgrade_font); y+=line
 
@@ -386,3 +416,6 @@ class Renderer:
         with self.p.measure('Profiler Render'): self.p.draw(screen,self.font,self.s,self.sim,self.benchmark.saved is not None)
         self.upgrade_menu(screen)
         self.upgrade_status(screen)
+        if getattr(self.s,'auto_paused',False):
+            self.text(screen,'일시정지됨',(self.s.width//2,self.s.height//2-self.size(20)),font=self.upgrade_large,center=True)
+            self.text(screen,'P 키를 눌러 계속',(self.s.width//2,self.s.height//2+self.size(24)),font=self.upgrade_font,center=True)

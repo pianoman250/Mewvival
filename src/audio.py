@@ -7,7 +7,7 @@ class SoundBank:
     """Small procedural SFX bank; no external audio files or network assets required."""
     def __init__(self):
         self.enabled = True
-        self.volume = 0.22
+        self.volume = 0.33
         self.sounds = {}
         self.error = None
         try:
@@ -39,10 +39,11 @@ class SoundBank:
             'pistol':(760,420,.075,.16),'assault_rifle':(520,260,.045,.12),
             'sniper_rifle':(180,90,.16,.25),'shotgun':(250,100,.12,.30),
             'minigun':(620,400,.035,.08),
-            'reload':(360,820,.20,.16),'reload_pistol':(520,980,.14,.12),
-            'reload_assault_rifle':(420,760,.19,.18),'reload_sniper_rifle':(260,540,.24,.12),
-            'reload_shotgun':(300,620,.26,.10),'reload_minigun':(150,420,.38,.08),
-            'hit':(190,110,.045,.12),'kill':(900,1250,.07,.04),
+            'reload':(220,480,.20,.09),'reload_pistol':(300,560,.14,.07),
+            'reload_assault_rifle':(240,500,.19,.10),'reload_sniper_rifle':(170,360,.24,.07),
+            'reload_shotgun':(190,420,.26,.07),'reload_minigun':(110,300,.38,.05),
+            'reload_complete':(520,760,.11,.015),
+            'hit':(190,110,.045,.12),'cat_hurt':(680,520,.16,.025),'kill':(900,1250,.07,.04),
             'xp':(1100,1550,.055,.02),'level':(520,1040,.22,.02),
             'evolution':(360,1450,.42,.025),'emp':(180,65,.24,.08)
         }

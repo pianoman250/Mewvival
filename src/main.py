@@ -30,10 +30,13 @@ def main():
                     w=max(MIN_WINDOW_WIDTH,event.w); h=max(MIN_WINDOW_HEIGHT,event.h)
                     screen=pygame.display.set_mode((w,h),pygame.RESIZABLE) if (w,h)!=(event.w,event.h) else pygame.display.get_surface()
                     s.resize(*screen.get_size()); renderer.resize(); restart=True
-                elif event.type==pygame.MOUSEBUTTONDOWN and event.button==1 and s.upgrade_choices and s.player['hp']>0:
-                    for i,rect in enumerate(renderer.upgrade_rects()):
-                        if rect.collidepoint(event.pos):
-                            restart=upgrades.choose(s,i); break
+                elif event.type==pygame.MOUSEBUTTONDOWN and event.button==1:
+                    if s.player['hp']<=0 and renderer.game_over_restart_rect.collidepoint(event.pos):
+                        reset(s); bench.clear(); restart=True
+                    elif s.upgrade_choices and s.player['hp']>0:
+                        for i,rect in enumerate(renderer.upgrade_rects()):
+                            if rect.collidepoint(event.pos):
+                                restart=upgrades.choose(s,i); break
                 elif event.type==pygame.KEYDOWN:
                     k=event.key
                     if k==pygame.K_ESCAPE: running=False
@@ -41,7 +44,11 @@ def main():
                         if k in (pygame.K_1,pygame.K_2,pygame.K_3): restart=upgrades.choose(s,k-pygame.K_1)
                     elif k==pygame.K_m: audio.BANK.toggle() if audio.BANK else None
                     elif k==pygame.K_F2: reset(s); bench.clear(); restart=True
-                    elif k==pygame.K_TAB and not s.upgrade_choices and s.player['hp']>0: s.show_upgrade_status=not s.show_upgrade_status
+                    elif k==pygame.K_TAB and not s.upgrade_choices and s.player['hp']>0:
+                        s.show_upgrade_status=not s.show_upgrade_status
+                        restart=True
+                    elif k==pygame.K_p and s.auto_paused:
+                        s.auto_paused=False; restart=True
                     elif k==pygame.K_r and s.player['hp']>0: weapons.reload_weapon(s, manual=True)
                     elif k==pygame.K_F3: s.show_hitboxes=not s.show_hitboxes
                     elif k==pygame.K_F5: p.toggle()
@@ -52,6 +59,8 @@ def main():
             p.begin_frame()
             with p.measure('Input Update'):
                 keys=pygame.key.get_pressed(); dx=int(keys[pygame.K_d] or keys[pygame.K_RIGHT])-int(keys[pygame.K_a] or keys[pygame.K_LEFT]); dy=int(keys[pygame.K_s] or keys[pygame.K_DOWN])-int(keys[pygame.K_w] or keys[pygame.K_UP])
+            if s.show_upgrade_status or s.auto_paused or s.upgrade_choices:
+                dt=0.0
             sim.update(dt,dx,dy); renderer.draw(screen,clock)
             with p.measure('Display Flip'): pygame.display.flip()
             p.end_frame()

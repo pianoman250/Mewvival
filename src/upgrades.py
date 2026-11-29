@@ -90,14 +90,19 @@ def stat(s, category, name, base):
 
 
 def offer(s):
-    if s.upgrade_choices or not s.pending_upgrades:
+    if s.upgrade_choices:
         return
 
     current_level = stacks(s, 'weapon_upgrade')
     current_kind = s.main_weapon['type']
+    # Evolution is a direct reward for reaching weapon upgrade Lv.5.
+    # Check this before pending-upgrade count so it appears immediately.
     if current_level >= 5 and current_kind not in EVOLUTION_TYPES:
         s.upgrade_choices = [f'evolve:{key}' for key, data in EVOLUTION_TYPES.items()
                              if data['parent'] == current_kind][:3]
+        return
+
+    if not s.pending_upgrades:
         return
 
     current_family = EVOLUTION_TYPES[current_kind]['parent'] if current_kind in EVOLUTION_TYPES else current_kind

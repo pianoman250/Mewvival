@@ -75,4 +75,11 @@ def update_damage(s,dt):
     if p['damage_timer']>0: return
     for e in s.enemies:
         if (p['x']-e['x'])**2+(p['y']-e['y'])**2<=(p['radius']+radius(e)+.001)**2:
-            damage=e['contact_damage']*(1.0-min(0.75,s.passive_upgrades.get('damage_reduction',0)*0.05)); p['hp']=max(0,p['hp']-damage); p['damage_timer']=PLAYER_DAMAGE_COOLDOWN; break
+            damage=e['contact_damage']*(1.0-min(0.75,s.passive_upgrades.get('damage_reduction',0)*0.05))
+            p['hp']=max(0,p['hp']-damage); p['damage_timer']=PLAYER_DAMAGE_COOLDOWN
+            try:
+                import audio
+                audio.play('cat_hurt')
+            except Exception:
+                pass
+            break

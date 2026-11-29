@@ -11,7 +11,7 @@ def equip(s, kind=DEFAULT_WEAPON):
     definition = WEAPON_TYPES[kind]
     s.main_weapon = {
         'type': kind, 'cooldown': 0.0, 'upgrades': {},
-        'ammo': definition['magazine_size'], 'reload_timer': 0.0,
+        'ammo': definition['magazine_size'], 'reload_timer': 0.0, 'post_reload_delay': 0.0,
     }
     # A weapon change resets its growth, magazine and firing cycle.
     s.projectiles.clear()
@@ -100,6 +100,16 @@ def update(s, dt):
         w['reload_timer'] = max(0.0, w['reload_timer'] - dt)
         if w['reload_timer'] <= 1e-9:
             w['ammo'] = magazine_capacity(s, definition['magazine_size'])
+            try:
+                import audio
+                audio.play('reload_complete')
+            except Exception:
+                pass
+            w['post_reload_delay'] = 0.1
+        return
+
+    if w.get('post_reload_delay', 0.0) > 0.0:
+        w['post_reload_delay'] = max(0.0, w['post_reload_delay'] - dt)
         return
 
     w['cooldown'] = max(0.0, w['cooldown'] - dt)
