@@ -1,8 +1,8 @@
 import math
 import upgrades
 
-XP_CONFIG = dict(base_xp=5, initial_growth=1.1, curve_power=1,
-                 curve_shift=1, max_required_xp=100000, cap_level=50)
+XP_CONFIG = dict(base_xp=5, initial_growth=1.08, curve_power=1,
+                 curve_shift=1, max_required_xp=90000, cap_level=50)
 XP_GEM_TYPES = {'normal': dict(xp=1, radius=7.5, color=(85,191,139))}
 XP_COLLECTION_CONFIG = dict(collection_range=30, attraction_speed=1000,
                             xp_multiplier=1.0, persistent_attraction=True)

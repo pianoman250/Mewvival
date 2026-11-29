@@ -5,16 +5,36 @@ from weapon_types import WEAPON_TYPES, BASE_WEAPON_KEYS, EVOLUTION_TYPES
 # One weapon upgrade improves several weapon attributes together.
 
 UPGRADE_TYPES = {
-    'familiar': dict(name='Familiar', description='Summon an additional familiar.', category='auxiliary', stat='summon_count', value=1, operation='add', weight=100, max_stack=None),
-    'emp': dict(name='EMP Field', description='Create a persistent electromagnetic damage field.', category='auxiliary', stat='emp_damage', value=1, operation='add', weight=100, max_stack=None),
-    'slow_field': dict(name='Slow Field', description='Reduce movement speed of nearby enemies.', category='auxiliary', stat='slow_strength', value=0.18, operation='add', weight=100, max_stack=3),
-    'weapon_upgrade': dict(name='Weapon Upgrade', description='Improve this weapon’s specialized stats.', category='weapon', stat='weapon_stats', value=1, operation='special', weight=100, max_stack=None),
-    'vitality': dict(name='Vitality', description='Increase maximum health.', category='player', stat='max_hp', value=0.10, operation='percent_add', weight=100, max_stack=None),
-    'speed': dict(name='Speed', description='Increase movement speed.', category='player', stat='movement_speed', value=0.05, operation='percent_add', weight=100, max_stack=None),
-    'magnet': dict(name='Magnet', description='Increase experience collection range.', category='player', stat='collection_range', value=0.15, operation='percent_add', weight=100, max_stack=None),
-    'wisdom': dict(name='Wisdom', description='Increase experience gained.', category='player', stat='xp_multiplier', value=0.10, operation='percent_add', weight=100, max_stack=None),
-    'regeneration': dict(name='Regeneration', description='Regenerate health over time.', category='player', stat='regeneration', value=0.5, operation='add', weight=100, max_stack=None),
+    # Common
+    'vitality': dict(name='최대 체력 강화', description='최대 체력 +10%', category='player', stat='max_hp', value=0.10, operation='percent_add', rarity='common', max_stack=5),
+    'magnet': dict(name='경험치 흡수 범위', description='경험치 흡수 범위 +10%', category='player', stat='collection_range', value=0.10, operation='percent_add', rarity='common', max_stack=5),
+    'projectile_speed': dict(name='투사체 속도 강화', description='투사체 속도 +10%', category='player', stat='projectile_speed', value=0.10, operation='percent_add', rarity='common', max_stack=5),
+    # Rare
+    'speed': dict(name='이동속도 강화', description='이동속도 +5%', category='player', stat='movement_speed', value=0.05, operation='percent_add', rarity='rare', max_stack=5),
+    'wisdom': dict(name='경험치 획득량 증가', description='경험치 획득량 +10%', category='player', stat='xp_multiplier', value=0.10, operation='percent_add', rarity='rare', max_stack=5),
+    'magazine': dict(name='탄창 확장', description='탄창 용량 +5%', category='player', stat='magazine_capacity', value=0.05, operation='percent_add', rarity='rare', max_stack=5),
+    'damage_reduction': dict(name='피해 감소', description='받는 피해 -5%', category='player', stat='damage_reduction', value=0.05, operation='percent_add', rarity='rare', max_stack=5),
+    # Epic
+    'regeneration': dict(name='체력 재생', description='초당 체력 +0.5', category='player', stat='regeneration', value=0.5, operation='add', rarity='epic', max_stack=5),
+    'familiar': dict(name='전투 드론', description='전투 드론 1대 추가', category='auxiliary', stat='summon_count', value=1, operation='add', rarity='rare', max_stack=5),
+    'emp': dict(name='전기 자기장', description='전기 자기장을 활성화하거나 피해를 강화', category='auxiliary', stat='emp_damage', value=4, operation='add', rarity='epic', max_stack=5),
+    'slow_field': dict(name='교란 자기장', description='교란 자기장을 활성화하거나 감속을 강화', category='auxiliary', stat='slow_strength', value=0.10, operation='add', rarity='epic', max_stack=5),
+    'kill_heal': dict(name='처치 회복', description='적 처치 시 체력 1 회복', category='player', stat='kill_heal', value=1, operation='add', rarity='epic', max_stack=5),
+    # Legendary
+    'reload_speed': dict(name='재장전 속도 강화', description='재장전 시간 -10%', category='player', stat='reload_time', value=0.10, operation='percent_add', rarity='legendary', max_stack=5),
+    'critical': dict(name='치명타 확률', description='치명타 확률 +10%p', category='player', stat='critical_chance', value=0.10, operation='add', rarity='legendary', max_stack=5),
+    'weapon_upgrade': dict(name='무기 업그레이드', description='무기별 특성 강화', category='weapon', stat='weapon_stats', value=1, operation='special', rarity='rare', max_stack=5),
 }
+
+RARITY_WEIGHTS = {'common': 50, 'rare': 30, 'epic': 15, 'legendary': 5}
+CATEGORY_WEIGHTS = {'weapon_upgrade': 30, 'weapon_change': 10, 'other': 60}
+ITEM_WEIGHTS = {
+    'common': {'vitality': 1, 'magnet': 1, 'projectile_speed': 1},
+    'rare': {'speed': 1, 'wisdom': 1, 'magazine': 1, 'damage_reduction': 1, 'familiar': 1},
+    'epic': {'regeneration': 1, 'emp': 1, 'slow_field': 1, 'kill_heal': 1},
+    'legendary': {'reload_speed': 1, 'critical': 1},
+}
+
 
 
 def is_weapon_change(key):
@@ -70,68 +90,72 @@ def stat(s, category, name, base):
 
 
 def offer(s):
-    if s.upgrade_choices:
+    if s.upgrade_choices or not s.pending_upgrades:
         return
 
     current_level = stacks(s, 'weapon_upgrade')
     current_kind = s.main_weapon['type']
-
-    # Reaching Lv.5 immediately opens the three evolution choices.
     if current_level >= 5 and current_kind not in EVOLUTION_TYPES:
-        evolution_keys = [f'evolve:{key}' for key, data in EVOLUTION_TYPES.items()
-                          if data['parent'] == current_kind]
-        s.upgrade_choices = evolution_keys[:3]
-        return
-
-    if not s.pending_upgrades:
+        s.upgrade_choices = [f'evolve:{key}' for key, data in EVOLUTION_TYPES.items()
+                             if data['parent'] == current_kind][:3]
         return
 
     current_family = EVOLUTION_TYPES[current_kind]['parent'] if current_kind in EVOLUTION_TYPES else current_kind
-
-    weapon_candidates = []
-    if current_level < 5:
-        weapon_candidates.append('weapon_upgrade')
-    for kind in BASE_WEAPON_KEYS:
-        # Never offer the currently equipped weapon or its base form after evolution.
-        if kind != current_kind and kind != current_family:
-            weapon_candidates.append(f'weapon:{kind}')
-
-    auxiliary_candidates = [
-        key for key, data in UPGRADE_TYPES.items()
-        if data['category'] == 'auxiliary'
-        and (data['max_stack'] is None or stacks(s, key) < data['max_stack'])
-    ]
-    other_candidates = [
-        key for key, data in UPGRADE_TYPES.items()
-        if data['category'] == 'player'
-        and (data['max_stack'] is None or stacks(s, key) < data['max_stack'])
-    ]
-
-    # Three independent roulette draws, weighted by category.
-    # The category weights are relative: weapon upgrade 15, weapon change 10,
-    # all other upgrades 65. Drawn individual choices cannot repeat.
-    pools = {
-        'weapon_upgrade': weapon_candidates[:1],
-        'weapon_change': [key for key in weapon_candidates if is_weapon_change(key)],
-        'other': auxiliary_candidates + other_candidates,
-    }
-    weights = {'weapon_upgrade': 15, 'weapon_change': 10, 'other': 65}
-
+    weapon_changes = [f'weapon:{kind}' for kind in BASE_WEAPON_KEYS
+                      if kind != current_kind and kind != current_family]
     selected = []
+
+    def eligible_other():
+        result = {}
+        for rarity, weights in ITEM_WEIGHTS.items():
+            candidates = {}
+            for key, weight in weights.items():
+                data = UPGRADE_TYPES[key]
+                level = stacks(s, key)
+                if data['max_stack'] is not None and level >= data['max_stack']:
+                    continue
+                if key == 'emp' and level == 0:
+                    pass
+                if key == 'slow_field' and level == 0:
+                    pass
+                candidates[key] = weight
+            if candidates:
+                result[rarity] = candidates
+        return result
+
     for _ in range(3):
-        available_categories = [
-            category for category, candidates in pools.items()
-            if any(candidate not in selected for candidate in candidates)
-        ]
-        if not available_categories:
+        available = []
+        if current_level < 5 and 'weapon_upgrade' not in selected:
+            available.append(('weapon_upgrade', CATEGORY_WEIGHTS['weapon_upgrade']))
+        if weapon_changes and any(f'weapon:{k}' not in selected for k in BASE_WEAPON_KEYS):
+            available.append(('weapon_change', CATEGORY_WEIGHTS['weapon_change']))
+        other_by_rarity = eligible_other()
+        if any(any(k not in selected for k in items) for items in other_by_rarity.values()):
+            available.append(('other', CATEGORY_WEIGHTS['other']))
+        if not available:
             break
-        category_weights = [weights[category] for category in available_categories]
-        category = random.choices(available_categories, weights=category_weights, k=1)[0]
-        candidates = [candidate for candidate in pools[category] if candidate not in selected]
-        selected.append(random.choice(candidates))
+
+        category = random.choices([x[0] for x in available], weights=[x[1] for x in available], k=1)[0]
+        if category == 'weapon_upgrade':
+            selected.append('weapon_upgrade')
+        elif category == 'weapon_change':
+            candidates = [f'weapon:{kind}' for kind in BASE_WEAPON_KEYS
+                          if kind != current_kind and kind != current_family and f'weapon:{kind}' not in selected]
+            if candidates:
+                selected.append(random.choice(candidates))
+        else:
+            rarity_options = {}
+            for rarity, items in other_by_rarity.items():
+                valid = {k: weight for k, weight in items.items() if k not in selected}
+                if valid:
+                    rarity_options[rarity] = valid
+            rarity = random.choices(list(rarity_options), weights=[RARITY_WEIGHTS[r] for r in rarity_options], k=1)[0]
+            items = rarity_options[rarity]
+            key = random.choices(list(items), weights=list(items.values()), k=1)[0]
+            selected.append(key)
 
     s.upgrade_choices = selected
-    if not s.upgrade_choices:
+    if not selected:
         s.pending_upgrades = 0
 
 

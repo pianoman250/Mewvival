@@ -7,6 +7,7 @@ from config import *
 from version import VERSION
 from state import clamp
 from weapon_types import WEAPON_TYPES, EVOLUTION_TYPES
+from upgrades import UPGRADE_TYPES, RARITY_WEIGHTS
 from experience import required_xp
 
 class Renderer:
@@ -189,7 +190,7 @@ class Renderer:
         # Ammo and reload progress are displayed below the character.
         weapon=self.s.main_weapon
         definition=WEAPON_TYPES[weapon['type']]
-        capacity=definition['magazine_size']
+        capacity=weapons.magazine_capacity(self.s,definition['magazine_size'])
         ammo=max(0,min(capacity,weapon.get('ammo',capacity)))
         ratio=ammo/capacity if capacity else 0.0
         ammo_y=py+self.size(39)
@@ -298,7 +299,7 @@ class Renderer:
                     effect=f'초당 +{u["value"]:g}'
                 else:
                     effect=f'+{u["value"]:g}'
-                card_lines=[f'{i+1}. {title}',category_name(u['category']),detail,effect,
+                card_lines=[f'{i+1}. {title}',u.get('rarity','').upper(),category_name(u['category']),detail,effect,
                             f'Lv.{upgrades.stacks(s,key)+1}']
             wrapped=[]
             max_width=rect.width-self.size(24)
@@ -355,7 +356,7 @@ class Renderer:
 
         self.text(screen,'플레이어 업그레이드',(left,y),color=(110,205,150),font=self.upgrade_font)
         y+=line
-        player_names={'vitality':'최대 체력 강화','speed':'이동 속도 강화','magnet':'경험치 흡수 범위 강화','wisdom':'경험치 획득량 강화','regeneration':'체력 재생'}
+        player_names={'vitality':'최대 체력 강화','speed':'이동 속도 강화','magnet':'경험치 흡수 범위 강화','wisdom':'경험치 획득량 강화','regeneration':'체력 재생','reload_speed':'재장전 속도 강화','magazine':'탄창 확장','damage_reduction':'피해 감소','projectile_speed':'투사체 속도 강화','critical':'치명타 확률','kill_heal':'처치 회복'}
         player_items=[(player_names.get(key,key),value) for key,value in s.passive_upgrades.items() if value>0]
         if player_items:
             for name,value in player_items:
@@ -366,7 +367,7 @@ class Renderer:
 
         self.text(screen,'보조 공격',(left,y),color=(110,205,150),font=self.upgrade_font)
         y+=line
-        auxiliary_names={'familiar':'전투 드론','emp':'EMP 장판','slow_field':'교란 장판'}
+        auxiliary_names={'familiar':'전투 드론','emp':'전기 자기장','slow_field':'교란 자기장'}
         auxiliary_items=[(auxiliary_names.get(key,key),value) for key,value in s.auxiliary_upgrades.items() if value>0]
         if auxiliary_items:
             for name,value in auxiliary_items:

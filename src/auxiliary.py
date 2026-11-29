@@ -10,8 +10,8 @@ AUXILIARY_TYPES = {
                      color=(85,191,139)),
     'emp': dict(damage=4, attack_range=180, duration=3.0,
                 tick_interval=0.25, cooldown=4.0, color=(85,175,245)),
-    'slow_field': dict(attack_range=190, slow_per_stack=0.18,
-                       max_slow=0.60, color=(105,145,220)),
+    'slow_field': dict(attack_range=190, slow_per_stack=0.10,
+                       max_slow=0.50, color=(105,145,220)),
 }
 
 

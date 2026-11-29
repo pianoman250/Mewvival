@@ -2,8 +2,8 @@ import math, random, copy
 from config import *
 from state import clamp
 SLOW_FIELD_RANGE = 190
-SLOW_FIELD_PER_STACK = 0.18
-SLOW_FIELD_MAX = 0.60
+SLOW_FIELD_PER_STACK = 0.10
+SLOW_FIELD_MAX = 0.50
 
 def radius(e): return e['graphics']['radius']
 
@@ -75,4 +75,4 @@ def update_damage(s,dt):
     if p['damage_timer']>0: return
     for e in s.enemies:
         if (p['x']-e['x'])**2+(p['y']-e['y'])**2<=(p['radius']+radius(e)+.001)**2:
-            p['hp']=max(0,p['hp']-e['contact_damage']); p['damage_timer']=PLAYER_DAMAGE_COOLDOWN; break
+            damage=e['contact_damage']*(1.0-min(0.75,s.passive_upgrades.get('damage_reduction',0)*0.05)); p['hp']=max(0,p['hp']-damage); p['damage_timer']=PLAYER_DAMAGE_COOLDOWN; break

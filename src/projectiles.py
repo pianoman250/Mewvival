@@ -31,8 +31,16 @@ def update(s,dt):
             hits.append((t,e))
         consumed=False
         for _,e in sorted(hits,key=lambda pair:pair[0]):
-            damage=min(e['hp'],b['damage'])
-            e['hp']=max(0,e['hp']-b['damage']); b['hit_ids'].add(e['uid'])
+            damage_value=b['damage']
+            try:
+                from state import clamp
+                import random
+                crit=s.passive_upgrades.get('critical',0)*0.10
+                if random.random()<crit: damage_value*=2.0
+            except Exception:
+                pass
+            damage=min(e['hp'],damage_value)
+            e['hp']=max(0,e['hp']-damage_value); b['hit_ids'].add(e['uid'])
             effects.hit(s,e,damage)
             if b['pierce']<=0: consumed=True; break
             b['pierce']-=1
@@ -42,6 +50,8 @@ def update(s,dt):
     for e in s.enemies:
         if e['hp']<=0:
             spawn_gem(s,e['x'],e['y'],xp=e['xp_reward']); s.kills+=1
+            heal=s.passive_upgrades.get('kill_heal',0)*1
+            if heal: s.player['hp']=min(s.player['max_hp'],s.player['hp']+heal)
             try:
                 import audio
                 audio.play('kill')

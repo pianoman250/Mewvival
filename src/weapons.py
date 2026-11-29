@@ -29,20 +29,26 @@ def apply_player_speed(s):
     s.player['speed'] = PLAYER_SPEED * recovered_factor * passive_factor
 
 
+def magazine_capacity(s, base):
+    bonus = s.passive_upgrades.get('magazine', 0) * 0.05
+    return max(1, math.ceil(base * (1.0 + bonus)))
+
+
 def reload_weapon(s, manual=False):
     """Start a reload. Manual reload is allowed with rounds still in the magazine."""
     w = s.main_weapon
     definition = WEAPON_TYPES[w['type']]
-    capacity = definition['magazine_size']
+    capacity = magazine_capacity(s, definition['magazine_size'])
     if w.get('reload_timer', 0.0) > 0.0 or w.get('ammo', capacity) >= capacity:
         return False
     if not manual and w.get('ammo', capacity) > 0:
         return False
-    w['reload_timer'] = definition['reload_time']
+    w['reload_timer'] = definition['reload_time'] * max(0.5, 1.0 - s.passive_upgrades.get('reload_speed', 0) * 0.10)
     w['cooldown'] = 0.0
     try:
         import audio
-        audio.play('reload')
+        family = EVOLUTION_TYPES[w['type']]['parent'] if w['type'] in EVOLUTION_TYPES else w['type']
+        audio.play(f'reload_{family}')
     except Exception:
         pass
     return True
@@ -57,6 +63,7 @@ def effective_stats(s):
     stats = {k: v * (1 + level * bonuses.get(k, 0.0))
              if k in ('damage', 'attack_speed', 'attack_range', 'projectile_speed') else v
              for k, v in base.items()}
+    stats['projectile_speed'] *= 1.0 + s.passive_upgrades.get('projectile_speed', 0) * 0.10
     # Sniper Rifle and Shotgun gain one additional target penetration at Lv.3 and Lv.5.
     parent = EVOLUTION_TYPES[kind]['parent'] if kind in EVOLUTION_TYPES else kind
     if parent in ('sniper_rifle', 'shotgun'):
@@ -92,7 +99,7 @@ def update(s, dt):
     if w.get('reload_timer', 0.0) > 0.0:
         w['reload_timer'] = max(0.0, w['reload_timer'] - dt)
         if w['reload_timer'] <= 1e-9:
-            w['ammo'] = definition['magazine_size']
+            w['ammo'] = magazine_capacity(s, definition['magazine_size'])
         return
 
     w['cooldown'] = max(0.0, w['cooldown'] - dt)
