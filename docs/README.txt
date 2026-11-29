@@ -1,3 +1,21 @@
-Surmowval Web Full Sync Test 4
+Surmowval v0.7.2 — 웹 버전
 
-수정: Python src/assets/enemy_normal.png를 HTML 내부에 내장하고, 기존 원형 적 렌더링을 적 스프라이트 렌더링으로 교체했습니다. 적 체력바는 스프라이트 위에 표시됩니다.
+게임 소개
+다양한 업그레이드를 조합해 살아남는 2D 서바이벌 게임입니다.
+
+실행 방법
+index.html을 브라우저에서 열면 됩니다. 별도 설치나 인터넷 연결은 필요하지 않습니다.
+
+PC 조작
+WASD / 방향키: 이동
+R: 재장전
+TAB: 플레이어 스탯
+ESC: 일시정지
+M: 음소거
+1 / 2 / 3: 업그레이드 선택
+
+모바일 조작
+가로 화면에서 왼쪽 조이스틱으로 이동하고 오른쪽 버튼으로 재장전, 스탯, 일시정지, 음소거를 조작합니다.
+
+개발 정보
+웹 v0.7.2 / HTML, JavaScript, Canvas 2D, Web Audio API
