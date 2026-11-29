@@ -28,7 +28,7 @@ def spawn_many(s,count):
         spawn(s,'normal',s.player['x']+math.cos(a)*d,s.player['y']+math.sin(a)*d)
 
 def reset(s):
-    s.player.update(facing_x=0.0,facing_y=1.0,x=MAP_WIDTH/2,y=MAP_HEIGHT/2,hp=PLAYER_MAX_HP,max_hp=PLAYER_MAX_HP,speed=PLAYER_SPEED,regeneration=0.,damage_timer=0.,level=1,xp=0.)
+    s.player.update(facing_x=0.0,facing_y=1.0,attack_facing_x=0.0,attack_facing_y=1.0,attack_release_timer=0.0,x=MAP_WIDTH/2,y=MAP_HEIGHT/2,hp=PLAYER_MAX_HP,max_hp=PLAYER_MAX_HP,speed=PLAYER_SPEED,regeneration=0.,damage_timer=0.,level=1,xp=0.)
     s.enemies.clear(); s.projectiles.clear(); s.xp_gems.clear(); s.next_uid=0; s.kills=0; s.reset_debug()
     s.passive_upgrades.clear(); s.auxiliary_upgrades.clear()
     from weapons import equip

@@ -1,5 +1,6 @@
 import math
 import random
+import logging
 from array import array
 
 class SoundBank:
@@ -8,14 +9,19 @@ class SoundBank:
         self.enabled = True
         self.volume = 0.22
         self.sounds = {}
+        self.error = None
         try:
             import pygame
             if not pygame.mixer.get_init():
-                pygame.mixer.init(frequency=22050, size=-16, channels=1, buffer=256)
+                pygame.mixer.init(frequency=22050, size=-16, channels=1, buffer=512)
+            pygame.mixer.set_num_channels(24)
             self.pygame = pygame
             self._build()
-        except Exception:
+            logging.info("Audio initialized: %s", pygame.mixer.get_init())
+        except Exception as exc:
             self.pygame = None
+            self.error = str(exc)
+            logging.exception("Audio initialization failed")
 
     def _tone(self, name, start, end, duration, noise=0.0):
         rate=22050; count=max(1,int(rate*duration)); data=array('h')
@@ -44,8 +50,10 @@ class SoundBank:
         sound=self.sounds.get(name)
         if sound:
             sound.set_volume(self.volume)
-            # Limit overlapping channels for high-rate weapons.
-            sound.play()
+            # Reuse a channel instead of allowing unlimited overlap.
+            channel = self.pygame.mixer.find_channel()
+            if channel is not None:
+                channel.play(sound)
 
     def set_volume(self,value):
         self.volume=max(0.0,min(1.0,float(value)))
@@ -58,6 +66,10 @@ BANK=None
 def init():
     global BANK
     BANK=SoundBank()
+    if BANK.pygame is None:
+        print(f"[Audio] 초기화 실패: {BANK.error}")
+    else:
+        print(f"[Audio] 초기화 완료: {BANK.pygame.mixer.get_init()}")
     return BANK
 def play(name):
     if BANK is not None: BANK.play(name)

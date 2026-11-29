@@ -68,6 +68,25 @@ def update(s, dt):
     w = s.main_weapon
     definition = WEAPON_TYPES[w['type']]
     stats = effective_stats(s)
+    p = s.player
+    target = None
+    best = stats['attack_range'] ** 2
+    for enemy in s.enemies:
+        if enemy['hp'] <= 0:
+            continue
+        distance_sq = (enemy['x'] - p['x']) ** 2 + (enemy['y'] - p['y']) ** 2
+        if distance_sq <= best:
+            best = distance_sq
+            target = enemy
+    if target is not None:
+        dx = target['x'] - p['x']
+        dy = target['y'] - p['y']
+        length = math.hypot(dx, dy)
+        if length > 1e-9:
+            p['attack_facing_x'], p['attack_facing_y'] = dx / length, dy / length
+        p['attack_release_timer'] = 0.5
+    else:
+        p['attack_release_timer'] = max(0.0, p.get('attack_release_timer', 0.0) - dt)
 
     # Reloading is automatic. Player movement is handled independently by the simulation.
     if w.get('reload_timer', 0.0) > 0.0:
@@ -80,18 +99,7 @@ def update(s, dt):
     if w['ammo'] <= 0:
         reload_weapon(s)
         return
-    if w['cooldown'] > 1e-9 or stats['attack_speed'] <= 0:
-        return
-
-    p = s.player
-    target = None
-    best = stats['attack_range'] ** 2
-    for e in s.enemies:
-        d = (e['x'] - p['x']) ** 2 + (e['y'] - p['y']) ** 2
-        if d <= best:
-            best = d
-            target = e
-    if target is None:
+    if w['cooldown'] > 1e-9 or stats['attack_speed'] <= 0 or target is None:
         return
 
     angle = math.atan2(target['y'] - p['y'], target['x'] - p['x'])

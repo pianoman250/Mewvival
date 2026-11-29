@@ -13,7 +13,9 @@ from renderer import Renderer
 from benchmark import Benchmark
 
 def main():
+    pygame.mixer.pre_init(frequency=22050, size=-16, channels=1, buffer=512)
     pygame.init()
+    audio.init()
     try:
         screen=pygame.display.set_mode((WINDOW_WIDTH,WINDOW_HEIGHT),pygame.RESIZABLE)
         pygame.display.set_caption(f'Survivor v{VERSION}')

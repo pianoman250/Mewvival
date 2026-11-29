@@ -133,41 +133,79 @@ class Renderer:
             stats=weapons.effective_stats(self.s)
             pygame.draw.circle(screen,(100,145,185),self.point(*self.sim.position(self.s.player)),self.size(stats['attack_range']),1)
     def player(self,screen):
-        p=self.s.player; color=PLAYER_HIT_COLOR if p['damage_timer']>PLAYER_DAMAGE_COOLDOWN-.1 else PLAYER_COLOR
+        p=self.s.player
+        color=PLAYER_HIT_COLOR if p['damage_timer']>PLAYER_DAMAGE_COOLDOWN-.1 else PLAYER_COLOR
         px,py=self.point(*self.sim.position(p)); radius=self.size(p['radius'])
-        facing_x=p.get('facing_x',0.0); facing_y=p.get('facing_y',1.0)
+
+        # Attack facing takes priority while a target is present and for 0.5s after it disappears.
+        if p.get('attack_release_timer',0.0)>0:
+            facing_x=p.get('attack_facing_x',p.get('facing_x',0.0))
+            facing_y=p.get('attack_facing_y',p.get('facing_y',1.0))
+        else:
+            facing_x=p.get('facing_x',0.0)
+            facing_y=p.get('facing_y',1.0)
+
         angle=math.atan2(facing_y,facing_x)
-        # Sprite order: front-left, front, front-right, right, left, back, back-right, left-front.
-        if -math.pi/8 <= angle < math.pi/8: sprite_key='player_3'; flip=False
-        elif math.pi/8 <= angle < 3*math.pi/8: sprite_key='player_2'; flip=False
-        elif 3*math.pi/8 <= angle < 5*math.pi/8: sprite_key='player_1'; flip=False
-        elif 5*math.pi/8 <= angle < 7*math.pi/8: sprite_key='player_0'; flip=False
-        elif angle >= 7*math.pi/8 or angle < -7*math.pi/8: sprite_key='player_4'; flip=False
-        elif -7*math.pi/8 <= angle < -5*math.pi/8: sprite_key='player_5'; flip=False
-        elif -5*math.pi/8 <= angle < -3*math.pi/8: sprite_key='player_6'; flip=False
-        else: sprite_key='player_7'; flip=False
+        # Source sheet order is not a clockwise 8-direction sequence.
+        # The available views are reused with horizontal flips where appropriate.
+        if -math.pi/8 <= angle < math.pi/8:
+            sprite_key,flip='player_3',False                 # right
+        elif math.pi/8 <= angle < 3*math.pi/8:
+            sprite_key,flip='player_2',False                 # down-right
+        elif 3*math.pi/8 <= angle < 5*math.pi/8:
+            sprite_key,flip='player_1',False                 # down
+        elif 5*math.pi/8 <= angle < 7*math.pi/8:
+            sprite_key,flip='player_0',True                  # down-left
+        elif angle >= 7*math.pi/8 or angle < -7*math.pi/8:
+            sprite_key,flip='player_4',False                 # left
+        elif -7*math.pi/8 <= angle < -5*math.pi/8:
+            sprite_key,flip='player_6',False                 # up-left
+        elif -5*math.pi/8 <= angle < -3*math.pi/8:
+            sprite_key,flip='player_5',False                 # up
+        else:
+            sprite_key,flip='player_6',True                  # up-right
+
         sprite=self.scaled_sprites.get(sprite_key)
         if sprite:
+            if flip:
+                sprite=pygame.transform.flip(sprite,True,False)
             if p['damage_timer']>0:
-                sprite=sprite.copy(); sprite.fill((255,170,170,255),special_flags=pygame.BLEND_RGBA_MULT)
+                sprite=sprite.copy()
+                sprite.fill((255,170,170,255),special_flags=pygame.BLEND_RGBA_MULT)
             screen.blit(sprite,sprite.get_rect(center=(px,py)))
         else:
             pygame.draw.circle(screen,color,(px,py),radius)
-        weapon=self.s.main_weapon; definition=WEAPON_TYPES[weapon['type']]
-        capacity=definition['magazine_size']; ammo=max(0,min(capacity,weapon.get('ammo',capacity)))
-        ratio=ammo/capacity if capacity else 0
-        bar_w=self.size(48); bar_h=max(3,self.size(5)); bar_x=px-bar_w//2; bar_y=py-self.size(49)
+
+        # Health is displayed above the character.
+        hp_ratio=clamp(p['hp']/max(1,p['max_hp']),0,1)
+        bar_w=self.size(54); bar_h=max(3,self.size(5))
+        hp_x=px-bar_w//2; hp_y=py-self.size(48)
+        hp_label=self.font.render(f'HP {p["hp"]:.0f}/{p["max_hp"]:.0f}',True,TEXT_COLOR)
+        screen.blit(hp_label,hp_label.get_rect(center=(px,hp_y-self.size(9))))
+        pygame.draw.rect(screen,(25,30,36),(hp_x,hp_y,bar_w,bar_h),border_radius=self.size(2))
+        hp_color=(85,191,139) if hp_ratio>0.3 else (239,100,100)
+        pygame.draw.rect(screen,hp_color,(hp_x,hp_y,round(bar_w*hp_ratio),bar_h),border_radius=self.size(2))
+
+        # Ammo and reload progress are displayed below the character.
+        weapon=self.s.main_weapon
+        definition=WEAPON_TYPES[weapon['type']]
+        capacity=definition['magazine_size']
+        ammo=max(0,min(capacity,weapon.get('ammo',capacity)))
+        ratio=ammo/capacity if capacity else 0.0
+        ammo_y=py+self.size(39)
         if weapon.get('reload_timer',0)>0:
             ratio=1.0-weapon['reload_timer']/definition['reload_time']
-            label='RELOAD'
+            label='RELOADING'
             bar_color=(235,180,85)
         else:
             label=f'{ammo}/{capacity}'
             bar_color=(85,191,139) if ratio>0.25 else (239,100,100)
-        pygame.draw.rect(screen,(25,30,36),(bar_x,bar_y,bar_w,bar_h),border_radius=self.size(2))
-        pygame.draw.rect(screen,bar_color,(bar_x,bar_y,round(bar_w*clamp(ratio,0,1)),bar_h),border_radius=self.size(2))
-        img=self.font.render(label,True,TEXT_COLOR)
-        screen.blit(img,img.get_rect(center=(px,bar_y-self.size(9))))
+        ammo_label=self.font.render(label,True,TEXT_COLOR)
+        screen.blit(ammo_label,ammo_label.get_rect(center=(px,ammo_y)))
+        bar_y=ammo_y+self.size(9)
+        pygame.draw.rect(screen,(25,30,36),(hp_x,bar_y,bar_w,bar_h),border_radius=self.size(2))
+        pygame.draw.rect(screen,bar_color,(hp_x,bar_y,round(bar_w*clamp(ratio,0,1)),bar_h),border_radius=self.size(2))
+
     def minimap(self,screen):
         s=self.s; size=self.size(150); margin=self.size(20); x=s.width-size-margin; y=margin; kx=size/MAP_WIDTH; ky=size/MAP_HEIGHT
         rect=pygame.Rect(x,y,size,size); pygame.draw.rect(screen,BACKGROUND_COLOR,rect); pygame.draw.rect(screen,TEXT_COLOR,rect,1)
