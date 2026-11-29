@@ -7,7 +7,7 @@ class SoundBank:
     """Small procedural SFX bank; no external audio files or network assets required."""
     def __init__(self):
         self.enabled = True
-        self.volume = 0.33
+        self.volume = 0.2475
         self.sounds = {}
         self.error = None
         try:

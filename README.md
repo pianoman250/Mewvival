@@ -4,7 +4,7 @@ Survivor는 Python과 Pygame을 기반으로 개발하며, HTML과 JavaScript로
 
 자동 공격을 통해 적을 제거하고, 경험치를 수집하여 레벨업하며, 다양한 업그레이드를 조합해 자신만의 빌드를 만드는 것을 목표로 합니다.
 
-- 현재 프로젝트 버전: v0.7.0
+- 현재 프로젝트 버전: v0.7.1
 - 개발 언어: Python / JavaScript
 - 게임 라이브러리: Pygame / Canvas 2D (웹)
 - 개발 상태: 개발 진행 중
