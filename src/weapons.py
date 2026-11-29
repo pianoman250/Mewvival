@@ -1,27 +1,84 @@
 import math
 import upgrades
-from weapon_types import WEAPON_TYPES
+from weapon_types import WEAPON_TYPES, DEFAULT_WEAPON
 from projectiles import spawn_projectile
+from config import PLAYER_SPEED
 
-def equip(s, kind='magic_staff'):
-    s.main_weapon = {'type': kind, 'cooldown': 0., 'upgrades': {}}
+
+def equip(s, kind=DEFAULT_WEAPON):
+    if kind not in WEAPON_TYPES:
+        kind = DEFAULT_WEAPON
+    definition = WEAPON_TYPES[kind]
+    s.main_weapon = {
+        'type': kind, 'cooldown': 0.0, 'upgrades': {},
+        'ammo': definition['magazine_size'], 'reload_timer': 0.0,
+    }
+    # A weapon change resets its growth, magazine and firing cycle.
+    s.projectiles.clear()
+    apply_player_speed(s)
+
+
+def apply_player_speed(s):
+    kind = s.main_weapon.get('type', DEFAULT_WEAPON)
+    weapon_factor = WEAPON_TYPES[kind].get('movement_speed', 1.0)
+    passive_factor = 1.0 + s.passive_upgrades.get('speed', 0) * 0.05
+    level = s.main_weapon.get('upgrades', {}).get('weapon_upgrade', 0)
+    recovery_per_level = 0.016 if kind == 'sniper_rifle' else 0.014 if kind == 'minigun' else 0.0
+    recovery = min(0.08, level * recovery_per_level)
+    s.player['speed'] = PLAYER_SPEED * (weapon_factor + recovery) * passive_factor
+
 
 def effective_stats(s):
-    base=WEAPON_TYPES[s.main_weapon['type']]['stats']
-    return {k: upgrades.stat(s,'weapon',k,v) if k in ('damage','attack_speed','attack_range','projectile_speed') else v for k,v in base.items()}
+    kind = s.main_weapon['type']
+    definition = WEAPON_TYPES[kind]
+    base = definition['stats']
+    level = s.main_weapon.get('upgrades', {}).get('weapon_upgrade', 0)
+    bonuses = definition['upgrade']
+    stats = {k: v * (1 + level * bonuses.get(k, 0.0))
+             if k in ('damage', 'attack_speed', 'attack_range', 'projectile_speed') else v
+             for k, v in base.items()}
+    # Sniper Rifle and Shotgun gain one additional target penetration at Lv.3 and Lv.5.
+    if kind in ('sniper_rifle', 'shotgun'):
+        stats['pierce'] = base['pierce'] + (1 if level >= 3 else 0) + (1 if level >= 5 else 0)
+    return stats
+
 
 def update(s, dt):
-    w=s.main_weapon; definition=WEAPON_TYPES[w['type']]; stats=effective_stats(s); definition=dict(definition,stats=stats)
-    w['cooldown']=max(0.,w['cooldown']-dt)
-    if w['cooldown']>1e-9 or stats['attack_speed']<=0: return
-    p=s.player; target=None; best=stats['attack_range']**2
+    w = s.main_weapon
+    definition = WEAPON_TYPES[w['type']]
+    stats = effective_stats(s)
+
+    # Reloading is automatic. Player movement is handled independently by the simulation.
+    if w.get('reload_timer', 0.0) > 0.0:
+        w['reload_timer'] = max(0.0, w['reload_timer'] - dt)
+        if w['reload_timer'] <= 1e-9:
+            w['ammo'] = definition['magazine_size']
+        return
+
+    w['cooldown'] = max(0.0, w['cooldown'] - dt)
+    if w['ammo'] <= 0:
+        w['reload_timer'] = definition['reload_time']
+        return
+    if w['cooldown'] > 1e-9 or stats['attack_speed'] <= 0:
+        return
+
+    p = s.player
+    target = None
+    best = stats['attack_range'] ** 2
     for e in s.enemies:
-        d=(e['x']-p['x'])**2+(e['y']-p['y'])**2
-        if d<=best: best=d; target=e
-    if target is None: return
-    angle=math.atan2(target['y']-p['y'],target['x']-p['x'])
-    count=stats['projectile_count']
+        d = (e['x'] - p['x']) ** 2 + (e['y'] - p['y']) ** 2
+        if d <= best:
+            best = d
+            target = e
+    if target is None:
+        return
+
+    angle = math.atan2(target['y'] - p['y'], target['x'] - p['x'])
+    count = stats['projectile_count']
+    shot_definition = dict(definition, stats=stats)
     for i in range(count):
-        offset=math.radians(stats['spread'])*(i/(count-1)-.5) if count>1 else 0
-        spawn_projectile(s,p['x'],p['y'],angle+offset,definition)
-    w['cooldown']=1/stats['attack_speed']
+        offset = math.radians(stats['spread']) * (i / (count - 1) - 0.5) if count > 1 else 0
+        spawn_projectile(s, p['x'], p['y'], angle + offset, shot_definition)
+    # One trigger pull consumes one round, even when a shotgun fires multiple pellets.
+    w['ammo'] -= 1
+    w['cooldown'] = 1 / stats['attack_speed']

@@ -106,7 +106,9 @@ class Renderer:
     def ui(self,screen,clock):
         s=self.s; p=s.player; d=s.debug; sim=self.sim
         lines=[f'Version: {VERSION}',f'FPS: {clock.get_fps():.1f}',f'FPS Limit: {FPS_LIMIT or "Unlimited"}',f'TPS: {sim.actual:.1f} / {TPS_LIMIT}',f'Tick Time: {sim.tick_time:.3f} ms',f'Ticks/Frame: {sim.ticks}',f'Dropped: {sim.dropped:.3f}s',f'Interpolation: {sim.alpha:.3f}','',f'Window: {s.width} x {s.height}',f'View: {s.view_width:.0f} x {s.view_height:.0f}',f'Render Scale: {s.scale:.3f}x',f'X: {p["x"]:.1f} | Y: {p["y"]:.1f}',f'Speed: {p["speed"]} px/s',f'Map: {MAP_WIDTH} x {MAP_HEIGHT}','',f'Enemies: {len(s.enemies)}',f'Visible: {d["visible"]} | Active: {d["active"]} | Far: {d["far"]}',f'Cell Size: {s.cell_size} | {s.collision_mode.upper()}',f'Collision Checks: {d["checks"]}',f'Collision Count: {d["contacts"]}',f'Duplicate Pairs: {d["duplicates"]}',f'Collision Range: {COLLISION_RANGE}',f'Hitboxes: {"ON" if s.show_hitboxes else "OFF"}',f'HP: {p["hp"]:.1f} / {p["max_hp"]:g}',f'Damage Timer: {p["damage_timer"]:.2f}s',f'Profiler: {"ON" if self.p.enabled else "OFF"}','','F1: Spawn 1 | F4: Spawn 100','F2: Reset | F3: Hitboxes','F5: Profiler | F6: Reset Samples','F7: 25 | F8: 32 | F9: 48','F10: 64 | F11: 128','F12: Save Snapshot | TAB: Mode']
-        lines.extend([f'Weapon: {WEAPON_TYPES[s.main_weapon["type"]]["name"]}',f'Projectiles: {len(s.projectiles)} | Kills: {s.kills}',f'R: Range | T: Attack {"ON" if s.attack_enabled else "OFF"}'])
+        weapon_def=WEAPON_TYPES[s.main_weapon["type"]]; weapon_state=s.main_weapon
+        reload_text=(f"Reloading: {weapon_state.get('reload_timer', 0):.1f}s" if weapon_state.get('reload_timer', 0)>0 else f"Ammo: {weapon_state.get('ammo', weapon_def['magazine_size'])}/{weapon_def['magazine_size']}")
+        lines.extend([f'Weapon: {weapon_def["name"]}',reload_text,f'Projectiles: {len(s.projectiles)} | Kills: {s.kills}',f'R: Range | T: Attack {"ON" if s.attack_enabled else "OFF"}'])
         for i,line in enumerate(lines):
             if line: self.text(screen,line,(self.size(20),self.size(20)+i*self.size(22)))
         w=min(self.size(400),s.width-20); h=self.size(28); x=(s.width-w)//2; y=s.height-h-self.size(30); ratio=clamp(p['hp']/p['max_hp'],0,1)
@@ -120,7 +122,7 @@ class Renderer:
         if p['hp']<=0:
             screen.blit(self.overlay,(0,0)); self.text(screen,'GAME OVER',(s.width//2,s.height//2-self.size(30)),LOW_HEALTH_COLOR,self.large,True); self.text(screen,'Press F2 to restart',(s.width//2,s.height//2+self.size(35)),center=True)
     def upgrade_rects(self):
-        s=self.s; gap=self.size(18); w=min(self.size(280),(s.width-4*gap)//3); h=self.size(220)
+        s=self.s; gap=self.size(18); w=min(self.size(280),(s.width-4*gap)//3); h=self.size(270)
         n=len(s.upgrade_choices); left=(s.width-n*w-(n-1)*gap)//2
         return [pygame.Rect(left+i*(w+gap),(s.height-h)//2,w,h) for i in range(n)]
     def upgrade_menu(self,screen):
@@ -130,14 +132,51 @@ class Renderer:
         self.text(screen,KO['level_up'], (s.width//2,s.height//2-self.size(175)),font=self.upgrade_large,center=True)
         self.text(screen,KO['choose'].format(count=s.pending_upgrades),(s.width//2,s.height//2-self.size(130)),font=self.upgrade_font,center=True)
         for i,(key,rect) in enumerate(zip(s.upgrade_choices,self.upgrade_rects())):
-            u=upgrades.UPGRADE_TYPES[key]; color=(224,155,101) if u['category']=='weapon' else (85,191,139) if u['category']=='auxiliary' else PLAYER_COLOR
+            u=upgrades.choice_info(key); color=(224,155,101) if u['category'] in ('weapon','weapon_change') else (85,191,139) if u['category']=='auxiliary' else PLAYER_COLOR
             pygame.draw.rect(screen,(32,40,49),rect,border_radius=self.size(8))
             pygame.draw.rect(screen,color,rect,self.size(2),border_radius=self.size(8))
-            effect=f'+{u["value"]*100:g}%' if u['operation']=='percent_add' else f'+{u["value"]:g}/s'
-            if u['category']=='auxiliary': effect=f'+{u["value"]:g}'
-            elif u['operation']=='add': effect=f'초당 +{u["value"]:g}'
-            for j,line in enumerate([f'{i+1}. {upgrade_name(key)}',category_name(u['category']),stat_name(u['stat']),effect,KO['stack'].format(old=upgrades.stacks(s,key),new=upgrades.stacks(s,key)+1)]):
-                self.text(screen,line,(rect.centerx,rect.top+self.size(35+j*36)),color if j==0 else TEXT_COLOR,font=self.upgrade_font,center=True)
+            if upgrades.is_weapon_change(key):
+                effect='현재 무기 강화 단계 초기화'
+                title=u['name']
+                detail=u['description']
+                stack_line='새 무기로 교체'
+            elif key=='weapon_upgrade':
+                effect=KO['weapon_upgrade_effect']
+                title=upgrade_name(key)
+                kind=s.main_weapon['type']; level=upgrades.stacks(s,key)+1
+                detail={'pistol':'균형형 능력치 강화','assault_rifle':'연사 성능 중심 강화','sniper_rifle':'고위력 강화 · Lv.3/5 관통 +1','shotgun':'산탄 성능 강화 · Lv.3/5 관통 +1','minigun':'연사 성능 중심 강화'}[kind]
+                stack_line=KO['stack'].format(old=upgrades.stacks(s,key),new=level)
+                if kind in ('sniper_rifle','minigun'):
+                    movement=WEAPON_TYPES[kind]['movement_speed']
+                    recovery_per_level=0.016 if kind=='sniper_rifle' else 0.014
+                    recovered=min(0.08, level*recovery_per_level)
+                    effect += f'이동속도 회복 +{recovered*100:.1f}%p'
+                if kind in ('sniper_rifle','shotgun') and level in (3,5):
+                    effect += ' | 관통 +1'
+            else:
+                effect=f'+{u["value"]*100:g}%' if u['operation']=='percent_add' else f'+{u["value"]:g}/s'
+                if u['category']=='auxiliary': effect=f'+{u["value"]:g}'
+                elif u['operation']=='add': effect=f'초당 +{u["value"]:g}'
+                title=upgrade_name(key)
+                detail=stat_name(u['stat'])
+                stack_line=KO['stack'].format(old=upgrades.stacks(s,key),new=upgrades.stacks(s,key)+1)
+            card_lines=[f'{i+1}. {title}',category_name(u['category']),detail,effect,stack_line]
+            wrapped=[]
+            max_width=rect.width-self.size(24)
+            for line in card_lines:
+                current=''
+                for char in line:
+                    candidate=current+char
+                    if current and self.upgrade_font.size(candidate)[0]>max_width:
+                        wrapped.append(current); current=char
+                    else:
+                        current=candidate
+                if current: wrapped.append(current)
+            line_height=self.size(29)
+            total_height=len(wrapped)*line_height
+            start_y=rect.centery-total_height//2+line_height//2
+            for j,line in enumerate(wrapped):
+                self.text(screen,line,(rect.centerx,start_y+j*line_height),color if j==0 else TEXT_COLOR,font=self.upgrade_font,center=True)
     def draw(self,screen,clock):
         with self.p.measure('Render Camera'): self.s.render_camera=self.s.camera_at(*self.sim.position(self.s.player))
         for name,fn in [('Map Render',self.map),('Range Render',self.attack_range),('Gem Render',self.gems),('Projectile Render',self.projectiles),('Enemy Render',self.enemies),('Hitbox Render',self.hitboxes),('Auxiliary Render',self.auxiliary),('Player Render',self.player),('Damage Text Render',self.damage_text),('Minimap Render',self.minimap)]:

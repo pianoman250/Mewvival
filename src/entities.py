@@ -27,8 +27,9 @@ def spawn_many(s,count):
 def reset(s):
     s.player.update(x=MAP_WIDTH/2,y=MAP_HEIGHT/2,hp=PLAYER_MAX_HP,max_hp=PLAYER_MAX_HP,speed=PLAYER_SPEED,regeneration=0.,damage_timer=0.,level=1,xp=0.)
     s.enemies.clear(); s.projectiles.clear(); s.xp_gems.clear(); s.next_uid=0; s.kills=0; s.reset_debug()
+    s.passive_upgrades.clear(); s.auxiliary_upgrades.clear()
     from weapons import equip
-    equip(s); s.pending_upgrades=0; s.upgrade_choices.clear(); s.passive_upgrades.clear(); s.auxiliary_upgrades.clear()
+    equip(s); s.pending_upgrades=0; s.upgrade_choices.clear()
     s.familiars.clear(); s.pulse_waves.clear(); s.pulse_cooldown=0.; s.follow_angle=0.
     s.elapsed_ticks=0; s.spawn_credit=0.; s.damage_texts.clear()
     s.snapshot_positions(); s.update_camera()
