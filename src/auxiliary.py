@@ -8,12 +8,16 @@ AUXILIARY_TYPES = {
     'familiar': dict(damage=10, attack_speed=1., attack_range=350,
                      projectile_speed=800, follow_speed=650, radius=8,
                      color=(85,191,139)),
-    'pulse': dict(damage=15, attack_speed=.5, attack_range=120,
-                  duration=.3, color=(178,155,229)),
+    'emp': dict(damage=4, attack_range=180, duration=3.0,
+                tick_interval=0.25, cooldown=4.0, color=(85,175,245)),
+    'slow_field': dict(attack_range=190, slow_per_stack=0.18,
+                       max_slow=0.60, color=(105,145,220)),
 }
 
+
 def update(s, dt):
-    p=s.player; c=AUXILIARY_TYPES['familiar']
+    p=s.player
+    c=AUXILIARY_TYPES['familiar']
     count=s.auxiliary_upgrades.get('familiar',0)
     while len(s.familiars)<count:
         s.familiars.append(dict(x=p['x'],y=p['y'],prev_x=p['x'],prev_y=p['y'],cooldown=0.))
@@ -38,14 +42,27 @@ def update(s, dt):
             definition=dict(stats=dict(damage=c['damage'],attack_range=c['attack_range'],projectile_speed=c['projectile_speed'],pierce=0),graphics=dict(projectile=dict(radius=3,color=c['color'],border_color=(170,240,200),border_width=1)))
             spawn_projectile(s,f['x'],f['y'],math.atan2(target['y']-f['y'],target['x']-f['x']),definition)
             f['cooldown']=1/c['attack_speed']
-    c=AUXILIARY_TYPES['pulse']; count=s.auxiliary_upgrades.get('pulse',0)
-    for wave in s.pulse_waves: wave['age']+=dt
-    s.pulse_waves[:]=[w for w in s.pulse_waves if w['age']<c['duration']]
-    if not count or not s.attack_enabled: return
-    s.pulse_cooldown=max(0.,s.pulse_cooldown-dt)
-    if s.pulse_cooldown>1e-9: return
-    s.pulse_cooldown=1/c['attack_speed']
-    s.pulse_waves.append(dict(x=p['x'],y=p['y'],age=0.))
-    for e in s.enemies:
-        if e['hp']>0 and (e['x']-p['x'])**2+(e['y']-p['y'])**2 <= (c['attack_range']+e['graphics']['radius'])**2:
-            damage=min(e['hp'],c['damage']*count); e['hp']-=damage; effects.hit(s,e,damage)
+
+    # EMP: periodically creates a persistent field centered on the player.
+    emp=AUXILIARY_TYPES['emp']
+    emp_count=s.auxiliary_upgrades.get('emp',0)
+    for field in s.emp_fields:
+        field['age'] += dt
+        field['tick_timer'] -= dt
+        while field['tick_timer'] <= 1e-9 and field['age'] < emp['duration']:
+            field['tick_timer'] += emp['tick_interval']
+            for e in s.enemies:
+                if e['hp']>0 and (e['x']-field['x'])**2+(e['y']-field['y'])**2 <= (emp['attack_range']+e['graphics']['radius'])**2:
+                    damage=min(e['hp'],emp['damage']*field['strength'])
+                    e['hp']-=damage
+                    effects.hit(s,e,damage)
+    s.emp_fields[:] = [field for field in s.emp_fields if field['age'] < emp['duration']]
+    if emp_count and s.attack_enabled:
+        s.emp_cooldown=max(0.,s.emp_cooldown-dt)
+        if s.emp_cooldown <= 1e-9:
+            s.emp_fields.append(dict(x=p['x'],y=p['y'],age=0.,tick_timer=0.0,strength=emp_count))
+            s.emp_cooldown=emp['cooldown']
+
+    # Slow Field is a separate crowd-control upgrade; it deals no damage.
+    slow_count=s.auxiliary_upgrades.get('slow_field',0)
+    s.slow_field_active=slow_count>0

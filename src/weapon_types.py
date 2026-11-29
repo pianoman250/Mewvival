@@ -6,7 +6,7 @@ WEAPON_TYPES = {
         'stats': {'damage': 40, 'attack_speed': 2.0, 'attack_range': 500,
                   'projectile_speed': 1000, 'projectile_count': 1, 'pierce': 0, 'spread': 0},
         'movement_speed': 1.00, 'magazine_size': 12, 'reload_time': 1.10,
-        'upgrade': {'damage': 0.10, 'attack_speed': 0.06, 'attack_range': 0.04, 'projectile_speed': 0.04},
+        'upgrade': {'damage': 0.20, 'attack_speed': 0.075, 'attack_range': 0.075, 'projectile_speed': 0.04},
         'graphics': {'projectile': {'shape': 'circle', 'radius': 5,
                      'color': (225, 215, 175), 'border_color': (255, 245, 215), 'border_width': 1.5}}
     },
@@ -17,7 +17,7 @@ WEAPON_TYPES = {
         'stats': {'damage': 19, 'attack_speed': 5.0, 'attack_range': 560,
                   'projectile_speed': 1150, 'projectile_count': 1, 'pierce': 0, 'spread': 0},
         'movement_speed': 0.90, 'magazine_size': 30, 'reload_time': 1.55,
-        'upgrade': {'damage': 0.07, 'attack_speed': 0.08, 'attack_range': 0.03, 'projectile_speed': 0.04},
+        'upgrade': {'damage': 0.15, 'attack_speed': 0.10, 'attack_range': 0.10, 'projectile_speed': 0.04},
         'graphics': {'projectile': {'shape': 'circle', 'radius': 4,
                      'color': (245, 190, 95), 'border_color': (255, 225, 160), 'border_width': 1}}
     },
@@ -28,7 +28,7 @@ WEAPON_TYPES = {
         'stats': {'damage': 145, 'attack_speed': 0.7, 'attack_range': 900,
                   'projectile_speed': 1750, 'projectile_count': 1, 'pierce': 0, 'spread': 0},
         'movement_speed': 0.85, 'magazine_size': 5, 'reload_time': 2.15,
-        'upgrade': {'damage': 0.14, 'attack_speed': 0.035, 'attack_range': 0.04, 'projectile_speed': 0.06},
+        'upgrade': {'damage': 0.25, 'attack_speed': 0.05, 'attack_range': 0.15, 'projectile_speed': 0.06},
         'graphics': {'projectile': {'shape': 'circle', 'radius': 6,
                      'color': (105, 205, 235), 'border_color': (205, 245, 255), 'border_width': 2}}
     },
@@ -36,10 +36,10 @@ WEAPON_TYPES = {
         'name': 'Shotgun',
         'description': 'Fires a spread of several projectiles at once.',
         'attack_type': 'projectile', 'target_type': 'nearest',
-        'stats': {'damage': 17, 'attack_speed': 1.15, 'attack_range': 360,
+        'stats': {'damage': 25, 'attack_speed': 1.15, 'attack_range': 360,
                   'projectile_speed': 850, 'projectile_count': 6, 'pierce': 0, 'spread': 38},
         'movement_speed': 0.90, 'magazine_size': 6, 'reload_time': 1.85,
-        'upgrade': {'damage': 0.09, 'attack_speed': 0.045, 'attack_range': 0.035, 'projectile_speed': 0.04},
+        'upgrade': {'damage': 0.20, 'attack_speed': 0.10, 'attack_range': 0.05, 'projectile_speed': 0.04},
         'graphics': {'projectile': {'shape': 'circle', 'radius': 4,
                      'color': (235, 135, 100), 'border_color': (255, 205, 175), 'border_width': 1}}
     },
@@ -47,10 +47,10 @@ WEAPON_TYPES = {
         'name': 'Minigun',
         'description': 'An extremely fast-firing weapon with low damage per shot.',
         'attack_type': 'projectile', 'target_type': 'nearest',
-        'stats': {'damage': 8, 'attack_speed': 12.0, 'attack_range': 540,
+        'stats': {'damage': 12, 'attack_speed': 12.0, 'attack_range': 540,
                   'projectile_speed': 1250, 'projectile_count': 1, 'pierce': 0, 'spread': 0},
         'movement_speed': 0.80, 'magazine_size': 100, 'reload_time': 3.40,
-        'upgrade': {'damage': 0.045, 'attack_speed': 0.09, 'attack_range': 0.035, 'projectile_speed': 0.035},
+        'upgrade': {'damage': 0.15, 'attack_speed': 0.15, 'attack_range': 0.05, 'projectile_speed': 0.035},
         'graphics': {'projectile': {'shape': 'circle', 'radius': 3,
                      'color': (180, 225, 125), 'border_color': (225, 255, 190), 'border_width': 1}}
     },
@@ -75,7 +75,7 @@ EVOLUTION_TYPES = {
     'double_barrel': dict(parent='shotgun', name='Double Barrel', description='발사체 수는 줄지만 각 발사체의 위력이 증가.', damage=1.8, attack_speed=0.72, magazine_size=2, reload_time=2.0, movement_speed=0.95, projectile_count=2),
     'automatic_shotgun': dict(parent='shotgun', name='Automatic Shotgun', description='빠른 연사에 특화된 산탄총.', damage=0.78, attack_speed=1.65, magazine_size=10, reload_time=2.15, movement_speed=0.92),
     'heavy_shotgun': dict(parent='shotgun', name='Heavy Shotgun', description='발사체 수와 관통력을 강화.', damage=1.25, attack_speed=0.82, magazine_size=5, reload_time=2.2, movement_speed=0.90, projectile_count=8, pierce_bonus=1),
-    'heavy_minigun': dict(parent='minigun', name='Heavy Minigun', description='공격력과 탄창 용량 증가. 이동속도 감소.', damage=1.65, attack_speed=0.92, magazine_size=140, reload_time=4.2, movement_speed=0.78),
+    'heavy_minigun': dict(parent='minigun', name='Heavy Minigun', description='공격력과 탄창 용량 증가. 이동속도 감소.', damage=1.65, attack_speed=0.92, magazine_size=140, reload_time=4.2, movement_speed=0.70),
     'light_minigun': dict(parent='minigun', name='Light Minigun', description='기동성과 재장전 속도를 개선.', damage=0.78, attack_speed=1.08, magazine_size=85, reload_time=2.3, movement_speed=0.93),
     'advanced_minigun': dict(parent='minigun', name='Advanced Minigun', description='지속 화력을 강화한 미니건.', damage=1.25, attack_speed=1.18, magazine_size=120, reload_time=3.6, movement_speed=0.82),
 }

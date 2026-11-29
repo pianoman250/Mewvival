@@ -77,11 +77,25 @@ class Renderer:
             x,y=self.point(*self.sim.position(f)); r=self.size(c['radius'])
             pygame.draw.circle(screen,c['color'],(x,y),r)
             for side in (-1,1): pygame.draw.circle(screen,(25,55,40),(x+side*self.size(3),y-self.size(2)),self.size(1.5))
-        c=auxiliary.AUXILIARY_TYPES['pulse']
-        for w in self.s.pulse_waves:
-            t=w['age']/c['duration']; r=self.size(c['attack_range']*(.25+.75*t))
-            color=tuple(round(v*(1-.65*t)) for v in c['color'])
-            pygame.draw.circle(screen,color,self.point(w['x'],w['y']),r,min(r,self.size(3)))
+        emp=auxiliary.AUXILIARY_TYPES['emp']
+        for field in self.s.emp_fields:
+            progress=field['age']/emp['duration']
+            radius=self.size(emp['attack_range'])
+            center=self.point(field['x'],field['y'])
+            alpha=max(35,round(125*(1-progress)))
+            color=(*emp['color'],alpha)
+            surface=pygame.Surface((radius*2+4,radius*2+4),pygame.SRCALPHA)
+            pygame.draw.circle(surface,color,(radius+2,radius+2),radius,self.size(3))
+            screen.blit(surface,(center[0]-radius-2,center[1]-radius-2))
+        slow_count=self.s.auxiliary_upgrades.get('slow_field',0)
+        if slow_count:
+            slow=auxiliary.AUXILIARY_TYPES['slow_field']
+            radius=self.size(slow['attack_range'])
+            center=self.point(self.s.player['x'],self.s.player['y'])
+            surface=pygame.Surface((radius*2+4,radius*2+4),pygame.SRCALPHA)
+            pygame.draw.circle(surface,(*slow['color'],45),(radius+2,radius+2),radius)
+            pygame.draw.circle(surface,(*slow['color'],150),(radius+2,radius+2),radius,self.size(2))
+            screen.blit(surface,(center[0]-radius-2,center[1]-radius-2))
     def gems(self,screen):
         bounds=screen.get_rect()
         for g in self.s.xp_gems:
@@ -244,7 +258,7 @@ class Renderer:
 
         self.text(screen,'보조 공격',(left,y),color=(110,205,150),font=self.upgrade_font)
         y+=line
-        auxiliary_names={'familiar':'Familiar','pulse':'Pulse'}
+        auxiliary_names={'familiar':'Familiar','emp':'EMP Field','slow_field':'Slow Field'}
         auxiliary_items=[(auxiliary_names.get(key,key),value) for key,value in s.auxiliary_upgrades.items() if value>0]
         if auxiliary_items:
             for name,value in auxiliary_items:

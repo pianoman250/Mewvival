@@ -6,7 +6,8 @@ from weapon_types import WEAPON_TYPES, BASE_WEAPON_KEYS, EVOLUTION_TYPES
 
 UPGRADE_TYPES = {
     'familiar': dict(name='Familiar', description='Summon an additional familiar.', category='auxiliary', stat='summon_count', value=1, operation='add', weight=100, max_stack=None),
-    'pulse': dict(name='Pulse', description='Increase Pulse damage.', category='auxiliary', stat='pulse_damage', value=15, operation='add', weight=100, max_stack=None),
+    'emp': dict(name='EMP Field', description='Create a persistent electromagnetic damage field.', category='auxiliary', stat='emp_damage', value=1, operation='add', weight=100, max_stack=None),
+    'slow_field': dict(name='Slow Field', description='Reduce movement speed of nearby enemies.', category='auxiliary', stat='slow_strength', value=0.18, operation='add', weight=100, max_stack=3),
     'weapon_upgrade': dict(name='Weapon Upgrade', description='Improve this weapon’s specialized stats.', category='weapon', stat='weapon_stats', value=1, operation='special', weight=100, max_stack=None),
     'vitality': dict(name='Vitality', description='Increase maximum health.', category='player', stat='max_hp', value=0.10, operation='percent_add', weight=100, max_stack=None),
     'speed': dict(name='Speed', description='Increase movement speed.', category='player', stat='movement_speed', value=0.05, operation='percent_add', weight=100, max_stack=None),
@@ -107,14 +108,14 @@ def offer(s):
     ]
 
     # Three independent roulette draws, weighted by category.
-    # The category weights are relative: weapon upgrade 20, weapon change 10,
-    # all other upgrades 50. Drawn individual choices cannot repeat.
+    # The category weights are relative: weapon upgrade 15, weapon change 10,
+    # all other upgrades 65. Drawn individual choices cannot repeat.
     pools = {
         'weapon_upgrade': weapon_candidates[:1],
         'weapon_change': [key for key in weapon_candidates if is_weapon_change(key)],
         'other': auxiliary_candidates + other_candidates,
     }
-    weights = {'weapon_upgrade': 20, 'weapon_change': 10, 'other': 50}
+    weights = {'weapon_upgrade': 15, 'weapon_change': 10, 'other': 65}
 
     selected = []
     for _ in range(3):

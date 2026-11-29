@@ -26,8 +26,9 @@ class GameState:
         self.passive_upgrades = {}
         self.auxiliary_upgrades = {}
         self.familiars = []
-        self.pulse_waves = []
-        self.pulse_cooldown = 0.
+        self.emp_fields = []
+        self.emp_cooldown = 0.
+        self.slow_field_active = False
         self.follow_angle = 0.
         self.show_range = False
         self.attack_enabled = True

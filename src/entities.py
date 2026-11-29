@@ -1,6 +1,9 @@
 import math, random, copy
 from config import *
 from state import clamp
+SLOW_FIELD_RANGE = 190
+SLOW_FIELD_PER_STACK = 0.18
+SLOW_FIELD_MAX = 0.60
 
 def radius(e): return e['graphics']['radius']
 
@@ -30,7 +33,7 @@ def reset(s):
     s.passive_upgrades.clear(); s.auxiliary_upgrades.clear()
     from weapons import equip
     equip(s); s.pending_upgrades=0; s.upgrade_choices.clear()
-    s.familiars.clear(); s.pulse_waves.clear(); s.pulse_cooldown=0.; s.follow_angle=0.
+    s.familiars.clear(); s.emp_fields.clear(); s.emp_cooldown=0.; s.slow_field_active=False; s.follow_angle=0.
     s.elapsed_ticks=0; s.spawn_credit=0.; s.damage_texts.clear(); s.show_upgrade_status=False
     s.snapshot_positions(); s.update_camera()
 
@@ -50,7 +53,12 @@ def move(s,e,dt):
     dx=s.player['x']-e['x']; dy=s.player['y']-e['y']; d=math.hypot(dx,dy)
     minimum=s.player['radius']+radius(e)
     if d>minimum:
-        step=min(e['speed']*dt,d-minimum)
+        speed=e['speed']
+        slow_level=s.auxiliary_upgrades.get('slow_field',0)
+        if slow_level and d <= SLOW_FIELD_RANGE:
+            slow=min(SLOW_FIELD_MAX, slow_level*SLOW_FIELD_PER_STACK)
+            speed *= (1.0-slow)
+        step=min(speed*dt,d-minimum)
         e['x']+=dx/d*step; e['y']+=dy/d*step
     clamp_enemy(e)
 
