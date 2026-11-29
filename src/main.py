@@ -1,5 +1,6 @@
 import time
 import upgrades
+import weapons
 import pygame
 from config import *
 from version import VERSION
@@ -26,16 +27,17 @@ def main():
                     w=max(MIN_WINDOW_WIDTH,event.w); h=max(MIN_WINDOW_HEIGHT,event.h)
                     screen=pygame.display.set_mode((w,h),pygame.RESIZABLE) if (w,h)!=(event.w,event.h) else pygame.display.get_surface()
                     s.resize(*screen.get_size()); renderer.resize(); restart=True
-                elif event.type==pygame.MOUSEBUTTONDOWN and event.button==1 and s.pending_upgrades and s.player['hp']>0:
+                elif event.type==pygame.MOUSEBUTTONDOWN and event.button==1 and s.upgrade_choices and s.player['hp']>0:
                     for i,rect in enumerate(renderer.upgrade_rects()):
                         if rect.collidepoint(event.pos):
                             restart=upgrades.choose(s,i); break
                 elif event.type==pygame.KEYDOWN:
                     k=event.key
                     if k==pygame.K_ESCAPE: running=False
-                    elif s.pending_upgrades and s.player['hp']>0 and k!=pygame.K_F2:
+                    elif s.upgrade_choices and s.player['hp']>0 and k!=pygame.K_F2:
                         if k in (pygame.K_1,pygame.K_2,pygame.K_3): restart=upgrades.choose(s,k-pygame.K_1)
                     elif k==pygame.K_F2: reset(s); bench.clear(); restart=True
+                    elif k==pygame.K_r and s.player['hp']>0: weapons.reload_weapon(s, manual=True)
                     elif k==pygame.K_F3: s.show_hitboxes=not s.show_hitboxes
                     elif k==pygame.K_F5: p.toggle()
                     elif k==pygame.K_F6: restart=True

@@ -137,10 +137,13 @@ class Renderer:
         return [pygame.Rect(left+i*(w+gap),(s.height-h)//2,w,h) for i in range(n)]
     def upgrade_menu(self,screen):
         s=self.s
-        if not s.pending_upgrades or s.player['hp']<=0: return
+        if not s.upgrade_choices or s.player['hp']<=0: return
         screen.blit(self.overlay,(0,0))
-        self.text(screen,KO['level_up'], (s.width//2,s.height//2-self.size(175)),font=self.upgrade_large,center=True)
-        self.text(screen,KO['choose'].format(count=s.pending_upgrades),(s.width//2,s.height//2-self.size(130)),font=self.upgrade_font,center=True)
+        is_evolution_offer = bool(s.upgrade_choices) and all(upgrades.is_evolution(key) for key in s.upgrade_choices)
+        title = '특수 진화' if is_evolution_offer else KO['level_up']
+        subtitle = '무기 진화 형태를 선택하세요' if is_evolution_offer else KO['choose'].format(count=s.pending_upgrades)
+        self.text(screen,title, (s.width//2,s.height//2-self.size(175)),font=self.upgrade_large,center=True)
+        self.text(screen,subtitle,(s.width//2,s.height//2-self.size(130)),font=self.upgrade_font,center=True)
         for i,(key,rect) in enumerate(zip(s.upgrade_choices,self.upgrade_rects())):
             u=upgrades.choice_info(key); color=(224,155,101) if u['category'] in ('weapon','weapon_change','evolution') else (85,191,139) if u['category']=='auxiliary' else PLAYER_COLOR
             pygame.draw.rect(screen,(32,40,49),rect,border_radius=self.size(8))
@@ -161,10 +164,9 @@ class Renderer:
                 kind=s.main_weapon['type']; level=upgrades.stacks(s,key)+1
                 detail={'pistol':'균형형 능력치 강화','assault_rifle':'연사 성능 중심 강화','sniper_rifle':'고위력 강화 · Lv.3/5 관통 +1','shotgun':'산탄 성능 강화 · Lv.3/5 관통 +1','minigun':'연사 성능 중심 강화'}[kind]
                 stack_line=KO['stack'].format(old=upgrades.stacks(s,key),new=level)
-                if kind in ('sniper_rifle','minigun'):
-                    movement=WEAPON_TYPES[kind]['movement_speed']
-                    recovery_per_level=0.016 if kind=='sniper_rifle' else 0.014
-                    recovered=min(0.08, level*recovery_per_level)
+                movement=WEAPON_TYPES[kind]['movement_speed']
+                if movement < 1.0:
+                    recovered=min(0.075, level*0.015)
                     effect += f'이동속도 회복 +{recovered*100:.1f}%p'
                 if kind in ('sniper_rifle','shotgun') and level in (3,5):
                     effect += ' | 관통 +1'

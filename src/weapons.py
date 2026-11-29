@@ -23,9 +23,24 @@ def apply_player_speed(s):
     weapon_factor = WEAPON_TYPES[kind].get('movement_speed', 1.0)
     passive_factor = 1.0 + s.passive_upgrades.get('speed', 0) * 0.05
     level = s.main_weapon.get('upgrades', {}).get('weapon_upgrade', 0)
-    recovery_per_level = 0.016 if kind == 'sniper_rifle' else 0.014 if kind == 'minigun' else 0.0
-    recovery = min(0.08, level * recovery_per_level)
-    s.player['speed'] = PLAYER_SPEED * (weapon_factor + recovery) * passive_factor
+    # Weapon upgrades recover up to +7.5 percentage points of weapon movement penalty.
+    recovery = min(0.075, level * 0.015) if weapon_factor < 1.0 else 0.0
+    recovered_factor = min(1.0, weapon_factor + recovery)
+    s.player['speed'] = PLAYER_SPEED * recovered_factor * passive_factor
+
+
+def reload_weapon(s, manual=False):
+    """Start a reload. Manual reload is allowed with rounds still in the magazine."""
+    w = s.main_weapon
+    definition = WEAPON_TYPES[w['type']]
+    capacity = definition['magazine_size']
+    if w.get('reload_timer', 0.0) > 0.0 or w.get('ammo', capacity) >= capacity:
+        return False
+    if not manual and w.get('ammo', capacity) > 0:
+        return False
+    w['reload_timer'] = definition['reload_time']
+    w['cooldown'] = 0.0
+    return True
 
 
 def effective_stats(s):
@@ -58,7 +73,7 @@ def update(s, dt):
 
     w['cooldown'] = max(0.0, w['cooldown'] - dt)
     if w['ammo'] <= 0:
-        w['reload_timer'] = definition['reload_time']
+        reload_weapon(s)
         return
     if w['cooldown'] > 1e-9 or stats['attack_speed'] <= 0:
         return

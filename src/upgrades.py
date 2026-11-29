@@ -69,21 +69,28 @@ def stat(s, category, name, base):
 
 
 def offer(s):
-    if not s.pending_upgrades or s.upgrade_choices:
+    if s.upgrade_choices:
         return
 
     current_level = stacks(s, 'weapon_upgrade')
     current_kind = s.main_weapon['type']
+    # Evolution is a free, immediate choice triggered by reaching weapon Lv.5.
+    # It must be offered even when the normal level-up queue has just reached zero.
     if current_level >= 5 and current_kind not in EVOLUTION_TYPES:
         evolution_keys = [f'evolve:{key}' for key, data in EVOLUTION_TYPES.items()
                           if data['parent'] == current_kind]
         s.upgrade_choices = evolution_keys[:3]
         return
 
+    if not s.pending_upgrades:
+        return
+
     weapon_pool = [('weapon_upgrade', 100)] if current_level < 5 else []
     # Only base weapons are offered as replacements; each replacement resets its growth.
+    current_family = EVOLUTION_TYPES[current_kind]['parent'] if current_kind in EVOLUTION_TYPES else current_kind
     for kind in BASE_WEAPON_KEYS:
-        if kind != current_kind:
+        # Do not offer the base form of the currently equipped evolved weapon.
+        if kind != current_kind and kind != current_family:
             weapon_pool.append((f'weapon:{kind}', 5))
 
     auxiliary_pool = [(key, u['weight']) for key, u in UPGRADE_TYPES.items()
@@ -112,10 +119,12 @@ def offer(s):
     if not s.upgrade_choices: s.pending_upgrades = 0
 
 def choose(s, index):
-    if not s.pending_upgrades or not 0 <= index < len(s.upgrade_choices):
+    if not 0 <= index < len(s.upgrade_choices):
         return False
-
     key = s.upgrade_choices[index]
+    is_free_evolution = is_evolution(key)
+    if not s.pending_upgrades and not is_free_evolution:
+        return False
     if is_evolution(key):
         from weapons import equip
         kind = evolution_type(key)
@@ -138,7 +147,8 @@ def choose(s, index):
     apply_player_speed(s)
     p['regeneration'] = stat(s, 'player', 'regeneration', 0)
 
-    s.pending_upgrades -= 1
+    if not is_free_evolution:
+        s.pending_upgrades = max(0, s.pending_upgrades - 1)
     s.upgrade_choices.clear()
     offer(s)
     return True
