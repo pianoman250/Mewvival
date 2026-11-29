@@ -1,6 +1,7 @@
 import time
 import upgrades
 import weapons
+import audio
 import pygame
 from config import *
 from version import VERSION
@@ -36,6 +37,7 @@ def main():
                     if k==pygame.K_ESCAPE: running=False
                     elif s.upgrade_choices and s.player['hp']>0 and k!=pygame.K_F2:
                         if k in (pygame.K_1,pygame.K_2,pygame.K_3): restart=upgrades.choose(s,k-pygame.K_1)
+                    elif k==pygame.K_m: audio.BANK.toggle() if audio.BANK else None
                     elif k==pygame.K_F2: reset(s); bench.clear(); restart=True
                     elif k==pygame.K_TAB and not s.upgrade_choices and s.player['hp']>0: s.show_upgrade_status=not s.show_upgrade_status
                     elif k==pygame.K_r and s.player['hp']>0: weapons.reload_weapon(s, manual=True)

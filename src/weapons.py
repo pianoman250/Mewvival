@@ -40,6 +40,11 @@ def reload_weapon(s, manual=False):
         return False
     w['reload_timer'] = definition['reload_time']
     w['cooldown'] = 0.0
+    try:
+        import audio
+        audio.play('reload')
+    except Exception:
+        pass
     return True
 
 
@@ -98,3 +103,9 @@ def update(s, dt):
     # One trigger pull consumes one round, even when a shotgun fires multiple pellets.
     w['ammo'] -= 1
     w['cooldown'] = 1 / stats['attack_speed']
+    try:
+        import audio
+        family = EVOLUTION_TYPES[w['type']]['parent'] if w['type'] in EVOLUTION_TYPES else w['type']
+        audio.play(family)
+    except Exception:
+        pass

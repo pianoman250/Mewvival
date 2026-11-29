@@ -3,7 +3,7 @@ import upgrades
 
 XP_CONFIG = dict(base_xp=5, initial_growth=1.1, curve_power=1,
                  curve_shift=1, max_required_xp=100000, cap_level=50)
-XP_GEM_TYPES = {'normal': dict(xp=1, radius=3.75, color=(85,191,139))}
+XP_GEM_TYPES = {'normal': dict(xp=1, radius=7.5, color=(85,191,139))}
 XP_COLLECTION_CONFIG = dict(collection_range=30, attraction_speed=1000,
                             xp_multiplier=1.0, persistent_attraction=True)
 
@@ -32,6 +32,11 @@ def gain_xp(s, amount):
         p['xp'] -= required_xp(p['level'])
         p['level'] += 1
         s.pending_upgrades += 1
+        try:
+            import audio
+            audio.play('level')
+        except Exception:
+            pass
     upgrades.offer(s)
 
 def spawn_gem(s, x, y, kind='normal', xp=None):
@@ -59,4 +64,10 @@ def update(s, dt):
             g['x'] += dx/d*speed; g['y'] += dy/d*speed
         remaining.append(g)
     s.xp_gems[:] = remaining
-    if collected: gain_xp(s, collected)
+    if collected:
+        gain_xp(s, collected)
+        try:
+            import audio
+            audio.play('xp')
+        except Exception:
+            pass

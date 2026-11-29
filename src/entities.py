@@ -28,7 +28,7 @@ def spawn_many(s,count):
         spawn(s,'normal',s.player['x']+math.cos(a)*d,s.player['y']+math.sin(a)*d)
 
 def reset(s):
-    s.player.update(x=MAP_WIDTH/2,y=MAP_HEIGHT/2,hp=PLAYER_MAX_HP,max_hp=PLAYER_MAX_HP,speed=PLAYER_SPEED,regeneration=0.,damage_timer=0.,level=1,xp=0.)
+    s.player.update(facing_x=0.0,facing_y=1.0,x=MAP_WIDTH/2,y=MAP_HEIGHT/2,hp=PLAYER_MAX_HP,max_hp=PLAYER_MAX_HP,speed=PLAYER_SPEED,regeneration=0.,damage_timer=0.,level=1,xp=0.)
     s.enemies.clear(); s.projectiles.clear(); s.xp_gems.clear(); s.next_uid=0; s.kills=0; s.reset_debug()
     s.passive_upgrades.clear(); s.auxiliary_upgrades.clear()
     from weapons import equip
@@ -39,7 +39,9 @@ def reset(s):
 
 def update_player(s,dx,dy,dt):
     p=s.player; length=math.hypot(dx,dy)
-    if length: dx/=length; dy/=length
+    if length:
+        dx/=length; dy/=length
+        p['facing_x'],p['facing_y']=dx,dy
     p['x']=clamp(p['x']+dx*p['speed']*dt,p['radius'],MAP_WIDTH-p['radius'])
     p['y']=clamp(p['y']+dy*p['speed']*dt,p['radius'],MAP_HEIGHT-p['radius'])
 

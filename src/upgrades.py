@@ -143,6 +143,11 @@ def choose(s, index):
     if not s.pending_upgrades and not is_free_evolution:
         return False
     if is_evolution(key):
+        try:
+            import audio
+            audio.play('evolution')
+        except Exception:
+            pass
         from weapons import equip
         kind = evolution_type(key)
         level = stacks(s, 'weapon_upgrade')

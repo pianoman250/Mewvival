@@ -62,6 +62,11 @@ def update(s, dt):
         if s.emp_cooldown <= 1e-9:
             s.emp_fields.append(dict(x=p['x'],y=p['y'],age=0.,tick_timer=0.0,strength=emp_count))
             s.emp_cooldown=emp['cooldown']
+            try:
+                import audio
+                audio.play('emp')
+            except Exception:
+                pass
 
     # Slow Field is a separate crowd-control upgrade; it deals no damage.
     slow_count=s.auxiliary_upgrades.get('slow_field',0)

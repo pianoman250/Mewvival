@@ -8,7 +8,7 @@ KO = {
 NAMES = dict(
     weapon_upgrade="무기 업그레이드",
     vitality="최대 체력 강화", speed="이동 속도 강화", magnet="경험치 흡수 범위 강화",
-    wisdom="경험치 획득량 강화", regeneration="체력 재생", familiar="소환수", emp="EMP 장", slow_field="감속장",
+    wisdom="경험치 획득량 강화", regeneration="체력 재생", familiar="전투 드론", emp="EMP 장판", slow_field="교란 장판",
 )
 CATEGORIES = dict(weapon="주력 무기", weapon_change="무기 교체", evolution="특수 업그레이드", auxiliary="보조 공격", player="플레이어")
 STATS = dict(

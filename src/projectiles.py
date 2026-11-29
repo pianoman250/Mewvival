@@ -42,4 +42,9 @@ def update(s,dt):
     for e in s.enemies:
         if e['hp']<=0:
             spawn_gem(s,e['x'],e['y'],xp=e['xp_reward']); s.kills+=1
+            try:
+                import audio
+                audio.play('kill')
+            except Exception:
+                pass
     s.enemies[:]=[e for e in s.enemies if e['hp']>0]

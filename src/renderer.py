@@ -1,4 +1,5 @@
 import pygame
+import math
 import upgrades, weapons, spawner, auxiliary
 from localization import KO, upgrade_name, category_name, stat_name, korean_font
 from effects import HIT_CONFIG
@@ -11,6 +12,14 @@ from experience import required_xp
 class Renderer:
     def __init__(self,s,sim,p,benchmark):
         self.s,self.sim,self.p,self.benchmark=s,sim,p,benchmark
+        self.sprites={}
+        asset_dir=__import__('os').path.join(__import__('os').path.dirname(__file__),'assets')
+        for i in range(8):
+            path=__import__('os').path.join(asset_dir,f'player_{i}.png')
+            try: self.sprites[f'player_{i}']=pygame.image.load(path).convert_alpha()
+            except Exception: pass
+        try: self.sprites['enemy']=pygame.image.load(__import__('os').path.join(asset_dir,'enemy_normal.png')).convert_alpha()
+        except Exception: pass
         self.resize()
     def resize(self):
         s=self.s
@@ -19,6 +28,10 @@ class Renderer:
         self.upgrade_font=korean_font(pygame,max(8,self.size(18)))
         self.upgrade_large=korean_font(pygame,self.size(64),bold=True)
         self.overlay=pygame.Surface((s.width,s.height),pygame.SRCALPHA); self.overlay.fill((0,0,0,150))
+        self.scaled_sprites={}
+        for key,sprite in self.sprites.items():
+            size=self.size(72 if key.startswith('player_') else 42)
+            self.scaled_sprites[key]=pygame.transform.smoothscale(sprite,(size,size))
     def size(self,n): return max(1,round(n*self.s.scale))
     def point(self,x,y):
         s=self.s; c=s.render_camera
@@ -44,8 +57,15 @@ class Renderer:
             g=e['graphics']; r=g['radius']; x,y=self.sim.position(e)
             if x+r<c['x'] or x-r>c['x']+s.view_width or y+r<c['y'] or y-r>c['y']+s.view_height: continue
             s.debug['visible']+=1; pos=self.point(x,y); rr=self.size(r)
-            color=(255,255,255) if s.show_hit_flash and e.get('hit_flash',0)>0 else g['color']
-            pygame.draw.circle(screen,color,pos,rr); pygame.draw.circle(screen,g['border_color'],pos,rr,min(rr,self.size(g['border_width'])))
+            enemy_sprite=self.scaled_sprites.get('enemy')
+            if enemy_sprite:
+                sprite=pygame.transform.smoothscale(enemy_sprite,(self.size(42),self.size(42)))
+                if s.show_hit_flash and e.get('hit_flash',0)>0:
+                    sprite=sprite.copy(); sprite.fill((255,150,150,255),special_flags=pygame.BLEND_RGBA_MULT)
+                screen.blit(sprite,sprite.get_rect(center=pos))
+            else:
+                color=(255,255,255) if s.show_hit_flash and e.get('hit_flash',0)>0 else g['color']
+                pygame.draw.circle(screen,color,pos,rr); pygame.draw.circle(screen,g['border_color'],pos,rr,min(rr,self.size(g['border_width'])))
             if s.show_enemy_hp and e['hp']<e['max_hp']:
                 w=self.size(36); h=self.size(4); left=pos[0]-w//2; top=pos[1]-rr-self.size(7)
                 pygame.draw.rect(screen,HEALTH_BACKGROUND_COLOR,(left,top,w,h))
@@ -75,8 +95,14 @@ class Renderer:
         c=auxiliary.AUXILIARY_TYPES['familiar']
         for f in self.s.familiars:
             x,y=self.point(*self.sim.position(f)); r=self.size(c['radius'])
-            pygame.draw.circle(screen,c['color'],(x,y),r)
-            for side in (-1,1): pygame.draw.circle(screen,(25,55,40),(x+side*self.size(3),y-self.size(2)),self.size(1.5))
+            # Compact rounded support drone with side pods and a blue sensor.
+            body=pygame.Rect(x-r,y-round(r*.62),r*2,round(r*1.24))
+            pygame.draw.ellipse(screen,(55,70,88),body)
+            pygame.draw.ellipse(screen,(105,190,225),body.inflate(-self.size(5),-self.size(5)),self.size(2))
+            for side in (-1,1):
+                pod=pygame.Rect(x+side*self.size(8)-self.size(3),y-self.size(3),self.size(6),self.size(7))
+                pygame.draw.ellipse(screen,(85,105,125),pod)
+            pygame.draw.circle(screen,(130,220,255),(x,y),self.size(3))
         emp=auxiliary.AUXILIARY_TYPES['emp']
         for field in self.s.emp_fields:
             progress=field['age']/emp['duration']
@@ -109,11 +135,28 @@ class Renderer:
     def player(self,screen):
         p=self.s.player; color=PLAYER_HIT_COLOR if p['damage_timer']>PLAYER_DAMAGE_COOLDOWN-.1 else PLAYER_COLOR
         px,py=self.point(*self.sim.position(p)); radius=self.size(p['radius'])
-        pygame.draw.circle(screen,color,(px,py),radius)
+        facing_x=p.get('facing_x',0.0); facing_y=p.get('facing_y',1.0)
+        angle=math.atan2(facing_y,facing_x)
+        # Sprite order: front-left, front, front-right, right, left, back, back-right, left-front.
+        if -math.pi/8 <= angle < math.pi/8: sprite_key='player_3'; flip=False
+        elif math.pi/8 <= angle < 3*math.pi/8: sprite_key='player_2'; flip=False
+        elif 3*math.pi/8 <= angle < 5*math.pi/8: sprite_key='player_1'; flip=False
+        elif 5*math.pi/8 <= angle < 7*math.pi/8: sprite_key='player_0'; flip=False
+        elif angle >= 7*math.pi/8 or angle < -7*math.pi/8: sprite_key='player_4'; flip=False
+        elif -7*math.pi/8 <= angle < -5*math.pi/8: sprite_key='player_5'; flip=False
+        elif -5*math.pi/8 <= angle < -3*math.pi/8: sprite_key='player_6'; flip=False
+        else: sprite_key='player_7'; flip=False
+        sprite=self.scaled_sprites.get(sprite_key)
+        if sprite:
+            if p['damage_timer']>0:
+                sprite=sprite.copy(); sprite.fill((255,170,170,255),special_flags=pygame.BLEND_RGBA_MULT)
+            screen.blit(sprite,sprite.get_rect(center=(px,py)))
+        else:
+            pygame.draw.circle(screen,color,(px,py),radius)
         weapon=self.s.main_weapon; definition=WEAPON_TYPES[weapon['type']]
         capacity=definition['magazine_size']; ammo=max(0,min(capacity,weapon.get('ammo',capacity)))
         ratio=ammo/capacity if capacity else 0
-        bar_w=self.size(48); bar_h=max(3,self.size(5)); bar_x=px-bar_w//2; bar_y=py-radius-self.size(22)
+        bar_w=self.size(48); bar_h=max(3,self.size(5)); bar_x=px-bar_w//2; bar_y=py-self.size(49)
         if weapon.get('reload_timer',0)>0:
             ratio=1.0-weapon['reload_timer']/definition['reload_time']
             label='RELOAD'
@@ -163,35 +206,62 @@ class Renderer:
             pygame.draw.rect(screen,(32,40,49),rect,border_radius=self.size(8))
             pygame.draw.rect(screen,color,rect,self.size(2),border_radius=self.size(8))
             if upgrades.is_evolution(key):
-                effect='Lv.5 특수 진화'
-                title=u['name']
-                detail=u['description']
-                stack_line='특수 업그레이드 선택'
+                kind=upgrades.evolution_type(key)
+                definition=WEAPON_TYPES[kind]
+                stats=definition['stats']
+                title=definition['name']
+                card_lines=[f'{i+1}. {title}','특수 진화',
+                            f'공격력 {stats["damage"]:g}',
+                            f'공격 속도 {stats["attack_speed"]:g}/s',
+                            f'사거리 {stats["attack_range"]:g}',
+                            f'이동속도 {definition["movement_speed"]*100:g}%',
+                            f'탄창 {definition["magazine_size"]}발 · 재장전 {definition["reload_time"]:g}초',
+                            '기존 강화 단계 유지']
             elif upgrades.is_weapon_change(key):
-                effect='현재 무기 강화 단계 초기화'
-                title=u['name']
-                detail=u['description']
-                stack_line='새 무기로 교체'
+                kind=upgrades.weapon_change_type(key)
+                definition=WEAPON_TYPES[kind]
+                stats=definition['stats']
+                names={'pistol':'권총','assault_rifle':'돌격소총','sniper_rifle':'저격소총','shotgun':'샷건','minigun':'미니건'}
+                title=names.get(kind,definition['name'])
+                damage_line=f'공격력 {stats["damage"]:g}'
+                if kind=='shotgun':
+                    damage_line=f'펠릿 공격력 {stats["damage"]:g} × {stats["projectile_count"]}'
+                card_lines=[f'{i+1}. 무기 교체: {title}',
+                            damage_line,
+                            f'공격 속도 {stats["attack_speed"]:g}/s',
+                            f'사거리 {stats["attack_range"]:g}',
+                            f'이동속도 {definition["movement_speed"]*100:g}%',
+                            f'탄창 {definition["magazine_size"]}발 · 재장전 {definition["reload_time"]:g}초',
+                            '현재 무기 강화 단계 초기화']
             elif key=='weapon_upgrade':
-                effect=KO['weapon_upgrade_effect']
                 title=upgrade_name(key)
                 kind=s.main_weapon['type']; level=upgrades.stacks(s,key)+1
-                detail={'pistol':'균형형 능력치 강화','assault_rifle':'연사 성능 중심 강화','sniper_rifle':'고위력 강화 · Lv.3/5 관통 +1','shotgun':'산탄 성능 강화 · Lv.3/5 관통 +1','minigun':'연사 성능 중심 강화'}[kind]
-                stack_line=KO['stack'].format(old=upgrades.stacks(s,key),new=level)
-                movement=WEAPON_TYPES[kind]['movement_speed']
+                definition=WEAPON_TYPES[kind]; growth=definition['upgrade']
+                names={'pistol':'권총','assault_rifle':'돌격소총','sniper_rifle':'저격소총','shotgun':'샷건','minigun':'미니건'}
+                card_lines=[f'{i+1}. 무기 업그레이드',names.get(kind,definition['name']),
+                            f'공격력 +{growth.get("damage",0)*100:g}%',
+                            f'공격 속도 +{growth.get("attack_speed",0)*100:g}%',
+                            f'사거리 +{growth.get("attack_range",0)*100:g}%']
+                movement=definition['movement_speed']
                 if movement < 1.0:
-                    recovered=min(0.075, level*0.015)
-                    effect += f'이동속도 회복 +{recovered*100:.1f}%p'
+                    recovery=min(0.075,level*0.015)-min(0.075,(level-1)*0.015)
+                    if recovery>0: card_lines.append(f'이동속도 회복 +{recovery*100:.1f}%p')
                 if kind in ('sniper_rifle','shotgun') and level in (3,5):
-                    effect += ' | 관통 +1'
+                    card_lines.append('관통 +1')
+                card_lines.append(f'무기 업그레이드 Lv.{level}')
             else:
-                effect=f'+{u["value"]*100:g}%' if u['operation']=='percent_add' else f'+{u["value"]:g}/s'
-                if u['category']=='auxiliary': effect=f'+{u["value"]:g}'
-                elif u['operation']=='add': effect=f'초당 +{u["value"]:g}'
                 title=upgrade_name(key)
                 detail=stat_name(u['stat'])
-                stack_line=KO['stack'].format(old=upgrades.stacks(s,key),new=upgrades.stacks(s,key)+1)
-            card_lines=[f'{i+1}. {title}',category_name(u['category']),detail,effect,stack_line]
+                if u['category']=='auxiliary':
+                    effect=f'+{u["value"]:g}'
+                elif u['operation']=='percent_add':
+                    effect=f'+{u["value"]*100:g}%'
+                elif u['operation']=='add':
+                    effect=f'초당 +{u["value"]:g}'
+                else:
+                    effect=f'+{u["value"]:g}'
+                card_lines=[f'{i+1}. {title}',category_name(u['category']),detail,effect,
+                            f'Lv.{upgrades.stacks(s,key)+1}']
             wrapped=[]
             max_width=rect.width-self.size(24)
             for line in card_lines:
@@ -225,9 +295,9 @@ class Renderer:
         left=panel.left+self.size(28)
         y=panel.top+self.size(24)
         line=self.size(29)
-        self.text(screen,'UPGRADE STATUS',(panel.centerx,y),font=self.upgrade_large,center=True)
+        self.text(screen,'업그레이드 현황',(panel.centerx,y),font=self.upgrade_large,center=True)
         y+=self.size(52)
-        self.text(screen,'TAB: 닫기',(panel.right-self.size(24),panel.top+self.size(22)),color=(175,190,205),font=self.upgrade_font,center=False)
+        tab_img=self.upgrade_font.render('TAB: 닫기',True,(175,190,205)); screen.blit(tab_img,tab_img.get_rect(topright=(panel.right-self.size(20),panel.top+self.size(22))))
 
         weapon=s.main_weapon
         kind=weapon['type']
@@ -236,13 +306,13 @@ class Renderer:
         stats=weapons.effective_stats(s)
         self.text(screen,'주력 무기',(left,y),color=(235,180,105),font=self.upgrade_font)
         y+=line
-        self.text(screen,f"{definition['name']}  |  무기 업그레이드 Lv.{level}",(left,y))
+        self.text(screen,f"{definition['name']}  |  무기 업그레이드 Lv.{level}",(left,y),font=self.upgrade_font)
         y+=line
-        self.text(screen,f"공격력 {stats['damage']:.1f}  |  공격 속도 {stats['attack_speed']:.2f}/s",(left,y))
+        self.text(screen,f"공격력 {stats['damage']:.1f}  |  공격 속도 {stats['attack_speed']:.2f}/s",(left,y),font=self.upgrade_font)
         y+=line
-        self.text(screen,f"사거리 {stats['attack_range']:.0f}  |  관통 {stats.get('pierce',0)}  |  탄창 {weapon.get('ammo',0)}/{definition['magazine_size']}",(left,y))
+        self.text(screen,f"사거리 {stats['attack_range']:.0f}  |  관통 {stats.get('pierce',0)}  |  탄창 {weapon.get('ammo',0)}/{definition['magazine_size']}",(left,y),font=self.upgrade_font)
         y+=line
-        self.text(screen,f"이동속도 {s.player['speed']:.1f} ({s.player['speed']/PLAYER_SPEED*100:.1f}%)",(left,y))
+        self.text(screen,f"이동속도 {s.player['speed']:.1f} ({s.player['speed']/PLAYER_SPEED*100:.1f}%)",(left,y),font=self.upgrade_font)
         y+=self.size(38)
 
         self.text(screen,'플레이어 업그레이드',(left,y),color=(110,205,150),font=self.upgrade_font)
@@ -251,20 +321,20 @@ class Renderer:
         player_items=[(player_names.get(key,key),value) for key,value in s.passive_upgrades.items() if value>0]
         if player_items:
             for name,value in player_items:
-                self.text(screen,f'{name}  Lv.{value}',(left,y)); y+=line
+                self.text(screen,f'{name}  Lv.{value}',(left,y),font=self.upgrade_font); y+=line
         else:
-            self.text(screen,'없음',(left,y),color=(165,175,185)); y+=line
+            self.text(screen,'없음',(left,y),color=(165,175,185),font=self.upgrade_font); y+=line
         y+=self.size(18)
 
         self.text(screen,'보조 공격',(left,y),color=(110,205,150),font=self.upgrade_font)
         y+=line
-        auxiliary_names={'familiar':'Familiar','emp':'EMP Field','slow_field':'Slow Field'}
+        auxiliary_names={'familiar':'전투 드론','emp':'EMP 장판','slow_field':'교란 장판'}
         auxiliary_items=[(auxiliary_names.get(key,key),value) for key,value in s.auxiliary_upgrades.items() if value>0]
         if auxiliary_items:
             for name,value in auxiliary_items:
-                self.text(screen,f'{name}  Lv.{value}',(left,y)); y+=line
+                self.text(screen,f'{name}  Lv.{value}',(left,y),font=self.upgrade_font); y+=line
         else:
-            self.text(screen,'없음',(left,y),color=(165,175,185)); y+=line
+            self.text(screen,'없음',(left,y),color=(165,175,185),font=self.upgrade_font); y+=line
 
         if kind in EVOLUTION_TYPES:
             self.text(screen,f"특수 진화: {definition['name']}",(left,panel.bottom-self.size(38)),color=(235,180,105),font=self.upgrade_font)

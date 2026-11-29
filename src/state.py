@@ -6,7 +6,7 @@ def clamp(v, lo, hi):
 
 class GameState:
     def __init__(self):
-        self.player = dict(x=MAP_WIDTH/2,y=MAP_HEIGHT/2,prev_x=MAP_WIDTH/2,prev_y=MAP_HEIGHT/2,radius=PLAYER_RADIUS,speed=PLAYER_SPEED,hp=PLAYER_MAX_HP,max_hp=PLAYER_MAX_HP,damage_timer=0.,level=1,xp=0.)
+        self.player = dict(facing_x=0.0,facing_y=1.0,x=MAP_WIDTH/2,y=MAP_HEIGHT/2,prev_x=MAP_WIDTH/2,prev_y=MAP_HEIGHT/2,radius=PLAYER_RADIUS,speed=PLAYER_SPEED,hp=PLAYER_MAX_HP,max_hp=PLAYER_MAX_HP,damage_timer=0.,level=1,xp=0.)
         self.enemies = []
         self.projectiles = []
         self.xp_gems = []
