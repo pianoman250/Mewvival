@@ -5,7 +5,7 @@ from effects import HIT_CONFIG
 from config import *
 from version import VERSION
 from state import clamp
-from weapon_types import WEAPON_TYPES
+from weapon_types import WEAPON_TYPES, EVOLUTION_TYPES
 from experience import required_xp
 
 class Renderer:
@@ -194,6 +194,67 @@ class Renderer:
             start_y=rect.centery-total_height//2+line_height//2
             for j,line in enumerate(wrapped):
                 self.text(screen,line,(rect.centerx,start_y+j*line_height),color if j==0 else TEXT_COLOR,font=self.upgrade_font,center=True)
+
+    def upgrade_status(self,screen):
+        s=self.s
+        if not s.show_upgrade_status or s.upgrade_choices or s.player['hp']<=0:
+            return
+        panel_w=min(self.size(760),s.width-self.size(40))
+        panel_h=min(self.size(620),s.height-self.size(40))
+        panel=pygame.Rect((s.width-panel_w)//2,(s.height-panel_h)//2,panel_w,panel_h)
+        shade=pygame.Surface((s.width,s.height),pygame.SRCALPHA)
+        shade.fill((0,0,0,165))
+        screen.blit(shade,(0,0))
+        pygame.draw.rect(screen,(27,34,43),panel,border_radius=self.size(12))
+        pygame.draw.rect(screen,(110,150,190),panel,self.size(2),border_radius=self.size(12))
+
+        left=panel.left+self.size(28)
+        y=panel.top+self.size(24)
+        line=self.size(29)
+        self.text(screen,'UPGRADE STATUS',(panel.centerx,y),font=self.upgrade_large,center=True)
+        y+=self.size(52)
+        self.text(screen,'TAB: 닫기',(panel.right-self.size(24),panel.top+self.size(22)),color=(175,190,205),font=self.upgrade_font,center=False)
+
+        weapon=s.main_weapon
+        kind=weapon['type']
+        definition=WEAPON_TYPES[kind]
+        level=weapon.get('upgrades',{}).get('weapon_upgrade',0)
+        stats=weapons.effective_stats(s)
+        self.text(screen,'주력 무기',(left,y),color=(235,180,105),font=self.upgrade_font)
+        y+=line
+        self.text(screen,f"{definition['name']}  |  무기 업그레이드 Lv.{level}",(left,y))
+        y+=line
+        self.text(screen,f"공격력 {stats['damage']:.1f}  |  공격 속도 {stats['attack_speed']:.2f}/s",(left,y))
+        y+=line
+        self.text(screen,f"사거리 {stats['attack_range']:.0f}  |  관통 {stats.get('pierce',0)}  |  탄창 {weapon.get('ammo',0)}/{definition['magazine_size']}",(left,y))
+        y+=line
+        self.text(screen,f"이동속도 {s.player['speed']:.1f} ({s.player['speed']/PLAYER_SPEED*100:.1f}%)",(left,y))
+        y+=self.size(38)
+
+        self.text(screen,'플레이어 업그레이드',(left,y),color=(110,205,150),font=self.upgrade_font)
+        y+=line
+        player_names={'vitality':'최대 체력 강화','speed':'이동 속도 강화','magnet':'경험치 흡수 범위 강화','wisdom':'경험치 획득량 강화','regeneration':'체력 재생'}
+        player_items=[(player_names.get(key,key),value) for key,value in s.passive_upgrades.items() if value>0]
+        if player_items:
+            for name,value in player_items:
+                self.text(screen,f'{name}  Lv.{value}',(left,y)); y+=line
+        else:
+            self.text(screen,'없음',(left,y),color=(165,175,185)); y+=line
+        y+=self.size(18)
+
+        self.text(screen,'보조 공격',(left,y),color=(110,205,150),font=self.upgrade_font)
+        y+=line
+        auxiliary_names={'familiar':'Familiar','pulse':'Pulse'}
+        auxiliary_items=[(auxiliary_names.get(key,key),value) for key,value in s.auxiliary_upgrades.items() if value>0]
+        if auxiliary_items:
+            for name,value in auxiliary_items:
+                self.text(screen,f'{name}  Lv.{value}',(left,y)); y+=line
+        else:
+            self.text(screen,'없음',(left,y),color=(165,175,185)); y+=line
+
+        if kind in EVOLUTION_TYPES:
+            self.text(screen,f"특수 진화: {definition['name']}",(left,panel.bottom-self.size(38)),color=(235,180,105),font=self.upgrade_font)
+
     def draw(self,screen,clock):
         with self.p.measure('Render Camera'): self.s.render_camera=self.s.camera_at(*self.sim.position(self.s.player))
         for name,fn in [('Map Render',self.map),('Range Render',self.attack_range),('Gem Render',self.gems),('Projectile Render',self.projectiles),('Enemy Render',self.enemies),('Hitbox Render',self.hitboxes),('Auxiliary Render',self.auxiliary),('Player Render',self.player),('Damage Text Render',self.damage_text),('Minimap Render',self.minimap)]:
@@ -201,3 +262,4 @@ class Renderer:
         with self.p.measure('UI Render'): self.ui(screen,clock)
         with self.p.measure('Profiler Render'): self.p.draw(screen,self.font,self.s,self.sim,self.benchmark.saved is not None)
         self.upgrade_menu(screen)
+        self.upgrade_status(screen)

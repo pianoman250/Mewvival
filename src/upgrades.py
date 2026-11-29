@@ -74,8 +74,8 @@ def offer(s):
 
     current_level = stacks(s, 'weapon_upgrade')
     current_kind = s.main_weapon['type']
-    # Evolution is a free, immediate choice triggered by reaching weapon Lv.5.
-    # It must be offered even when the normal level-up queue has just reached zero.
+
+    # Reaching Lv.5 immediately opens the three evolution choices.
     if current_level >= 5 and current_kind not in EVOLUTION_TYPES:
         evolution_keys = [f'evolve:{key}' for key, data in EVOLUTION_TYPES.items()
                           if data['parent'] == current_kind]
@@ -85,38 +85,54 @@ def offer(s):
     if not s.pending_upgrades:
         return
 
-    weapon_pool = [('weapon_upgrade', 100)] if current_level < 5 else []
-    # Only base weapons are offered as replacements; each replacement resets its growth.
     current_family = EVOLUTION_TYPES[current_kind]['parent'] if current_kind in EVOLUTION_TYPES else current_kind
+
+    weapon_candidates = []
+    if current_level < 5:
+        weapon_candidates.append('weapon_upgrade')
     for kind in BASE_WEAPON_KEYS:
-        # Do not offer the base form of the currently equipped evolved weapon.
+        # Never offer the currently equipped weapon or its base form after evolution.
         if kind != current_kind and kind != current_family:
-            weapon_pool.append((f'weapon:{kind}', 5))
+            weapon_candidates.append(f'weapon:{kind}')
 
-    auxiliary_pool = [(key, u['weight']) for key, u in UPGRADE_TYPES.items()
-        if u['category'] == 'auxiliary' and (u['max_stack'] is None or stacks(s, key) < u['max_stack'])]
-    other_pool = [(key, u['weight']) for key, u in UPGRADE_TYPES.items()
-        if u['category'] == 'player' and (u['max_stack'] is None or stacks(s, key) < u['max_stack'])]
+    auxiliary_candidates = [
+        key for key, data in UPGRADE_TYPES.items()
+        if data['category'] == 'auxiliary'
+        and (data['max_stack'] is None or stacks(s, key) < data['max_stack'])
+    ]
+    other_candidates = [
+        key for key, data in UPGRADE_TYPES.items()
+        if data['category'] == 'player'
+        and (data['max_stack'] is None or stacks(s, key) < data['max_stack'])
+    ]
 
-    def draw(pool):
-        if not pool: return None
-        keys, weights = zip(*pool)
-        selected = random.choices(keys, weights=weights)[0]
-        pool[:] = [(key, weight) for key, weight in pool if key != selected]
-        return selected
+    # Three independent roulette draws, weighted by category.
+    # The category weights are relative: weapon upgrade 20, weapon change 10,
+    # all other upgrades 50. Drawn individual choices cannot repeat.
+    pools = {
+        'weapon_upgrade': weapon_candidates[:1],
+        'weapon_change': [key for key in weapon_candidates if is_weapon_change(key)],
+        'other': auxiliary_candidates + other_candidates,
+    }
+    weights = {'weapon_upgrade': 20, 'weapon_change': 10, 'other': 50}
 
-    # A weapon upgrade is guaranteed while below Lv.5. A replacement can appear at most once.
-    if weapon_pool:
-        chosen = draw(weapon_pool)
-        if chosen: s.upgrade_choices.append(chosen)
-    if auxiliary_pool:
-        chosen = draw(auxiliary_pool)
-        if chosen: s.upgrade_choices.append(chosen)
-    remaining = weapon_pool + auxiliary_pool + other_pool
-    while remaining and len(s.upgrade_choices) < 3:
-        chosen = draw(remaining)
-        if chosen: s.upgrade_choices.append(chosen)
-    if not s.upgrade_choices: s.pending_upgrades = 0
+    selected = []
+    for _ in range(3):
+        available_categories = [
+            category for category, candidates in pools.items()
+            if any(candidate not in selected for candidate in candidates)
+        ]
+        if not available_categories:
+            break
+        category_weights = [weights[category] for category in available_categories]
+        category = random.choices(available_categories, weights=category_weights, k=1)[0]
+        candidates = [candidate for candidate in pools[category] if candidate not in selected]
+        selected.append(random.choice(candidates))
+
+    s.upgrade_choices = selected
+    if not s.upgrade_choices:
+        s.pending_upgrades = 0
+
 
 def choose(s, index):
     if not 0 <= index < len(s.upgrade_choices):

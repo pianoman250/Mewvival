@@ -37,14 +37,14 @@ class Simulation:
         end=time.perf_counter(); self.samples.append((end-start)*1000); self.timestamps.append(end); self.ticks+=1
     def update(self,raw,dx,dy):
         self.ticks=0; interval=1/TPS_LIMIT
-        if self.s.player['hp']>0 and not self.s.pending_upgrades:
+        if self.s.player['hp']>0 and not self.s.upgrade_choices:
             dt=min(raw,MAX_FRAME_TIME); self.dropped+=raw-dt; self.accumulator+=dt
-            while self.accumulator>=interval and self.ticks<MAX_TICKS_PER_FRAME and self.s.player['hp']>0 and not self.s.pending_upgrades:
+            while self.accumulator>=interval and self.ticks<MAX_TICKS_PER_FRAME and self.s.player['hp']>0 and not self.s.upgrade_choices:
                 self.tick(dx,dy); self.accumulator-=interval
-            if self.accumulator>=interval and self.s.player['hp']>0 and not self.s.pending_upgrades:
+            if self.accumulator>=interval and self.s.player['hp']>0 and not self.s.upgrade_choices:
                 remainder=self.accumulator%interval; self.dropped+=self.accumulator-remainder; self.accumulator=remainder
             self.alpha=self.accumulator/interval
-        if self.s.player['hp']<=0 or self.s.pending_upgrades: self.accumulator=0.; self.alpha=1.
+        if self.s.player['hp']<=0 or self.s.upgrade_choices: self.accumulator=0.; self.alpha=1.
         now=time.perf_counter()
         while self.timestamps and now-self.timestamps[0]>1: self.timestamps.popleft()
         duration=min(1.,now-self.started)

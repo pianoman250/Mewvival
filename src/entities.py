@@ -31,7 +31,7 @@ def reset(s):
     from weapons import equip
     equip(s); s.pending_upgrades=0; s.upgrade_choices.clear()
     s.familiars.clear(); s.pulse_waves.clear(); s.pulse_cooldown=0.; s.follow_angle=0.
-    s.elapsed_ticks=0; s.spawn_credit=0.; s.damage_texts.clear()
+    s.elapsed_ticks=0; s.spawn_credit=0.; s.damage_texts.clear(); s.show_upgrade_status=False
     s.snapshot_positions(); s.update_camera()
 
 def update_player(s,dx,dy,dt):
