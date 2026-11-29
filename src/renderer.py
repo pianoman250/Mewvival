@@ -94,7 +94,23 @@ class Renderer:
             pygame.draw.circle(screen,(100,145,185),self.point(*self.sim.position(self.s.player)),self.size(stats['attack_range']),1)
     def player(self,screen):
         p=self.s.player; color=PLAYER_HIT_COLOR if p['damage_timer']>PLAYER_DAMAGE_COOLDOWN-.1 else PLAYER_COLOR
-        pygame.draw.circle(screen,color,self.point(*self.sim.position(p)),self.size(p['radius']))
+        px,py=self.point(*self.sim.position(p)); radius=self.size(p['radius'])
+        pygame.draw.circle(screen,color,(px,py),radius)
+        weapon=self.s.main_weapon; definition=WEAPON_TYPES[weapon['type']]
+        capacity=definition['magazine_size']; ammo=max(0,min(capacity,weapon.get('ammo',capacity)))
+        ratio=ammo/capacity if capacity else 0
+        bar_w=self.size(48); bar_h=max(3,self.size(5)); bar_x=px-bar_w//2; bar_y=py-radius-self.size(22)
+        if weapon.get('reload_timer',0)>0:
+            ratio=1.0-weapon['reload_timer']/definition['reload_time']
+            label='RELOAD'
+            bar_color=(235,180,85)
+        else:
+            label=f'{ammo}/{capacity}'
+            bar_color=(85,191,139) if ratio>0.25 else (239,100,100)
+        pygame.draw.rect(screen,(25,30,36),(bar_x,bar_y,bar_w,bar_h),border_radius=self.size(2))
+        pygame.draw.rect(screen,bar_color,(bar_x,bar_y,round(bar_w*clamp(ratio,0,1)),bar_h),border_radius=self.size(2))
+        img=self.font.render(label,True,TEXT_COLOR)
+        screen.blit(img,img.get_rect(center=(px,bar_y-self.size(9))))
     def minimap(self,screen):
         s=self.s; size=self.size(150); margin=self.size(20); x=s.width-size-margin; y=margin; kx=size/MAP_WIDTH; ky=size/MAP_HEIGHT
         rect=pygame.Rect(x,y,size,size); pygame.draw.rect(screen,BACKGROUND_COLOR,rect); pygame.draw.rect(screen,TEXT_COLOR,rect,1)
@@ -104,21 +120,15 @@ class Renderer:
             ex,ey=self.sim.position(e); pygame.draw.circle(screen,e['graphics']['border_color'],(round(x+ex*kx),round(y+ey*ky)),self.size(2))
         px,py=self.sim.position(s.player); pygame.draw.circle(screen,PLAYER_COLOR,(round(x+px*kx),round(y+py*ky)),self.size(3))
     def ui(self,screen,clock):
-        s=self.s; p=s.player; d=s.debug; sim=self.sim
-        lines=[f'Version: {VERSION}',f'FPS: {clock.get_fps():.1f}',f'FPS Limit: {FPS_LIMIT or "Unlimited"}',f'TPS: {sim.actual:.1f} / {TPS_LIMIT}',f'Tick Time: {sim.tick_time:.3f} ms',f'Ticks/Frame: {sim.ticks}',f'Dropped: {sim.dropped:.3f}s',f'Interpolation: {sim.alpha:.3f}','',f'Window: {s.width} x {s.height}',f'View: {s.view_width:.0f} x {s.view_height:.0f}',f'Render Scale: {s.scale:.3f}x',f'X: {p["x"]:.1f} | Y: {p["y"]:.1f}',f'Speed: {p["speed"]} px/s',f'Map: {MAP_WIDTH} x {MAP_HEIGHT}','',f'Enemies: {len(s.enemies)}',f'Visible: {d["visible"]} | Active: {d["active"]} | Far: {d["far"]}',f'Cell Size: {s.cell_size} | {s.collision_mode.upper()}',f'Collision Checks: {d["checks"]}',f'Collision Count: {d["contacts"]}',f'Duplicate Pairs: {d["duplicates"]}',f'Collision Range: {COLLISION_RANGE}',f'Hitboxes: {"ON" if s.show_hitboxes else "OFF"}',f'HP: {p["hp"]:.1f} / {p["max_hp"]:g}',f'Damage Timer: {p["damage_timer"]:.2f}s',f'Profiler: {"ON" if self.p.enabled else "OFF"}','','F1: Spawn 1 | F4: Spawn 100','F2: Reset | F3: Hitboxes','F5: Profiler | F6: Reset Samples','F7: 25 | F8: 32 | F9: 48','F10: 64 | F11: 128','F12: Save Snapshot | TAB: Mode']
-        weapon_def=WEAPON_TYPES[s.main_weapon["type"]]; weapon_state=s.main_weapon
-        reload_text=(f"Reloading: {weapon_state.get('reload_timer', 0):.1f}s" if weapon_state.get('reload_timer', 0)>0 else f"Ammo: {weapon_state.get('ammo', weapon_def['magazine_size'])}/{weapon_def['magazine_size']}")
-        lines.extend([f'Weapon: {weapon_def["name"]}',reload_text,f'Projectiles: {len(s.projectiles)} | Kills: {s.kills}',f'R: Range | T: Attack {"ON" if s.attack_enabled else "OFF"}'])
-        for i,line in enumerate(lines):
-            if line: self.text(screen,line,(self.size(20),self.size(20)+i*self.size(22)))
-        w=min(self.size(400),s.width-20); h=self.size(28); x=(s.width-w)//2; y=s.height-h-self.size(30); ratio=clamp(p['hp']/p['max_hp'],0,1)
-        pygame.draw.rect(screen,HEALTH_BACKGROUND_COLOR,(x,y,w,h)); pygame.draw.rect(screen,LOW_HEALTH_COLOR if ratio<=.3 else HEALTH_COLOR,(x,y,int(w*ratio),h)); pygame.draw.rect(screen,TEXT_COLOR,(x,y,w,h),self.size(2)); self.text(screen,f'HP: {p["hp"]:.1f} / {p["max_hp"]:g}',(x+w//2,y+h//2),center=True)
+        s=self.s; p=s.player; sim=self.sim
+        self.text(screen,f'v{VERSION}  |  FPS: {clock.get_fps():.0f}  |  TPS: {sim.actual:.0f}',(self.size(20),self.size(16)))
         need=required_xp(p['level']); w=min(self.size(400),s.width//3); h=self.size(28); x=(s.width-w)//2; y=self.size(20)
         pygame.draw.rect(screen,HEALTH_BACKGROUND_COLOR,(x,y,w,h)); pygame.draw.rect(screen,(85,191,139),(x,y,int(w*clamp(p['xp']/need,0,1)),h)); pygame.draw.rect(screen,TEXT_COLOR,(x,y,w,h),self.size(2))
         self.text(screen,f'Lv. {p["level"]} | XP: {p["xp"]:g} / {need:,}',(x+w//2,y+h//2),center=True)
         seconds=s.elapsed_ticks//TPS_LIMIT
         self.text(screen,f'{seconds//60:02d}:{seconds%60:02d} | Kills: {s.kills}',(s.width//2,y+h+self.size(18)),center=True)
-        self.text(screen,f'Y: Spawn {"ON" if s.spawn_enabled else "OFF"} ({spawner.rate(seconds):.2f}/s) | H: HP | J: Text | K: Flash',(s.width//2,y+h+self.size(42)),center=True)
+        w=min(self.size(400),s.width-20); h=self.size(28); x=(s.width-w)//2; y=s.height-h-self.size(30); ratio=clamp(p['hp']/p['max_hp'],0,1)
+        pygame.draw.rect(screen,HEALTH_BACKGROUND_COLOR,(x,y,w,h)); pygame.draw.rect(screen,LOW_HEALTH_COLOR if ratio<=.3 else HEALTH_COLOR,(x,y,int(w*ratio),h)); pygame.draw.rect(screen,TEXT_COLOR,(x,y,w,h),self.size(2)); self.text(screen,f'HP: {p["hp"]:.1f} / {p["max_hp"]:g}',(x+w//2,y+h//2),center=True)
         if p['hp']<=0:
             screen.blit(self.overlay,(0,0)); self.text(screen,'GAME OVER',(s.width//2,s.height//2-self.size(30)),LOW_HEALTH_COLOR,self.large,True); self.text(screen,'Press F2 to restart',(s.width//2,s.height//2+self.size(35)),center=True)
     def upgrade_rects(self):
@@ -132,10 +142,15 @@ class Renderer:
         self.text(screen,KO['level_up'], (s.width//2,s.height//2-self.size(175)),font=self.upgrade_large,center=True)
         self.text(screen,KO['choose'].format(count=s.pending_upgrades),(s.width//2,s.height//2-self.size(130)),font=self.upgrade_font,center=True)
         for i,(key,rect) in enumerate(zip(s.upgrade_choices,self.upgrade_rects())):
-            u=upgrades.choice_info(key); color=(224,155,101) if u['category'] in ('weapon','weapon_change') else (85,191,139) if u['category']=='auxiliary' else PLAYER_COLOR
+            u=upgrades.choice_info(key); color=(224,155,101) if u['category'] in ('weapon','weapon_change','evolution') else (85,191,139) if u['category']=='auxiliary' else PLAYER_COLOR
             pygame.draw.rect(screen,(32,40,49),rect,border_radius=self.size(8))
             pygame.draw.rect(screen,color,rect,self.size(2),border_radius=self.size(8))
-            if upgrades.is_weapon_change(key):
+            if upgrades.is_evolution(key):
+                effect='Lv.5 특수 진화'
+                title=u['name']
+                detail=u['description']
+                stack_line='특수 업그레이드 선택'
+            elif upgrades.is_weapon_change(key):
                 effect='현재 무기 강화 단계 초기화'
                 title=u['name']
                 detail=u['description']

@@ -1,6 +1,6 @@
 import random
 from config import PLAYER_SPEED, PLAYER_MAX_HP
-from weapon_types import WEAPON_TYPES
+from weapon_types import WEAPON_TYPES, BASE_WEAPON_KEYS, EVOLUTION_TYPES
 
 # One weapon upgrade improves several weapon attributes together.
 
@@ -19,12 +19,21 @@ UPGRADE_TYPES = {
 def is_weapon_change(key):
     return key.startswith('weapon:')
 
+def is_evolution(key):
+    return key.startswith('evolve:')
+
 
 def weapon_change_type(key):
     return key.split(':', 1)[1] if is_weapon_change(key) else None
 
+def evolution_type(key):
+    return key.split(':', 1)[1] if is_evolution(key) else None
+
 
 def choice_info(key):
+    if is_evolution(key):
+        kind = evolution_type(key)
+        return dict(name=WEAPON_TYPES[kind]['name'], description=WEAPON_TYPES[kind]['description'], category='evolution', stat='weapon', value=0, operation='special')
     if is_weapon_change(key):
         kind = weapon_change_type(key)
         definition = WEAPON_TYPES[kind]
@@ -36,7 +45,7 @@ def choice_info(key):
 
 
 def stacks(s, key):
-    if is_weapon_change(key):
+    if is_weapon_change(key) or is_evolution(key):
         return 0
     category = UPGRADE_TYPES[key]['category']
     target = s.main_weapon['upgrades'] if category == 'weapon' else s.auxiliary_upgrades if category == 'auxiliary' else s.passive_upgrades
@@ -63,56 +72,57 @@ def offer(s):
     if not s.pending_upgrades or s.upgrade_choices:
         return
 
-    # Weapon changes are offered alongside the unified weapon upgrade.
-    weapon_pool = [
-        ('weapon_upgrade', UPGRADE_TYPES['weapon_upgrade']['weight'])
-    ]
-    for kind in WEAPON_TYPES:
-        if kind != s.main_weapon['type']:
-            weapon_pool.append((f'weapon:{kind}', 8))
+    current_level = stacks(s, 'weapon_upgrade')
+    current_kind = s.main_weapon['type']
+    if current_level >= 5 and current_kind not in EVOLUTION_TYPES:
+        evolution_keys = [f'evolve:{key}' for key, data in EVOLUTION_TYPES.items()
+                          if data['parent'] == current_kind]
+        s.upgrade_choices = evolution_keys[:3]
+        return
 
-    auxiliary_pool = [
-        (key, u['weight']) for key, u in UPGRADE_TYPES.items()
-        if u['category'] == 'auxiliary'
-        and (u['max_stack'] is None or stacks(s, key) < u['max_stack'])
-    ]
-    other_pool = [
-        (key, u['weight']) for key, u in UPGRADE_TYPES.items()
-        if u['category'] == 'player'
-        and (u['max_stack'] is None or stacks(s, key) < u['max_stack'])
-    ]
+    weapon_pool = [('weapon_upgrade', 100)] if current_level < 5 else []
+    # Only base weapons are offered as replacements; each replacement resets its growth.
+    for kind in BASE_WEAPON_KEYS:
+        if kind != current_kind:
+            weapon_pool.append((f'weapon:{kind}', 5))
+
+    auxiliary_pool = [(key, u['weight']) for key, u in UPGRADE_TYPES.items()
+        if u['category'] == 'auxiliary' and (u['max_stack'] is None or stacks(s, key) < u['max_stack'])]
+    other_pool = [(key, u['weight']) for key, u in UPGRADE_TYPES.items()
+        if u['category'] == 'player' and (u['max_stack'] is None or stacks(s, key) < u['max_stack'])]
 
     def draw(pool):
-        if not pool:
-            return None
+        if not pool: return None
         keys, weights = zip(*pool)
         selected = random.choices(keys, weights=weights)[0]
         pool[:] = [(key, weight) for key, weight in pool if key != selected]
         return selected
 
-    weapon_choice = draw(weapon_pool)
-    auxiliary_choice = draw(auxiliary_pool)
-    if weapon_choice:
-        s.upgrade_choices.append(weapon_choice)
-    if auxiliary_choice:
-        s.upgrade_choices.append(auxiliary_choice)
-
+    # A weapon upgrade is guaranteed while below Lv.5. A replacement can appear at most once.
+    if weapon_pool:
+        chosen = draw(weapon_pool)
+        if chosen: s.upgrade_choices.append(chosen)
+    if auxiliary_pool:
+        chosen = draw(auxiliary_pool)
+        if chosen: s.upgrade_choices.append(chosen)
     remaining = weapon_pool + auxiliary_pool + other_pool
     while remaining and len(s.upgrade_choices) < 3:
-        selected = draw(remaining)
-        if selected:
-            s.upgrade_choices.append(selected)
-
-    if not s.upgrade_choices:
-        s.pending_upgrades = 0
-
+        chosen = draw(remaining)
+        if chosen: s.upgrade_choices.append(chosen)
+    if not s.upgrade_choices: s.pending_upgrades = 0
 
 def choose(s, index):
     if not s.pending_upgrades or not 0 <= index < len(s.upgrade_choices):
         return False
 
     key = s.upgrade_choices[index]
-    if is_weapon_change(key):
+    if is_evolution(key):
+        from weapons import equip
+        kind = evolution_type(key)
+        level = stacks(s, 'weapon_upgrade')
+        equip(s, kind)
+        s.main_weapon['upgrades']['weapon_upgrade'] = level
+    elif is_weapon_change(key):
         from weapons import equip
         equip(s, weapon_change_type(key))
     else:

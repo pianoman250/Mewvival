@@ -14,7 +14,6 @@ class GameState:
         self.kills = 0
         self.elapsed_ticks = 0
         self.spawn_credit = 0.
-        self.spawn_enabled = True
         self.spawn_rng = random.Random()
         self.damage_texts = []
         self.show_damage_text = True

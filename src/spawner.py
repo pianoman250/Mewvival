@@ -9,6 +9,7 @@ SPAWN_CONFIG = dict(
     max_spawn_rate=30,
     curve_power=2,
     curve_shift=0.15,
+    curve_delay=120,
     cap_time=1200,
     max_alive_enemies=500,
     min_screen_margin=200,
@@ -28,7 +29,9 @@ def build_rates():
 RATES=build_rates()
 
 def rate(seconds):
-    t=max(0,min(1,seconds/SPAWN_CONFIG['cap_time']))*(len(RATES)-1)
+    active_time=max(0.0, seconds-SPAWN_CONFIG['curve_delay'])
+    duration=max(1.0, SPAWN_CONFIG['cap_time']-SPAWN_CONFIG['curve_delay'])
+    t=max(0,min(1,active_time/duration))*(len(RATES)-1)
     i=int(t)
     if i==len(RATES)-1: return RATES[i]
     return RATES[i]+(RATES[i+1]-RATES[i])*(t-i)
@@ -53,7 +56,6 @@ def spawn_outside(s):
     spawn(s,'normal',s.spawn_rng.uniform(l,rr),s.spawn_rng.uniform(t,b)); return True
 
 def update(s,dt):
-    if not s.spawn_enabled: return
     s.spawn_credit+=rate(s.elapsed_ticks*dt)*dt
     count=int(s.spawn_credit); s.spawn_credit-=count
 

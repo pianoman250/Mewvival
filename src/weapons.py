@@ -1,6 +1,6 @@
 import math
 import upgrades
-from weapon_types import WEAPON_TYPES, DEFAULT_WEAPON
+from weapon_types import WEAPON_TYPES, DEFAULT_WEAPON, EVOLUTION_TYPES
 from projectiles import spawn_projectile
 from config import PLAYER_SPEED
 
@@ -38,7 +38,8 @@ def effective_stats(s):
              if k in ('damage', 'attack_speed', 'attack_range', 'projectile_speed') else v
              for k, v in base.items()}
     # Sniper Rifle and Shotgun gain one additional target penetration at Lv.3 and Lv.5.
-    if kind in ('sniper_rifle', 'shotgun'):
+    parent = EVOLUTION_TYPES[kind]['parent'] if kind in EVOLUTION_TYPES else kind
+    if parent in ('sniper_rifle', 'shotgun'):
         stats['pierce'] = base['pierce'] + (1 if level >= 3 else 0) + (1 if level >= 5 else 0)
     return stats
 
