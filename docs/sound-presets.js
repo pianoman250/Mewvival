@@ -241,5 +241,13 @@ const SOUND_PRESETS = {
     "pitch": 0,
     "wave": "sine",
     "midEnabled": false
+  },
+  "overload_danger": {
+    "freq": 620, "end": 820, "duration": 0.25, "attack": 0.025,
+    "release": 0.12, "noise": 0, "cutoff": 2200, "level": 0.56, "pitch": 0, "wave": "triangle"
+  },
+  "overload_start": {
+    "freq": 390, "mid": 970, "end": 380, "midEnabled": true, "duration": 0.68, "attack": 0.035,
+    "release": 0.28, "noise": 0.025, "cutoff": 2400, "level": 0.68, "pitch": 0, "wave": "triangle"
   }
 };

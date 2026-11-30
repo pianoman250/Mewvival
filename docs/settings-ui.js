@@ -63,6 +63,13 @@
     enemyDistanceOptimization: "먼 몹의 이동을 묶어서 처리합니다.",
     enemyActiveRange: "플레이어 주변에서 몹을 매 틱 갱신할 거리입니다.",
     enemyViewMargin: "화면 밖에서도 몹을 매 틱 갱신할 여유 범위입니다.",
+    overloadEnabled: "동시에 살아 있는 몹 수에 따른 과밀 경고와 이벤트를 켜거나 끕니다.",
+    overloadCautionPercent: "동시 존재 상한 대비 이 비율에 도달하면 노란 경고를 표시합니다.",
+    overloadDangerPercent: "동시 존재 상한 대비 이 비율에 도달하면 붉은 경고와 게이지를 표시합니다.",
+    overloadTriggerPercent: "동시 존재 상한 대비 이 비율에 도달하면 과밀 이벤트가 시작됩니다.",
+    overloadReleasePercent: "몹 수가 이 비율 이하로 줄면 과밀이 해제됩니다. 실제 해제 기준은 발동 기준보다 낮게 유지됩니다.",
+    overloadSpeedMultiplier: "과밀 중 몹 이동속도에 적용할 배율입니다.",
+    overloadDamageMultiplier: "과밀 중 몹 접촉 피해에 적용할 배율입니다.",
     customH: "사용자 지정 기준 세로 픽셀 수입니다."
   });
 

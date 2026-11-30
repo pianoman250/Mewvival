@@ -40,7 +40,7 @@
   ];
   const SYSTEM_INDEX = Object.fromEntries(SYSTEMS.map(([key], index) => [key, index]));
   const ENEMY_FIELDS = [
-    "targetRate", "actualRate", "rateLimited", "spawned", "enemies", "active", "inactive",
+    "targetRate", "actualRate", "rateLimited", "overloadActive", "spawned", "enemies", "active", "inactive",
     "checks", "contacts", "duplicates", "cells", "entries", "maxDensity", "hashMode", "cellSize",
     "iterations", "configuredIterations"
   ];
@@ -239,7 +239,7 @@
       for (let i = 0; i < ENEMY_FIELDS.length; i++) {
         const field = ENEMY_FIELDS[i], value = this.buffers.enemy[i][index];
         sample[field] = field === "hashMode" ? (value ? "Center" : "AABB")
-          : field === "rateLimited" ? Boolean(value) : value;
+          : field === "rateLimited" || field === "overloadActive" ? Boolean(value) : value;
       }
       return sample;
     }
@@ -388,6 +388,7 @@
       this.elements.profilerEnemies.textContent =
         `목표 ${e.targetRate.toFixed(2)}/초 · 실제 ${e.actualRate.toFixed(2)}/초 · 한도 ${e.rateLimited ? "도달" : "미도달"}\n` +
         `전체 ${e.enemies} · 활성 ${e.active} · 비활성 ${e.inactive}\n` +
+        `과밀 이벤트 ${e.overloadActive ? "진행 중" : "대기"}\n` +
         `최근 콜백 검사 ${e.checks} · 충돌 ${e.contacts} · 중복 제외 ${e.duplicates}\n` +
         `${e.hashMode} · 셀 크기 ${e.cellSize} · 셀 ${e.cells} · 등록 ${e.entries} · 최대 밀집 ${e.maxDensity} · 반복 ${e.iterations}/${e.configuredIterations}`;
 

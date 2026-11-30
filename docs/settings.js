@@ -32,6 +32,15 @@ const enemySettingGroups=[
   ['enemyActiveRange','플레이어 주변 활성 범위',1500,0,7500,25],
   ['enemyViewMargin','화면 외부 활성 여유 범위',200,0,3000,25],
   ['enemyFarInterval','비활성 몹 업데이트 주기',.1,.02,1,.01]
+ ]],
+ ['과밀 이벤트',[],[
+  ['overloadEnabled','과밀 이벤트 활성화',true],
+  ['overloadCautionPercent','주의 단계 기준',80,1,100,1],
+  ['overloadDangerPercent','위험 단계 기준',90,1,100,1],
+  ['overloadTriggerPercent','과밀 발동 기준',100,1,100,1],
+  ['overloadReleasePercent','과밀 해제 기준',80,0,100,1],
+  ['overloadSpeedMultiplier','과밀 몹 이동속도 배율',2,1,10,.1],
+  ['overloadDamageMultiplier','과밀 몹 접촉 피해 배율',2,1,10,.1]
  ]]
 ];
 const enemyNumericSettings=new Map(enemySettingGroups.flatMap(([, ,rows])=>rows)
@@ -39,7 +48,8 @@ const enemyNumericSettings=new Map(enemySettingGroups.flatMap(([, ,rows])=>rows)
 const settingNumberSuffix={
  spawnInitial:'마리/초',spawnRateLimit:'마리/초',spawnStep:'마리/초',
  spawnPeriod:'초',enemyLimit:'마리',hashCellSize:'단위',
- collisionPushSpeed:'단위/초',collisionIterations:'회',enemyActiveRange:'단위',enemyViewMargin:'단위',enemyFarInterval:'초'
+ collisionPushSpeed:'단위/초',collisionIterations:'회',enemyActiveRange:'단위',enemyViewMargin:'단위',enemyFarInterval:'초',
+ overloadSpeedMultiplier:'배',overloadDamageMultiplier:'배'
 };
 function validEnemyNumber(key,value){
  const [, ,fallback,min,max,step]=enemyNumericSettings.get(key);

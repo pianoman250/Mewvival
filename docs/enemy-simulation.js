@@ -317,15 +317,19 @@ const EnemySimulation = (() => {
     clampEnemy(enemy, map);
   }
 
-  function updateMovement(enemies, player, view, dt, slowLevel, settings, map) {
+  function updateMovement(enemies, player, view, dt, slowLevel, settings, map, speedMultiplier = 1) {
     const nearby = [];
+    const extraMoveTime = dt * (speedMultiplier - 1);
     for (const e of enemies) {
       if (e.hp <= 0) continue;
       let near = active(e, player, view, settings);
       e.farTime += dt;
+      // Keep the original update cadence, even when the event changes mid-batch.
+      if (extraMoveTime) e.overloadMoveTime = (e.overloadMoveTime || 0) + extraMoveTime;
       if (near || e.farTime + 1e-9 >= settings.enemyFarInterval) {
-        move(e, player, e.farTime, slowLevel, settings, map);
+        move(e, player, e.farTime + (e.overloadMoveTime || 0), slowLevel, settings, map);
         e.farTime = 0;
+        if (e.overloadMoveTime) e.overloadMoveTime = 0;
         if (!near) near = active(e, player, view, settings);
       }
       e.active = near;
