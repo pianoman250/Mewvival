@@ -14,9 +14,9 @@ canvas{display:block;width:100%;height:100%}
 #overlay[hidden],button[hidden]{display:none}
 h1{font-size:34px;margin:0 0 8px}#subtitle{margin:0 0 20px;color:#b8c5d2;text-align:center}
 #cards{display:flex;gap:14px;width:min(1050px,96vw);justify-content:center}
-.card{flex:1;min-width:0;min-height:210px;max-width:330px;background:#202a35;border:2px solid #8f98a3;border-radius:9px;color:#dce6f0;padding:17px 12px;white-space:pre-line;line-height:1.8;font:inherit;cursor:pointer}
+.card{display:flex;flex:1;flex-direction:column;align-items:center;justify-content:center;min-width:0;min-height:210px;max-width:330px;background:#202a35;border:2px solid #8f98a3;border-radius:9px;color:#dce6f0;padding:17px 12px;text-align:center;white-space:pre-line;word-break:keep-all;overflow-wrap:normal;line-height:1.65;font:inherit;cursor:pointer}
 .card:hover,.card:focus-visible{filter:brightness(1.22);transform:translateY(-3px)}
-.common{border-color:#9299a3}.rare{border-color:#438ed5}.epic{border-color:#a77ae0}.legendary{border-color:#d6a348}
+.common{border-color:#9299a3}.uncommon{border-color:#50b77a}.rare{border-color:#438ed5}.epic{border-color:#a77ae0}.legendary{border-color:#d6a348}.weapon-card{border-color:#788999}
 #stats{position:fixed;z-index:30;z-index:30;left:50%;top:50%;transform:translate(-50%,-50%);width:min(820px,94vw);max-height:88vh;overflow:auto;background:#1b222b;border:2px solid #6e96be;border-radius:10px;padding:22px;box-shadow:0 16px 60px #000b}
 #stats h2{text-align:center;margin:0 0 18px;font-size:30px}
 #stats .section{color:#e0a45f;margin:20px 0 9px;padding-bottom:7px;border-bottom:1px solid #465667;font-weight:750;font-size:16px}
@@ -64,7 +64,7 @@ body.modal-open #touchControls{display:none!important}
 <script src="sound-engine.js"></script>
 <script>
 "use strict";
-const VERSION="0.7.5";
+const VERSION="0.8.0";
 const MAP=7500, DT=1/60, PLAYER_SPEED=500, MAX_HP=100, TPS=60;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), rand=(a,b)=>a+Math.random()*(b-a), d2=(a,b)=>(a.x-b.x)**2+(a.y-b.y)**2;
 let GRAPHICS_SCALE=Settings.scale/100;
@@ -73,93 +73,74 @@ const sprites=spriteURLs.map(src=>{const im=new Image();im.src=src;return im});
 const enemySprite=new Image();enemySprite.src='./assets/enemy/enemy_normal.png';
 
 const WEAPONS={
-pistol:{name:"권총",damage:40,rate:2,range:200,speed:1000,count:1,spread:0,pierce:0,movement:1,mag:12,reload:1.1,upgrade:[.20,.075]},
-assault_rifle:{name:"돌격소총",damage:20,rate:5,range:300,speed:1150,count:1,spread:0,pierce:0,movement:.90,mag:30,reload:1.55,upgrade:[.15,.10]},
-sniper_rifle:{name:"저격소총",damage:145,rate:.7,range:500,speed:1750,count:1,spread:0,pierce:0,movement:.85,mag:5,reload:2.15,upgrade:[.25,.05]},
-shotgun:{name:"샷건",damage:25,rate:1.15,range:150,speed:850,count:6,spread:38,pierce:0,movement:.90,mag:6,reload:1.85,upgrade:[.20,.10]},
-minigun:{name:"미니건",damage:12,rate:12,range:250,speed:1250,count:1,spread:0,pierce:0,movement:.80,mag:100,reload:3.4,upgrade:[.15,.15]}
-};
-const EVOS={
-revolver:["pistol","리볼버",1.75,.72,6,1.65,1,1,0],
-automatic_pistol:["pistol","자동 권총",.78,1.75,24,1.45,1,1,0],
-heavy_pistol:["pistol","강화 권총",1.45,.90,10,1.25,1,1,0],
-smg:["assault_rifle","SMG",.78,1.45,40,1.35,1,1,0],
-lmg:["assault_rifle","LMG",1.18,.88,75,2.5,.80,1,0],
-advanced_assault_rifle:["assault_rifle","고급 돌격소총",1.30,1.12,35,1.7,.96,1,0],
-anti_materiel:["sniper_rifle","대물 저격총",2.25,.72,3,3,.82,1,2],
-light_sniper:["sniper_rifle","경량 저격총",.82,1.45,8,1.55,.93,1,0],
-advanced_sniper:["sniper_rifle","고급 저격소총",1.55,1.08,6,2,.88,1,1],
-double_barrel:["shotgun","더블 배럴",1.8,.72,2,2,.95,2,0],
-automatic_shotgun:["shotgun","자동 샷건",.78,1.65,10,2.15,.92,6,0],
-heavy_shotgun:["shotgun","헤비 샷건",1.25,.82,5,2.2,.90,8,1],
-heavy_minigun:["minigun","헤비 미니건",1.65,.92,140,4.2,.70,1,0],
-light_minigun:["minigun","경량 미니건",.78,1.08,85,2.3,.93,1,0],
-advanced_minigun:["minigun","고급 미니건",1.25,1.18,120,3.6,.82,1,0]
+pistol:{name:"권총",damage:40,rate:2,range:200,speed:1000,count:1,spread:0,pierce:0,movement:1,mag:12,reload:1.1,upgrade:[.15,.05]},
+assault_rifle:{name:"돌격소총",damage:20,rate:5,range:300,speed:1150,count:1,spread:0,pierce:0,movement:.90,mag:30,reload:1.55,upgrade:[.10,.05]},
+sniper_rifle:{name:"저격소총",damage:145,rate:.7,range:500,speed:1750,count:1,spread:0,pierce:0,movement:.85,mag:5,reload:2.15,upgrade:[.15,.05]},
+shotgun:{name:"샷건",damage:25,rate:1.15,range:150,speed:850,count:6,spread:38,pierce:0,movement:.90,mag:6,reload:1.85,upgrade:[.10,.05]},
+minigun:{name:"미니건",damage:12,rate:12,range:250,speed:1250,count:1,spread:0,pierce:0,movement:.80,mag:100,reload:3.4,upgrade:[.05,.05]}
 };
 const UP={
-vitality:{name:"최대 체력 강화",desc:"최대 체력 +10%",rarity:"common",v:.10,max:5,kind:"pct"},
 magnet:{name:"경험치 흡수 범위",desc:"흡수 범위 +10%",rarity:"common",v:.10,max:5,kind:"pct"},
 projectile_speed:{name:"투사체 속도 강화",desc:"투사체 속도 +10%",rarity:"common",v:.10,max:5,kind:"pct"},
-speed:{name:"이동속도 강화",desc:"이동속도 +5%",rarity:"rare",v:.05,max:5,kind:"pct"},
+vitality:{name:"최대 체력 강화",desc:"최대 체력 +10%",rarity:"uncommon",v:.10,max:5,kind:"pct"},
+speed:{name:"이동속도 강화",desc:"이동속도 +5%",rarity:"uncommon",v:.05,max:5,kind:"pct"},
 wisdom:{name:"경험치 획득량 증가",desc:"경험치 획득량 +10%",rarity:"rare",v:.10,max:5,kind:"pct"},
-magazine:{name:"탄창 확장",desc:"탄창 용량 +5%",rarity:"rare",v:.05,max:5,kind:"pct"},
-damage_reduction:{name:"피해 감소",desc:"받는 피해 -5%",rarity:"rare",v:.05,max:5,kind:"pct"},
 familiar:{name:"전투 드론",desc:"전투 드론 1대 추가",rarity:"rare",v:1,max:5,kind:"flat"},
 regeneration:{name:"체력 재생",desc:"초당 체력 +0.1",rarity:"epic",v:.1,max:5,kind:"flat"},
-emp:{name:"전기 자기장",desc:"전기 자기장 활성화 / 피해 +4/틱",rarity:"epic",v:4,max:5,kind:"flat"},
-slow_field:{name:"교란 자기장",desc:"교란 자기장 활성화 / 감속 +10%p",rarity:"epic",v:.10,max:5,kind:"flat"},
 kill_heal:{name:"처치 회복",desc:"적 처치 시 HP +0.2",rarity:"epic",v:.2,max:5,kind:"flat"},
-reload_speed:{name:"재장전 속도 강화",desc:"재장전 시간 -10%",rarity:"legendary",v:.10,max:5,kind:"pct"},
-critical:{name:"치명타 확률",desc:"치명타 확률 +10%p",rarity:"legendary",v:.10,max:5,kind:"flat"}
+emp:{name:"전기 자기장",desc:"전기 자기장 활성화 / 피해 +4/틱",rarity:"legendary",v:4,max:5,kind:"flat"},
+slow_field:{name:"교란 자기장",desc:"교란 자기장 활성화 / 감속 +10%p",rarity:"legendary",v:.10,max:5,kind:"flat"}
 };
-const RARITY={common:50,rare:30,epic:15,legendary:5}, CATEGORY={weapon_upgrade:30,weapon_change:10,other:60};
-const RNAME={common:"보통",rare:"레어",epic:"에픽",legendary:"전설"};
-const rarityColor={common:"#9299a3",rare:"#438ed5",epic:"#a77ae0",legendary:"#d6a348"};
+const PART_GROWTH={
+ common:{relative:[.10,.20,.30,.40,.50],optic:[.25,.5,.75,1,1.5],magazine:[5,10,15,20,30]},
+ uncommon:{relative:[.20,.30,.40,.50,.60],optic:[.5,.75,1,1.5,2],magazine:[10,15,20,30,35]},
+ rare:{relative:[.30,.4125,.525,.6375,.75],optic:[.75,1,1.5,2,2.5],magazine:[15,20,30,35,40]},
+ epic:{relative:[.40,.525,.65,.775,.90],optic:[1,1.5,2,2.5,3],magazine:[20,30,35,40,45]},
+ legendary:{relative:[.50,.625,.75,.875,1],optic:[1.5,2,2.5,3,3.5],magazine:[30,35,40,45,50]}
+};
+const PART_NAMES={optic:["레드 도트","홀로그램 조준경","저배율 조준경","중배율 조준경","고배율 조준경"],magazine:["확장 탄창","강화 탄창","대용량 탄창","초대용량 탄창","특수 대용량 탄창"]};
+const PART_RARITIES=["common","uncommon","rare","epic","legendary"];
+const PARTS=Object.fromEntries(PART_RARITIES.flatMap((rarity,i)=>["optic","magazine"].map(slot=>[`${slot}_${rarity}`,{slot,name:PART_NAMES[slot][i],rarity,relative:PART_GROWTH[rarity].relative,absolute:PART_GROWTH[rarity][slot]}])));
+const RARITY={common:50,uncommon:30,rare:15,epic:4,legendary:1}, CATEGORY={upgrade:45,part:30,weapon_upgrade:15,weapon_change:10};
+const OWNED_WEIGHT_MULTIPLIER=2, PART_INCREASE_LIMIT=3;
+const RNAME={common:"일반",uncommon:"고급",rare:"레어",epic:"에픽",legendary:"전설"};
 const $=id=>document.getElementById(id), canvas=$("game"),ctx=canvas.getContext("2d");
 let s,keys=new Set(),acc=0,last=performance.now(),paused=false,statsOpen=false,autoPaused=false,muted=false,menuSignature="";
-function makeState(){return {p:{x:MAP/2,y:MAP/2,hp:100,maxHp:100,speed:500,level:1,xp:0,damageCd:0,regen:0,moveX:0,moveY:1,attackX:1,attackY:0,attackRelease:0},weapon:"pistol",evo:null,weaponLevel:0,ammo:12,reload:0,reloadDelay:0,cooldown:0,enemies:[],shots:[],gems:[],drones:[],fields:[],particles:[],texts:[],stacks:{},choices:[],pending:0,elapsed:0,kills:0,spawnCredit:0,empCooldown:0,uid:0,seed:Math.random()*1e9|0};}
+function makeState(){return {p:{x:MAP/2,y:MAP/2,hp:100,maxHp:100,speed:500,level:1,xp:0,damageCd:0,regen:0,moveX:0,moveY:1,attackX:1,attackY:0,attackRelease:0},weapon:"pistol",weaponLevel:1,parts:{},ammo:12,reload:0,reloadDelay:0,cooldown:0,enemies:[],shots:[],gems:[],drones:[],fields:[],particles:[],texts:[],stacks:{},choices:[],pending:0,elapsed:0,kills:0,spawnCredit:0,empCooldown:0,uid:0,seed:Math.random()*1e9|0};}
 function sound(id,bus,gap){soundEngine.play(id,bus,gap)}
 function toggleMute(){Settings.mutes.master=!Settings.mutes.master;saveSettings();applyGameSettings()}
 addEventListener('pointerdown',()=>soundEngine.unlock(),true);
 addEventListener('keydown',()=>soundEngine.unlock(),true);
 function baseWeapon(){return WEAPONS[s.weapon]}
-function weaponStats(){let b=baseWeapon(),lv=s.weaponLevel,ev=s.evo?EVOS[s.evo]:null,mult=ev?ev[2]:1,rateMult=ev?ev[3]:1;let damage=b.damage*mult*(1+lv*b.upgrade[0]),rate=b.rate*rateMult*(1+lv*b.upgrade[1]),range=b.range,count=ev&&ev[7]!==1?ev[7]:b.count,pierce=b.pierce+(lv>=3&&(s.weapon==="sniper_rifle"||s.weapon==="shotgun")?1:0)+(lv>=5&&(s.weapon==="sniper_rifle"||s.weapon==="shotgun")?1:0)+(ev?ev[8]:0);return {damage,rate,range,speed:b.speed*(1+(s.stacks.projectile_speed||0)*.10),count,spread:b.spread,pierce,mag:ev?ev[4]:b.mag,reloadTime:(ev?ev[5]:b.reload)*(1-(s.stacks.reload_speed||0)*.10)}}
-function movementSpeed(){let b=baseWeapon(),factor=s.evo?EVOS[s.evo][6]:b.movement;return PLAYER_SPEED*factor*(1+(s.stacks.speed||0)*.05)}
-function magazineSize(){return Math.max(1,Math.ceil(weaponStats().mag*(1+(s.stacks.magazine||0)*.05)))}
-function rarityOf(k){return UP[k]?.rarity||"rare"}
-function currentLevel(k){return s.stacks[k]||0}
+function partIncrease(part,base,isInteger=false){if(!part)return 0;let level=part.level-1,absolute=part.absolute[level]*(part.slot==="optic"?10:1),relative=base*part.relative[level],increase=Math.min(Math.max(absolute,relative),PART_INCREASE_LIMIT*Math.min(absolute,relative));return isInteger?Math.round(increase):increase}
+function equippedPart(slot){let equipped=s.parts[slot];return equipped?PARTS[equipped.id]&&{...PARTS[equipped.id],level:equipped.level}:null}
+function weaponStats(){let b=baseWeapon(),lv=s.weaponLevel,scope=equippedPart("optic"),magazine=equippedPart("magazine"),damage=b.damage*(1+lv*b.upgrade[0]),rate=b.rate*(1+lv*b.upgrade[1]),range=b.range+partIncrease(scope,b.range),mag=b.mag+partIncrease(magazine,b.mag,true),pierce=b.pierce+(lv>=3&&(s.weapon==="sniper_rifle"||s.weapon==="shotgun")?1:0)+(lv>=5&&(s.weapon==="sniper_rifle"||s.weapon==="shotgun")?1:0);return {damage,rate,range,speed:b.speed*(1+(s.stacks.projectile_speed||0)*.10),count:b.count,spread:b.spread,pierce,mag,reloadTime:b.reload}}
+function movementSpeed(){let b=baseWeapon();return PLAYER_SPEED*b.movement*(1+(s.stacks.speed||0)*.05)}
+function magazineSize(){return Math.max(1,Math.round(weaponStats().mag))}
 function weightedPick(entries){let total=entries.reduce((a,x)=>a+x[1],0),r=Math.random()*total;for(let [k,w] of entries){r-=w;if(r<0)return k}return entries.at(-1)[0]}
 function upgradeChoices(){
- if(s.choices.length)return;
- if(s.weaponLevel>=5&&!s.evo){s.choices=Object.entries(EVOS).filter(([k,v])=>v[0]===s.weapon).map(([k])=>"evo:"+k).slice(0,3);return}
- if(!s.pending)return;
+ if(s.choices.length||!s.pending)return;
  let chosen=[];
- const family=s.evo?EVOS[s.evo][0]:s.weapon;
- const otherKeys=Object.keys(UP);
+ const candidates=()=>{
+  const upgrades=Object.keys(UP).filter(k=>(s.stacks[k]||0)<UP[k].max&&!chosen.includes(k));
+  const parts=Object.keys(PARTS).filter(id=>{const part=PARTS[id],equipped=s.parts[part.slot];return (!equipped||equipped.id!==id||equipped.level<5)&&!chosen.includes(`part:${id}`)});
+  const changes=Object.keys(WEAPONS).filter(k=>k!==s.weapon&&!chosen.includes(`weapon:${k}`));
+  return {upgrades,parts,changes};
+ };
  for(let n=0;n<3;n++){
-  let categories=[];
-  if(s.weaponLevel<5&&!chosen.includes("weapon_upgrade"))categories.push(["weapon_upgrade",30]);
-  let changes=Object.keys(WEAPONS).filter(k=>k!==s.weapon&&k!==family&&!chosen.includes("weapon:"+k));
-  if(changes.length)categories.push(["weapon_change",10]);
-  let valid=otherKeys.filter(k=>(s.stacks[k]||0)<UP[k].max&&!chosen.includes(k));
-  if(valid.length)categories.push(["other",60]);
+  const valid=candidates(),categories=[];
+  if(valid.upgrades.length)categories.push(["upgrade",CATEGORY.upgrade]);
+  if(valid.parts.length)categories.push(["part",CATEGORY.part]);
+  if(s.weaponLevel<5&&!chosen.includes("weapon_upgrade"))categories.push(["weapon_upgrade",CATEGORY.weapon_upgrade]);
+  if(valid.changes.length)categories.push(["weapon_change",CATEGORY.weapon_change]);
   if(!categories.length)break;
-  let cat=weightedPick(categories);
-  if(cat==="weapon_upgrade"){chosen.push(cat);continue}
-  if(cat==="weapon_change"){let opts=Object.keys(WEAPONS).filter(k=>k!==s.weapon&&k!==family&&!chosen.includes("weapon:"+k));chosen.push("weapon:"+opts[Math.random()*opts.length|0]);continue}
-  let by={};for(let k of valid)(by[UP[k].rarity]??=[]).push(k);
-  let rarity=weightedPick(Object.entries({common:50,rare:30,epic:15,legendary:5}).filter(([r])=>by[r]?.length));
-  let pool=by[rarity];chosen.push(pool[Math.random()*pool.length|0]);
+  const category=weightedPick(categories);
+  if(category==="weapon_upgrade"){chosen.push(category);continue}
+  if(category==="weapon_change"){chosen.push(`weapon:${valid.changes[Math.random()*valid.changes.length|0]}`);continue}
+  const pool=category==="upgrade"?valid.upgrades.map(k=>[k,RARITY[UP[k].rarity]*((s.stacks[k]||0)>0?OWNED_WEIGHT_MULTIPLIER:1)]):valid.parts.map(id=>[`part:${id}`,RARITY[PARTS[id].rarity]*(s.parts[PARTS[id].slot]?.id===id?OWNED_WEIGHT_MULTIPLIER:1)]);
+  chosen.push(weightedPick(pool));
  }
  s.choices=chosen;
-}
-function applyChoice(key){
- if(key==="weapon_upgrade"){s.weaponLevel++}
- else if(key.startsWith("weapon:")){s.weapon=key.slice(7);s.evo=null;s.weaponLevel=0;s.ammo=magazineSize();s.reload=0;s.reloadDelay=0;s.cooldown=0;s.shots=[]}
- else if(key.startsWith("evo:")){s.evo=key.slice(4);s.ammo=magazineSize();s.reload=0;s.reloadDelay=0;s.cooldown=0;sound("evolution","ui",0)}
- else{s.stacks[key]=(s.stacks[key]||0)+1;if(key==="familiar")syncDrones()}
- s.p.maxHp=Math.round(100*(1+(s.stacks.vitality||0)*.10));s.p.hp=Math.min(s.p.maxHp,s.p.hp+s.p.maxHp-100);s.p.speed=movementSpeed();s.p.regen=(s.stacks.regeneration||0)*.1;
- s.pending=Math.max(0,s.pending-1);s.choices=[];upgradeChoices();
 }
 function offerXp(amount){s.p.xp+=amount*(1+(s.stacks.wisdom||0)*.10);while(s.p.xp>=xpRequired(s.p.level)){s.p.xp-=xpRequired(s.p.level);s.p.level++;s.pending++;sound("level_up","ui",.08)}if(s.choices.length===0&&s.pending)upgradeChoices()}
 function buildCurve(base,target,growth,power,shift,n,div=1){let weights=[],baseline=[];for(let i=0;i<n;i++){let t=i/n;weights.push(Math.sin(Math.PI*Math.pow(t,shift))**power);baseline.push(Math.log(growth)*(1-t)/div)}let sum=a=>a.reduce((x,y)=>x+y,0),amp=(Math.log(target/base)-sum(baseline))/sum(weights),raw=base,values=[base];for(let i=0;i<n;i++){raw*=Math.exp(baseline[i]+amp*weights[i]);values.push(Math.round(raw))}values[n]=target;return values}
@@ -180,7 +161,7 @@ function spawnOutside(){
  let [l,t,r,b]=valid[idx];spawnEnemy(rand(l,r),rand(t,b));
 }
 function shoot(origin,angle,damage,range,speed,pierce,color){s.shots.push({x:origin.x,y:origin.y,vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed,remaining:range,damage,pierce,hit:new Set(),color})}
-function damageEnemy(e,damage){if(e.hp<=0)return;let v=damage;if(Math.random()<(s.stacks.critical||0)*.10)v*=2;e.hp-=v;if(Settings.damage)addFloat(e.x,e.y,Math.round(v),"#f1d7a0");if(e.hp<=0){s.kills++;const roll=Math.random(),xp=roll<.72?1:roll<.92?2:roll<.985?3:5;
+function damageEnemy(e,damage){if(e.hp<=0)return;let v=damage;e.hp-=v;if(Settings.damage)addFloat(e.x,e.y,Math.round(v),"#f1d7a0");if(e.hp<=0){s.kills++;const roll=Math.random(),xp=roll<.72?1:roll<.92?2:roll<.985?3:5;
 s.gems.push({x:e.x,y:e.y,xp,attract:false});
 for(let i=0;Settings.particles&&i<Math.round(16*Settings.density/100)&&s.particles.length<1200;i++){const a=rand(0,Math.PI*2),v=rand(65,230),life=rand(.6,.9);s.particles.push({x:e.x,y:e.y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,life,maxLife:life,size:rand(5,9),color:["#dce8f5","#69c9a1","#8ba5bd"][i%3]})}s.p.hp=Math.min(s.p.maxHp,s.p.hp+(s.stacks.kill_heal||0)*UP.kill_heal.v);sound("enemy_death","effects",.05)}}
 function reload(manual=false){let cap=magazineSize();if(s.reload>0||s.ammo>=cap||(!manual&&s.ammo>0))return false;s.reload=weaponStats().reloadTime;s.reloadVisualDuration=s.reload;s.cooldown=0;sound("reload","combat");return true}
@@ -192,7 +173,7 @@ function updateCombat(dt){
  if(s.reload>0){s.reload=Math.max(0,s.reload-dt);if(!s.reload){s.ammo=magazineSize();s.reloadDelay=.1;s.reloadFlashUntil=s.elapsed+.25;sound("reload_complete","combat")}return}
  if(s.reloadDelay>0){s.reloadDelay=Math.max(0,s.reloadDelay-dt);return}
  s.cooldown=Math.max(0,s.cooldown-dt);if(s.ammo<=0){if(Settings.autoReload)reload();return}
- if(nearest&&s.cooldown<=0){let a=Math.atan2(nearest.y-s.p.y,nearest.x-s.p.x);for(let i=0;i<ws.count;i++){let off=s.evo==="double_barrel"?0:ws.count>1?(i/(ws.count-1)-.5)*ws.spread*Math.PI/180:0;shoot(s.p,a+off,ws.damage,ws.range,ws.speed,ws.pierce, "#f1d7a0")}s.ammo--;s.cooldown=1/ws.rate;sound(s.weapon,"combat",.025);if(s.ammo===0)sound("empty_magazine","combat");}
+ if(nearest&&s.cooldown<=0){let a=Math.atan2(nearest.y-s.p.y,nearest.x-s.p.x);for(let i=0;i<ws.count;i++){let off=ws.count>1?(i/(ws.count-1)-.5)*ws.spread*Math.PI/180:0;shoot(s.p,a+off,ws.damage,ws.range,ws.speed,ws.pierce, "#f1d7a0")}s.ammo--;s.cooldown=1/ws.rate;sound(s.weapon,"combat",.025);if(s.ammo===0)sound("empty_magazine","combat");}
 }
 function updateDrones(dt){syncDrones();s.drones.forEach((d,i)=>{let angle=s.elapsed*.8+Math.PI+i*.8,tx=s.p.x+Math.cos(angle)*52,ty=s.p.y+Math.sin(angle)*52,l=Math.hypot(tx-d.x,ty-d.y);if(l){d.x+=(tx-d.x)/l*Math.min(l,650*dt);d.y+=(ty-d.y)/l*Math.min(l,650*dt)}d.cool=Math.max(0,d.cool-dt);if(d.cool<=0){let t=s.enemies.filter(e=>e.hp>0&&d2(e,d)<350**2).sort((a,b)=>d2(a,d)-d2(b,d))[0];if(t){shoot(d,Math.atan2(t.y-d.y,t.x-d.x),10,350,800,0,"#55bf8b");d.cool=1;sound("familiar","combat",.08)}}})}
 function updateFields(dt){if(!s.stacks.emp){s.fields=[];return}let f=s.fields[0];if(!f){f={x:s.p.x,y:s.p.y,tick:0};s.fields=[f]}f.x=s.p.x;f.y=s.p.y;f.tick-=dt;if(f.tick<=0){f.tick+=.25;let hit=false;for(const e of s.enemies)if(e.hp>0&&d2(e,f)<=180**2){hit=true;damageEnemy(e,4*s.stacks.emp)}if(hit)sound("emp","effects",.25)}}
@@ -207,7 +188,7 @@ function updateEnemies(dt){
    e.y+=dy/l*speed*dt;
   }
   if(l<30&&s.p.damageCd<=0){
-   s.p.hp=Math.max(0,s.p.hp-10*(1-Math.min(.75,(s.stacks.damage_reduction||0)*.05)));
+   s.p.hp=Math.max(0,s.p.hp-10);
    s.p.damageCd=.25;if(Settings.vibration)navigator.vibrate?.(35);s.p.hitUntil=s.elapsed+.3;sound("player_hit","effects");
   }
  }
@@ -219,17 +200,16 @@ function updateParticles(dt){for(const t of s.texts){t.life-=dt;t.y-=35*dt}s.tex
 function update(dt){updateParticles(dt);s.elapsed+=dt;updatePlayer(dt);let rate=spawnRate(s.elapsed);s.spawnCredit+=rate*1.5*dt;let n=Math.floor(s.spawnCredit);s.spawnCredit-=n;for(let i=0;i<Math.min(n,500-s.enemies.length);i++)spawnOutside();updateEnemies(dt);updateCombat(dt);updateDrones(dt);updateFields(dt);updateShots(dt);updateGems(dt)}
 function chooseUpgrade(i){
  let k=s.choices[i];if(!k)return;
- const freeEvolution=k.startsWith("evo:");
- if(!freeEvolution)sound("upgrade","ui",0);
+ sound("upgrade","ui",0);
  if(k==="slow_field"&&!s.stacks[k])sound("slow_field","effects");
  if(k==="weapon_upgrade")s.weaponLevel++;
- else if(k.startsWith("weapon:")){s.weapon=k.slice(7);s.evo=null;s.weaponLevel=0;s.ammo=magazineSize();s.reload=0;s.reloadDelay=0;s.cooldown=0;s.shots=[]}
- else if(freeEvolution){s.evo=k.slice(4);s.ammo=magazineSize();s.reload=0;s.reloadDelay=0;s.cooldown=0;sound("evolution","ui",0)}
+ else if(k.startsWith("weapon:")){s.weapon=k.slice(7);s.weaponLevel=1;s.ammo=magazineSize();s.reload=0;s.reloadDelay=0;s.cooldown=0;s.shots=[]}
+ else if(k.startsWith("part:")){const id=k.slice(5),part=PARTS[id],equipped=s.parts[part.slot];s.parts[part.slot]=equipped?.id===id?{id,level:equipped.level+1}:{id,level:1};s.ammo=Math.min(s.ammo,magazineSize())}
  else{s.stacks[k]=(s.stacks[k]||0)+1}
  if(k==="familiar")syncDrones();
  let oldMax=s.p.maxHp;s.p.maxHp=Math.round(100*(1+(s.stacks.vitality||0)*.10));s.p.hp=Math.min(s.p.maxHp,s.p.hp+(s.p.maxHp-oldMax));
  s.p.speed=movementSpeed();s.p.regen=(s.stacks.regeneration||0)*.1;
- if(!freeEvolution)s.pending=Math.max(0,s.pending-1);
+ s.pending=Math.max(0,s.pending-1);
  s.choices=[];upgradeChoices();
 }
 function drawPlayer(ctx){let angle=s.p.attackRelease>0?Math.atan2(s.p.attackY,s.p.attackX):Math.atan2(s.p.moveY,s.p.moveX);let sector=(Math.round(angle/(Math.PI/4))+8)%8;let map=[3,2,1,0,4,6,5,6],im=sprites[map[sector]],flip=sector===3||sector===7;if(im?.complete&&im.naturalWidth){ctx.save();const blend=Settings.motion?(s.p.motionBlend||0):0,phase=s.p.motionPhase||0;
@@ -286,58 +266,72 @@ for(let g of s.gems){ctx.fillStyle=g.xp>=5?"#c18aff":g.xp>=3?"#6e9fff":g.xp>=2?"
  drawPlayer(ctx);if(Settings.hitboxes){ctx.save();ctx.strokeStyle="#ffdb77";ctx.lineWidth=1.5;ctx.setLineDash([5,4]);for(const e of s.enemies){ctx.beginPath();ctx.arc(e.x,e.y,25,0,Math.PI*2);ctx.stroke()}ctx.strokeStyle="#75e5a5";ctx.beginPath();ctx.arc(s.p.x,s.p.y,30,0,Math.PI*2);ctx.stroke();ctx.restore()}ctx.save();ctx.font="bold 20px sans-serif";ctx.textAlign="center";for(const t of s.texts){ctx.globalAlpha=t.life/.7;ctx.fillStyle=t.color;ctx.fillText(t.text,t.x,t.y-30)}ctx.restore();
 }
 function renderStats(){
- let rows=[],ws=weaponStats(),b=baseWeapon(),e=s.evo?EVOS[s.evo]:null,lv=s.weaponLevel;
- const unit=t=>Settings.unit==="m"?String(t):String(t).replace(/(\d+(?:\.\d+)?)m/g,(_,n)=>Math.round(+n*10)+"u");const add=(name,base,current,source)=>rows.push([name,`${unit(base)} → ${unit(current)}`,unit(source)]);
- add("공격력",(b.damage*(e?e[2]:1)).toFixed(1),ws.damage.toFixed(1),`무기 업그레이드 Lv.${lv}`);
- add("공격 속도",(b.rate*(e?e[3]:1)).toFixed(2)+"/초",ws.rate.toFixed(2)+"/초",`무기 업그레이드 Lv.${lv}`);
- add("사거리",`${(b.range/10).toFixed(0)}m`,`${(ws.range/10).toFixed(0)}m`,"무기 고유 능력치 · 강화 불가");
- add("이동속도",Math.round(PLAYER_SPEED*(e?e[6]:b.movement)),Math.round(s.p.speed),`이동속도 강화 Lv.${s.stacks.speed||0}`);
- add("탄창",ws.mag,magazineSize(),`탄창 확장 Lv.${s.stacks.magazine||0}`);
- add("재장전 시간",(e?e[5]:b.reload).toFixed(2)+"초",ws.reloadTime.toFixed(2)+"초",`재장전 속도 강화 Lv.${s.stacks.reload_speed||0}`);
- add("최대 체력","100",s.p.maxHp,`최대 체력 강화 Lv.${s.stacks.vitality||0}`);
- add("경험치 흡수 범위","15.0m",`${(150*(1+(s.stacks.magnet||0)*.1)/10).toFixed(1)}m`,`경험치 흡수 범위 Lv.${s.stacks.magnet||0}`);
- add("경험치 획득량","100%",`${100*(1+(s.stacks.wisdom||0)*.1)}%`,`경험치 획득량 Lv.${s.stacks.wisdom||0}`);
- add("피해 감소","0%",`${Math.min(75,(s.stacks.damage_reduction||0)*5)}%`,`피해 감소 Lv.${s.stacks.damage_reduction||0}`);
- add("치명타 확률","0%",`${(s.stacks.critical||0)*10}%`,`치명타 확률 Lv.${s.stacks.critical||0}`);
- add("처치 회복","0.0 HP",`${((s.stacks.kill_heal||0)*UP.kill_heal.v).toFixed(1)} HP`,`처치 회복 Lv.${s.stacks.kill_heal||0}`);
- add("체력 재생","0.0/초",`${((s.stacks.regeneration||0)*.1).toFixed(1)}/초`,`체력 재생 Lv.${s.stacks.regeneration||0}`);
- add("전기 자기장 피해","비활성",s.stacks.emp?`${s.stacks.emp*4}/틱`:"비활성",`전기 자기장 반경 18m · Lv.${s.stacks.emp||0}`);
- add("교란 자기장 감속","비활성",s.stacks.slow_field?`${Math.min(50,s.stacks.slow_field*10)}%`:"비활성",`교란 자기장 반경 19m · Lv.${s.stacks.slow_field||0}`);
- add("전투 드론","0대",`${s.drones.length}대`,`전투 드론 Lv.${s.stacks.familiar||0}`);
- const groups=[["주력 무기",[0,1,2,3,4,5].map(i=>rows[i])],["플레이어 업그레이드",[6,7,8,9,10,11,12].filter((i,j)=>s.stacks[["vitality","magnet","wisdom","damage_reduction","critical","kill_heal","regeneration"][j]]>0).map(i=>rows[i])],["보조 공격",[13,14,15].filter((i,j)=>s.stacks[["emp","slow_field","familiar"][j]]>0).map(i=>rows[i])]];
- groups[0][1].push(["관통",String(ws.pierce),"무기 능력치"]);
+ const ws=weaponStats(),b=baseWeapon(),scope=equippedPart("optic"),magazine=equippedPart("magazine");
+ const weapon=[
+  ["무기",WEAPONS[s.weapon].name,`강화 Lv.${s.weaponLevel}`],
+  ["공격력",ws.damage.toFixed(1),`기본 ${b.damage} · 레벨당 +${b.upgrade[0]*100}%`],
+  ["공격 속도",`${ws.rate.toFixed(2)}/초`,`기본 ${b.rate}/초 · 레벨당 +5%`],
+  ["사거리",`${(ws.range/10).toFixed(2)}m`,`기본 ${(b.range/10).toFixed(1)}m · 관통 ${ws.pierce}`],
+  ["탄창",`${magazineSize()}발`,`기본 ${b.mag}발`],
+  ["재장전",`${ws.reloadTime.toFixed(2)}초`,"무기 고유 능력치"],
+  ["이동속도",String(Math.round(s.p.speed)),`무기 ${Math.round(b.movement*100)}% · 강화 Lv.${s.stacks.speed||0}`]
+ ];
+ const parts=["optic","magazine"].map(slot=>{
+  const equipped=s.parts[slot],part=equipped&&PARTS[equipped.id];
+  if(!part)return [slot==="optic"?"조준경":"탄창 파츠","미장착",""];
+  const increase=partIncrease({...part,level:equipped.level},slot==="optic"?b.range:b.mag,slot==="magazine");
+  return [part.name,`${RNAME[part.rarity]} · Lv.${equipped.level}`,slot==="optic"?`사거리 +${(increase/10).toFixed(2)}m`:`용량 +${increase}발`];
+ });
+ const player=Object.keys(UP).filter(key=>!["familiar","emp","slow_field"].includes(key)&&(s.stacks[key]||0)>0).map(key=>{
+  const item=UP[key],level=s.stacks[key];
+  let value=item.kind==="pct"?`+${(item.v*level*100).toFixed(0)}%`:key==="regeneration"?`+${(item.v*level).toFixed(1)} HP/초`:key==="kill_heal"?`+${(item.v*level).toFixed(1)} HP/처치`:key==="slow_field"?`감속 +${item.v*level*100}%p`:key==="emp"?`피해 ${item.v*level}/틱`:`+${item.v*level}`;
+  if(key==="slow_field")value=`감속 +${Math.min(50,item.v*level*100)}%p`;
+  return [item.name,value,`${RNAME[item.rarity]} · Lv.${level}`];
+ });
+ const support=Object.keys(UP).filter(key=>key==="familiar"||key==="emp"||key==="slow_field").filter(key=>(s.stacks[key]||0)>0).map(key=>{
+  const item=UP[key],level=s.stacks[key],value=key==="familiar"?`${s.drones.length}대`:key==="emp"?`${level*item.v} 피해/틱`:`감속 ${Math.min(50,level*item.v*100)}%`;
+  return [item.name,value,`${RNAME[item.rarity]} · Lv.${level}`];
+ });
+ const groups=[["주무기",weapon],["파츠",parts],["플레이어 업그레이드",player],["보조 장비",support]];
  $("statsBody").innerHTML=groups.map(([title,items])=>`<section class="stats-section"><h3>${title}</h3>${items.length?`<div class="stats-grid">${items.map(r=>`<div class="statcard"><span class="statname">${r[0]}</span><strong class="statvalue">${r[1]}</strong><small>${r[2]}</small></div>`).join("")}</div>`:`<div class="stats-empty">없음</div>`}</section>`).join("");
 }
-function renderHud(){let p=s.p,ws=weaponStats();$("xpFill").style.width=`${p.xp/xpRequired(p.level)*100}%`;$("xpText").textContent=`레벨 ${p.level} · 경험치 ${Math.floor(p.xp)} / ${xpRequired(p.level)}`;$("clock").textContent=`${String(Math.floor(s.elapsed/60)).padStart(2,"0")}:${String(Math.floor(s.elapsed%60)).padStart(2,"0")}`;$("hpFill").style.width=`${p.hp/p.maxHp*100}%`;$("hpText").textContent=`체력 ${Math.ceil(p.hp)} / ${p.maxHp}`;$("weaponHud").textContent=`${s.evo?EVOS[s.evo][1]:WEAPONS[s.weapon].name} · 탄약 ${s.ammo}/${magazineSize()}${s.reload>0?" · 재장전 중":""} · 사운드 ${muted?"OFF":"ON"}`}
+function renderHud(){let p=s.p;$("xpFill").style.width=`${p.xp/xpRequired(p.level)*100}%`;$("xpText").textContent=`레벨 ${p.level} · 경험치 ${Math.floor(p.xp)} / ${xpRequired(p.level)}`;$("clock").textContent=`${String(Math.floor(s.elapsed/60)).padStart(2,"0")}:${String(Math.floor(s.elapsed%60)).padStart(2,"0")}`;$("hpFill").style.width=`${p.hp/p.maxHp*100}%`;$("hpText").textContent=`체력 ${Math.ceil(p.hp)} / ${p.maxHp}`;$("weaponHud").textContent=`${WEAPONS[s.weapon].name} Lv.${s.weaponLevel} · 탄약 ${s.ammo}/${magazineSize()}${s.reload>0?" · 재장전 중":""} · 사운드 ${muted?"OFF":"ON"}`}
+function keyEffect(key,current,next){if(key==="regeneration")return `재생 ${current.toFixed(1)} → ${next.toFixed(1)} HP/초`;if(key==="kill_heal")return `처치 회복 ${current.toFixed(1)} → ${next.toFixed(1)} HP`;if(key==="emp")return `피해 ${current} → ${next}/틱`;if(key==="slow_field")return `감속 ${(current*100).toFixed(0)}%p → ${(next*100).toFixed(0)}%p`;if(key==="familiar")return `드론 ${current} → ${next}대`;return `효과 +${current} → +${next}`}
 function showChoices(){
- let signature=s.choices.join("|")+":"+s.pending+":"+s.weaponLevel+":"+JSON.stringify(s.stacks);
+ let signature=s.choices.join("|")+":"+s.pending+":"+s.weaponLevel+":"+JSON.stringify(s.stacks)+":"+JSON.stringify(s.parts);
  if(signature===menuSignature)return;
  menuSignature=signature;
  let cards=$("cards");cards.innerHTML="";
  s.choices.forEach((k,i)=>{
-  let u=UP[k],rarity=u?.rarity||"rare",name=u?.name||(k==="weapon_upgrade"?"무기 업그레이드":k.startsWith("weapon:")?`무기 교체: ${WEAPONS[k.slice(7)].name}`:k.startsWith("evo:")?EVOS[k.slice(4)][1]:k);
-  let desc=u?.desc||"무기별 특성 강화",effect="";
-  if(u){
-   const lv=(s.stacks[k]||0)+1;
-   effect=u.kind==="pct"?`${k==="damage_reduction"||k==="reload_speed"?"-":"+"}${u.v*100}%`:
-    (k==="regeneration"?`초당 체력 +${u.v.toFixed(1)}`:
-     k==="kill_heal"?`적 처치 시 HP +${u.v.toFixed(1)}`:
-     k==="critical"?`+${u.v*100}%p`:
-     k==="emp"?`피해 +${u.v}/틱`:
-     k==="slow_field"?`감속 +${u.v*100}%p`:`+${u.v}`);
-   if((k==="emp"||k==="slow_field")&&lv===1)effect=`자기장 활성화 · ${effect}`;
-   desc="";
+  const u=UP[k],part=k.startsWith("part:")?PARTS[k.slice(5)]:null,weaponChange=k.startsWith("weapon:"),rarity=u?.rarity||part?.rarity||null;
+  let name=u?.name||part?.name||(k==="weapon_upgrade"?"주무기 강화":weaponChange?`주무기 교체: ${WEAPONS[k.slice(7)].name}`:k),lines=[];
+  if(u){const level=s.stacks[k]||0,next=level+1,currentEffect=level*u.v,nextEffect=next*u.v;lines.push(`현재 Lv.${level} → 변경 Lv.${next}`);lines.push(u.kind==="pct"?`효과 ${(currentEffect*100).toFixed(0)}% → ${(nextEffect*100).toFixed(0)}%`:keyEffect(k,currentEffect,nextEffect));}
+  else if(part){
+   const equipped=s.parts[part.slot],same=equipped?.id===k.slice(5),current=same?`${part.name} Lv.${equipped.level}`:equipped?`${PARTS[equipped.id].name} Lv.${equipped.level}`:"미장착";
+   const nextLevel=same?equipped.level+1:1,base=part.slot==="optic"?baseWeapon().range:baseWeapon().mag,currentPart=equipped&&PARTS[equipped.id]?{...PARTS[equipped.id],level:equipped.level}:null,nextPart={...part,level:nextLevel};
+   const before=base+partIncrease(currentPart,base,part.slot==="magazine"),after=base+partIncrease(nextPart,base,part.slot==="magazine");
+   lines.push(`${part.slot==="optic"?"조준경":"탄창"}: ${current} → ${part.name} Lv.${nextLevel}`);
+   lines.push(part.slot==="optic"?`사거리 ${(before/10).toFixed(2)}m → ${(after/10).toFixed(2)}m`:`탄창 ${Math.round(before)}발 → ${Math.round(after)}발`);
+  }else if(k==="weapon_upgrade"){
+   const b=baseWeapon(),current=weaponStats(),nextLevel=s.weaponLevel+1;
+   lines.push(`현재 Lv.${s.weaponLevel} → 변경 Lv.${nextLevel}`);
+   lines.push(`공격력 ${current.damage.toFixed(1)} → ${(b.damage*(1+nextLevel*b.upgrade[0])).toFixed(1)}`);
+   lines.push(`공격 속도 ${current.rate.toFixed(2)} → ${(b.rate*(1+nextLevel*b.upgrade[1])).toFixed(2)}/초`);
+  }else if(weaponChange){
+   const next=WEAPONS[k.slice(7)],scope=equippedPart("optic"),mag=equippedPart("magazine");
+   lines.push(`${WEAPONS[s.weapon].name} Lv.${s.weaponLevel} → ${next.name} Lv.1`);
+   lines.push(`공격력 ${weaponStats().damage.toFixed(1)} → ${(next.damage*(1+next.upgrade[0])).toFixed(1)}`);
+   lines.push(`공격 속도 ${weaponStats().rate.toFixed(2)} → ${(next.rate*(1+next.upgrade[1])).toFixed(2)}/초`);
+   lines.push(`사거리 ${(weaponStats().range/10).toFixed(2)}m → ${((next.range+partIncrease(scope,next.range))/10).toFixed(2)}m`);
+   lines.push(`탄창 ${magazineSize()}발 → ${next.mag+partIncrease(mag,next.mag,true)}발`);
   }
-  else if(k==="weapon_upgrade"){let b=baseWeapon();effect=`공격력 +${b.upgrade[0]*100}%\n공격 속도 +${b.upgrade[1]*100}%`;desc=`${b.name} 강화 · Lv.${s.weaponLevel+1}`}
-  else if(k.startsWith("weapon:")){let b=WEAPONS[k.slice(7)];effect=`공격력 ${b.damage}\n공격 속도 ${b.rate}/초\n사거리 ${b.range/10}m\n탄창 ${b.mag}발 · 재장전 ${b.reload}초`;desc=`이동속도 ${Math.round(b.movement*100)}% · 무기 강화 초기화`}
-  else if(k.startsWith("evo:")){let e=EVOS[k.slice(4)],b=WEAPONS[e[0]];effect=`공격력 ${Math.round(b.damage*e[2])}\n공격 속도 ${(b.rate*e[3]).toFixed(2)}/초\n탄창 ${e[4]}발 · 재장전 ${e[5]}초`;desc=`이동속도 ${Math.round(e[6]*100)}% · 기존 강화 유지`}
-  let b=document.createElement("button");b.className=`card ${rarity}`;let rank=u?RNAME[rarity]:(k.startsWith("evo:")?"특수 진화":k.startsWith("weapon:")?"무기 교체":"레어");
-  const detail=desc?`${desc}\n`:"";
-  b.innerText=`${i+1}. ${name}\n${rank}\n${detail}${effect}\n${u?`Lv.${(s.stacks[k]||0)+1}`:k==="weapon_upgrade"?`Lv.${s.weaponLevel+1}`:""}`;
+  let b=document.createElement("button");b.className=`card ${rarity||"weapon-card"}`;
+  const rank=rarity?`${RNAME[rarity]}${part?` · ${part.slot==="optic"?"조준경":"탄창"} 파츠`:" · 플레이어 업그레이드"}`:weaponChange?"주무기 교체":"주무기 강화";
+  b.innerText=`${i+1}. ${name}\n${rank}\n${lines.join("\n")}`;
   b.onclick=()=>chooseUpgrade(i);cards.appendChild(b);
  });
- $("overlay").hidden=false;$("heading").textContent=s.choices.every(k=>k.startsWith("evo:"))?"특수 진화":"레벨 업!";
- $("subtitle").textContent=s.choices.every(k=>k.startsWith("evo:"))?"무기 진화 형태를 선택하세요":`업그레이드를 선택하세요 · 남은 선택 ${s.pending}`;
+ $("overlay").hidden=false;$("heading").textContent="레벨 업!";
+ $("subtitle").textContent=`업그레이드를 선택하세요 · 남은 선택 ${s.pending}`;
 }
 function render(){drawWorld();renderHud();
  const modalOpen=!!(!started||settingsOpen||s.choices.length||paused||autoPaused||statsOpen||s.p.hp<=0);
