@@ -1,0 +1,572 @@
+(function (global) {
+  "use strict";
+
+  const CAPACITY = 16384;
+  const WINDOW_MS = 30000;
+  const UI_INTERVAL_MS = 500;
+  const SYSTEMS = [
+    ["update.player", "업데이트 · 플레이어"],
+    ["update.spawn", "업데이트 · 적 생성"],
+    ["update.enemies", "업데이트 · 적"],
+    ["update.combat", "업데이트 · 전투"],
+    ["update.drones", "업데이트 · 드론"],
+    ["update.fields", "업데이트 · 자기장"],
+    ["update.projectiles", "업데이트 · 투사체"],
+    ["update.experience", "업데이트 · 경험치"],
+    ["update.effects", "업데이트 · 효과"],
+    ["render.background", "렌더링 · 배경/격자"],
+    ["render.enemies", "렌더링 · 적"],
+    ["render.effects", "렌더링 · 파티클"],
+    ["render.objects", "렌더링 · 경험치/보조물"],
+    ["render.player", "렌더링 · 플레이어"],
+    ["render.text", "렌더링 · 텍스트"],
+    ["render.ui", "렌더링 · HUD/UI"],
+    ["other", "기타 · 미계측 잔여"]
+  ];
+  const OBJECTS = [
+    ["player", "플레이어"],
+    ["enemies", "적"],
+    ["gems", "경험치"],
+    ["shots", "투사체"],
+    ["drones", "드론"],
+    ["fields", "자기장"],
+    ["particles", "파티클"],
+    ["texts", "부유 텍스트"]
+  ];
+  const SYSTEM_INDEX = Object.fromEntries(SYSTEMS.map(([key], index) => [key, index]));
+
+  class PerformanceProfiler {
+    constructor() {
+      this.enabled = false;
+      this.head = 0;
+      this.length = 0;
+      this.startedAt = 0;
+      this.startedAtWallTime = 0;
+      this.stoppedAtWallTime = null;
+      this.lastRecordedTime = 0;
+      this.previousFrameAt = null;
+      this.previousRenderAt = null;
+      this.lastUiAt = 0;
+      this.frameSystemTimes = new Float64Array(SYSTEMS.length);
+      this.systemSums = new Float64Array(SYSTEMS.length);
+      this.objectLatest = new Uint16Array(OBJECTS.length);
+      this.scopeCostMs = 0;
+      this.drawCalls = 0;
+      this.metadata = null;
+      this.metadataProvider = null;
+      this.buffers = null;
+      this.systemRows = [];
+      this.intervalScratch = null;
+      this.elements = {};
+      this.createPanel();
+      this.createSystemRows();
+      this.bindEvents();
+    }
+
+    createPanel() {
+      this.panel = document.getElementById("performanceProfiler");
+      if (!this.panel) throw new Error("Performance profiler panel is missing.");
+      for (const id of [
+        "profilerStatus", "profilerContent", "profilerCollapse", "profilerStop",
+        "profilerFPS", "profilerIntervals", "profilerCPU", "profilerDrawCalls",
+        "profilerCost", "profilerObjects", "profilerSystems", "profilerGraph",
+        "profilerExportJson", "profilerExportCsv", "profilerMessage"
+      ]) {
+        const element = document.getElementById(id);
+        if (!element) throw new Error(`Performance profiler element #${id} is missing.`);
+        this.elements[id] = element;
+      }
+      this.graphContext = this.elements.profilerGraph.getContext("2d");
+      if (!this.graphContext) throw new Error("Performance profiler graph canvas is unavailable.");
+    }
+
+    createSystemRows() {
+      const container = this.elements.profilerSystems;
+      for (const [key, label] of SYSTEMS) {
+        const row = document.createElement("div");
+        row.className = "profiler-system";
+        const heading = document.createElement("div");
+        heading.className = "profiler-system-heading";
+        const name = document.createElement("span");
+        name.textContent = label;
+        const value = document.createElement("span");
+        value.textContent = "0.000 ms · 0.0%";
+        const track = document.createElement("div");
+        track.className = "profiler-track";
+        const bar = document.createElement("div");
+        bar.className = "profiler-bar";
+        track.append(bar);
+        heading.append(name, value);
+        row.append(heading, track);
+        container.append(row);
+        this.systemRows.push({ key, value, bar });
+      }
+    }
+
+    bindEvents() {
+      this.elements.profilerCollapse.addEventListener("click", () => {
+        const collapsed = !this.elements.profilerContent.hidden;
+        this.elements.profilerContent.hidden = collapsed;
+        this.elements.profilerCollapse.textContent = collapsed ? "펼치기" : "접기";
+        this.elements.profilerCollapse.setAttribute("aria-expanded", String(!collapsed));
+      });
+      this.elements.profilerStop.addEventListener("click", () => this.stop());
+      this.elements.profilerExportJson.addEventListener("click", () => this.export("json"));
+      this.elements.profilerExportCsv.addEventListener("click", () => this.export("csv"));
+    }
+
+    setMetadataProvider(provider) {
+      if (typeof provider !== "function") throw new TypeError("Metadata provider must be a function.");
+      this.metadataProvider = provider;
+    }
+
+    allocateBuffers() {
+      if (this.buffers) return;
+      const floats = () => new Float32Array(CAPACITY);
+      this.buffers = {
+        time: new Float64Array(CAPACITY),
+        rafInterval: floats(),
+        renderInterval: floats(),
+        cpu: floats(),
+        profilerCost: floats(),
+        rendered: new Uint8Array(CAPACITY),
+        drawCalls: new Uint16Array(CAPACITY),
+        objectCounts: OBJECTS.map(() => new Uint16Array(CAPACITY)),
+        systems: SYSTEMS.map(() => floats())
+      };
+      this.intervalScratch = new Float32Array(CAPACITY);
+    }
+
+    resetBuffers() {
+      this.head = 0;
+      this.length = 0;
+      this.lastRecordedTime = 0;
+      this.previousFrameAt = null;
+      this.previousRenderAt = null;
+      this.lastUiAt = 0;
+      this.frameSystemTimes.fill(0);
+      this.scopeCostMs = 0;
+      this.drawCalls = 0;
+      for (const buffer of Object.values(this.buffers)) {
+        if (Array.isArray(buffer)) {
+          for (const item of buffer) item.fill(0);
+        } else {
+          buffer.fill(0);
+        }
+      }
+    }
+
+    start() {
+      if (this.enabled) return;
+      if (!this.metadataProvider) throw new Error("Performance profiler metadata is not configured.");
+      this.allocateBuffers();
+      this.resetBuffers();
+      this.startedAt = performance.now();
+      this.startedAtWallTime = Date.now();
+      this.stoppedAtWallTime = null;
+      this.metadata = this.metadataProvider();
+      this.enabled = true;
+      this.panel.hidden = false;
+      this.panel.dataset.running = "true";
+      this.elements.profilerStatus.textContent = "측정 중";
+      this.elements.profilerMessage.textContent = "최근 30초 표본을 기록합니다.";
+      this.elements.profilerContent.hidden = false;
+      this.elements.profilerCollapse.textContent = "접기";
+      this.elements.profilerCollapse.setAttribute("aria-expanded", "true");
+      this.refresh(performance.now());
+    }
+
+    stop() {
+      if (!this.enabled) return;
+      this.enabled = false;
+      this.stoppedAtWallTime = Date.now();
+      this.panel.dataset.running = "false";
+      this.elements.profilerStatus.textContent = "측정 중지 · 표본 보존됨";
+      this.elements.profilerMessage.textContent = "최근 30초 데이터를 내보낼 수 있습니다. 다시 시작하면 새 측정으로 교체됩니다.";
+      this.refresh(performance.now());
+    }
+
+    toggle() {
+      if (this.enabled) this.stop();
+      else this.start();
+    }
+
+    beginFrame() {
+      const workStarted = performance.now();
+      this.frameSystemTimes.fill(0);
+      this.scopeCostMs = 0;
+      this.drawCalls = 0;
+      this.scopeCostMs = performance.now() - workStarted;
+    }
+
+    beginScope(key) {
+      const costStart = performance.now();
+      const started = performance.now();
+      this.scopeCostMs += performance.now() - costStart;
+      return started;
+    }
+
+    endScope(key, started) {
+      const index = SYSTEM_INDEX[key];
+      if (index === undefined) throw new Error(`Unknown profiler system: ${key}`);
+      const costStart = performance.now();
+      const ended = performance.now();
+      this.frameSystemTimes[index] += ended - started;
+      this.scopeCostMs += performance.now() - costStart;
+    }
+
+    countImageDraw() {
+      this.drawCalls++;
+    }
+
+    finishFrame(now, cpuMs, rendered, enemyCount, gemCount, shotCount, droneCount, fieldCount, particleCount, textCount) {
+      if (!this.enabled) return;
+      const workStarted = performance.now();
+      const buffers = this.buffers;
+      const index = this.head;
+      const relativeTime = now - this.startedAt;
+      this.lastRecordedTime = relativeTime;
+      buffers.time[index] = relativeTime;
+      buffers.rafInterval[index] = this.previousFrameAt === null ? 0 : now - this.previousFrameAt;
+      this.previousFrameAt = now;
+      buffers.rendered[index] = rendered ? 1 : 0;
+      buffers.renderInterval[index] = rendered
+        ? this.previousRenderAt === null ? 0 : now - this.previousRenderAt
+        : 0;
+      if (rendered) this.previousRenderAt = now;
+      buffers.cpu[index] = cpuMs;
+      buffers.drawCalls[index] = this.drawCalls;
+      this.drawCalls = 0;
+      buffers.objectCounts[0][index] = 1;
+      buffers.objectCounts[1][index] = enemyCount;
+      buffers.objectCounts[2][index] = gemCount;
+      buffers.objectCounts[3][index] = shotCount;
+      buffers.objectCounts[4][index] = droneCount;
+      buffers.objectCounts[5][index] = fieldCount;
+      buffers.objectCounts[6][index] = particleCount;
+      buffers.objectCounts[7][index] = textCount;
+      let measuredSystemMs = 0;
+      for (let i = 0; i < SYSTEMS.length; i++) {
+        buffers.systems[i][index] = this.frameSystemTimes[i];
+        if (i < SYSTEMS.length - 1) measuredSystemMs += this.frameSystemTimes[i];
+        this.frameSystemTimes[i] = 0;
+      }
+      buffers.systems[SYSTEMS.length - 1][index] = Math.max(0, cpuMs - measuredSystemMs);
+      this.head = (index + 1) % CAPACITY;
+      this.length = Math.min(CAPACITY, this.length + 1);
+      if (!this.lastUiAt || now - this.lastUiAt >= UI_INTERVAL_MS) {
+        this.refresh(now);
+        this.lastUiAt = now;
+      }
+      buffers.profilerCost[index] = this.scopeCostMs + performance.now() - workStarted;
+      this.scopeCostMs = 0;
+    }
+
+    rangeStartIndex() {
+      return (this.head - this.length + CAPACITY) % CAPACITY;
+    }
+
+    refresh(now) {
+      if (!this.buffers || !this.length) return;
+      const buffers = this.buffers;
+      const currentTime = Math.max(0, now - this.startedAt);
+      const rangeStart = Math.max(0, currentTime - WINDOW_MS);
+      let sampleCount = 0;
+      let intervalCount = 0;
+      let intervalSum = 0;
+      let intervalMax = 0;
+      let cpuSum = 0;
+      let profilerSum = 0;
+      let drawSum = 0;
+      let fpsCount = 0;
+      let lastIndex = -1;
+      const systemSums = this.systemSums;
+      const objectLatest = this.objectLatest;
+      systemSums.fill(0);
+      objectLatest.fill(0);
+      const scratch = this.intervalScratch;
+      const oldest = this.rangeStartIndex();
+
+      for (let offset = 0; offset < this.length; offset++) {
+        const index = (oldest + offset) % CAPACITY;
+        const time = buffers.time[index];
+        if (time < rangeStart) continue;
+        sampleCount++;
+        cpuSum += buffers.cpu[index];
+        profilerSum += buffers.profilerCost[index];
+        drawSum += buffers.drawCalls[index];
+        for (let i = 0; i < SYSTEMS.length; i++) systemSums[i] += buffers.systems[i][index];
+        for (let i = 0; i < OBJECTS.length; i++) objectLatest[i] = buffers.objectCounts[i][index];
+        if (time >= Math.max(0, currentTime - 1000) && buffers.rendered[index]) fpsCount++;
+        if (buffers.rendered[index] && buffers.renderInterval[index] > 0) {
+          const value = buffers.renderInterval[index];
+          scratch[intervalCount++] = value;
+          intervalSum += value;
+          intervalMax = Math.max(intervalMax, value);
+        }
+        lastIndex = index;
+      }
+      if (lastIndex < 0) return;
+
+      const p95Index = Math.max(0, Math.ceil(intervalCount * 0.95) - 1);
+      let p95 = 0;
+      if (intervalCount) {
+        scratch.subarray(0, intervalCount).sort();
+        p95 = scratch[p95Index];
+      }
+      const averageInterval = intervalCount ? intervalSum / intervalCount : 0;
+      const averageCpu = sampleCount ? cpuSum / sampleCount : 0;
+      const averageProfiler = sampleCount ? profilerSum / sampleCount : 0;
+      const elapsedWindow = Math.min(1000, currentTime);
+      const fps = elapsedWindow >= 500 ? fpsCount * 1000 / elapsedWindow : 0;
+      this.elements.profilerFPS.textContent = fps ? `${fps.toFixed(1)} FPS` : "계산 중";
+      this.elements.profilerIntervals.textContent =
+        `평균 ${averageInterval.toFixed(2)} ms · P95 ${p95.toFixed(2)} ms · 최대 ${intervalMax.toFixed(2)} ms`;
+      this.elements.profilerCPU.textContent =
+        `최근 콜백 ${buffers.cpu[lastIndex].toFixed(2)} ms · 평균 ${averageCpu.toFixed(2)} ms`;
+      this.elements.profilerDrawCalls.textContent =
+        `최근 콜백 ${buffers.drawCalls[lastIndex]}회 · 평균 ${sampleCount ? (drawSum / sampleCount).toFixed(1) : "0.0"}회`;
+      this.elements.profilerCost.textContent =
+        `평균 ${averageProfiler.toFixed(3)} ms/콜백 · 추정치`;
+      let objectSummary = "";
+      for (let i = 0; i < OBJECTS.length; i++) {
+        if (i) objectSummary += " · ";
+        objectSummary += `${OBJECTS[i][1]} ${objectLatest[i]}`;
+      }
+      this.elements.profilerObjects.textContent = objectSummary;
+
+      const denominator = cpuSum || 1;
+      for (let i = 0; i < this.systemRows.length; i++) {
+        const system = this.systemRows[i];
+        const average = sampleCount ? systemSums[i] / sampleCount : 0;
+        const share = systemSums[i] / denominator * 100;
+        system.value.textContent = `${average.toFixed(3)} ms · ${share.toFixed(1)}%`;
+        system.bar.style.width = `${Math.max(0, Math.min(100, share))}%`;
+      }
+      this.drawGraph(rangeStart, currentTime, intervalMax);
+    }
+
+    drawGraph(rangeStart, currentTime, recentMaximum) {
+      const canvas = this.elements.profilerGraph;
+      const ctx = this.graphContext;
+      const width = canvas.width;
+      const height = canvas.height;
+      const left = 38;
+      const right = width - 8;
+      const top = 8;
+      const bottom = height - 20;
+      const maxInterval = Math.max(33.3, recentMaximum);
+      const yMax = Math.max(33.3, Math.ceil(maxInterval / 10) * 10);
+      ctx.clearRect(0, 0, width, height);
+      ctx.font = "11px system-ui, sans-serif";
+      ctx.fillStyle = "#9eacba";
+      ctx.strokeStyle = "#344656";
+      ctx.lineWidth = 1;
+      for (let grid = 0; grid <= 2; grid++) {
+        const y = top + (bottom - top) * grid / 2;
+        ctx.beginPath();
+        ctx.moveTo(left, y);
+        ctx.lineTo(right, y);
+        ctx.stroke();
+        ctx.fillText(`${(yMax * (1 - grid / 2)).toFixed(0)} ms`, 2, y + 4);
+      }
+      const span = Math.max(1, currentTime - rangeStart);
+      const oldest = this.rangeStartIndex();
+      ctx.fillText(currentTime - rangeStart >= WINDOW_MS - 1 ? "30초 전" : "시작", left, bottom + 15);
+      ctx.textAlign = "right";
+      ctx.fillText("현재", right, bottom + 15);
+      ctx.textAlign = "left";
+      let hasPoint = false;
+      ctx.beginPath();
+      ctx.strokeStyle = "#69c9a1";
+      ctx.lineWidth = 1.5;
+      for (let offset = 0; offset < this.length; offset++) {
+        const index = (oldest + offset) % CAPACITY;
+        const time = this.buffers.time[index];
+        if (time < rangeStart || !this.buffers.rendered[index]) continue;
+        const x = left + (time - rangeStart) / span * (right - left);
+        const interval = this.buffers.renderInterval[index];
+        const y = bottom - Math.min(yMax, interval) / yMax * (bottom - top);
+        if (!hasPoint) {
+          ctx.moveTo(x, y);
+          hasPoint = true;
+        } else {
+          ctx.lineTo(x, y);
+        }
+      }
+      if (hasPoint) ctx.stroke();
+    }
+
+    captureSnapshot() {
+      if (!this.buffers || !this.length) throw new Error("측정 표본이 없습니다.");
+      const currentTime = this.enabled
+        ? Math.max(0, performance.now() - this.startedAt)
+        : this.lastRecordedTime;
+      const rangeStart = Math.max(0, currentTime - WINDOW_MS);
+      const samples = [];
+      const totals = new Float64Array(SYSTEMS.length);
+      const scratch = this.intervalScratch;
+      let intervalCount = 0;
+      let intervalSum = 0;
+      let intervalMax = 0;
+      let cpuSum = 0;
+      let profilerSum = 0;
+      let fpsCount = 0;
+      let latestTime = 0;
+      const oldest = this.rangeStartIndex();
+
+      for (let offset = 0; offset < this.length; offset++) {
+        const index = (oldest + offset) % CAPACITY;
+        const time = this.buffers.time[index];
+        if (time < rangeStart) continue;
+        latestTime = time;
+        cpuSum += this.buffers.cpu[index];
+        profilerSum += this.buffers.profilerCost[index];
+        if (time >= Math.max(0, currentTime - 1000) && this.buffers.rendered[index]) fpsCount++;
+        if (this.buffers.rendered[index] && this.buffers.renderInterval[index] > 0) {
+          const value = this.buffers.renderInterval[index];
+          scratch[intervalCount++] = value;
+          intervalSum += value;
+          intervalMax = Math.max(intervalMax, value);
+        }
+        const systemTimes = {};
+        const systemShares = {};
+        for (let i = 0; i < SYSTEMS.length; i++) {
+          const value = this.buffers.systems[i][index];
+          totals[i] += value;
+          systemTimes[SYSTEMS[i][0]] = value;
+          systemShares[SYSTEMS[i][0]] = this.buffers.cpu[index] > 0 ? value / this.buffers.cpu[index] * 100 : 0;
+        }
+        const objectCounts = {};
+        for (let i = 0; i < OBJECTS.length; i++) objectCounts[OBJECTS[i][0]] = this.buffers.objectCounts[i][index];
+        samples.push({
+          timeSeconds: time / 1000,
+          requestAnimationFrameIntervalMs: this.buffers.rafInterval[index],
+          renderIntervalMs: this.buffers.rendered[index] ? this.buffers.renderInterval[index] : null,
+          rendered: Boolean(this.buffers.rendered[index]),
+          frameCpuMs: this.buffers.cpu[index],
+          profilerCostEstimateMs: this.buffers.profilerCost[index],
+          imageDrawCalls: this.buffers.drawCalls[index],
+          systemsMs: systemTimes,
+          systemsPercentOfFrameCpu: systemShares,
+          objectCounts
+        });
+      }
+
+      const p95Index = Math.max(0, Math.ceil(intervalCount * 0.95) - 1);
+      let p95 = 0;
+      if (intervalCount) {
+        scratch.subarray(0, intervalCount).sort();
+        p95 = scratch[p95Index];
+      }
+      const sampleCount = samples.length;
+      const cpuTotal = cpuSum || 1;
+      const systems = {};
+      for (let i = 0; i < SYSTEMS.length; i++) {
+        systems[SYSTEMS[i][0]] = {
+          averageMsPerCallback: sampleCount ? totals[i] / sampleCount : 0,
+          cpuSharePercent: totals[i] / cpuTotal * 100
+        };
+      }
+      const summary = {
+        renderedFpsLastSecond: Math.min(1000, currentTime) >= 500 ? fpsCount * 1000 / Math.min(1000, currentTime) : null,
+        meanRenderIntervalMs: intervalCount ? intervalSum / intervalCount : null,
+        p95RenderIntervalMs: intervalCount ? p95 : null,
+        maxRenderIntervalMs: intervalCount ? intervalMax : null,
+        meanFrameCpuMs: sampleCount ? cpuSum / sampleCount : null,
+        meanProfilerCostEstimateMs: sampleCount ? profilerSum / sampleCount : null,
+        sampledCallbacks: sampleCount,
+        measuredWindowSeconds: sampleCount ? (latestTime - samples[0].timeSeconds * 1000) / 1000 : 0,
+        systems
+      };
+      return {
+        formatVersion: 1,
+        metadata: {
+          ...this.metadata,
+          measurementStartedAt: new Date(this.startedAtWallTime).toISOString(),
+          measurementStoppedAt: this.stoppedAtWallTime ? new Date(this.stoppedAtWallTime).toISOString() : null,
+          exportedAt: new Date().toISOString(),
+          capturedWindowSeconds: Math.min(WINDOW_MS, currentTime) / 1000
+        },
+        summary,
+        samples
+      };
+    }
+
+    export(format) {
+      try {
+        const snapshot = this.captureSnapshot();
+        const isJson = format === "json";
+        const content = isJson ? JSON.stringify(snapshot, null, 2) : this.toCsv(snapshot);
+        const blob = new Blob([content], { type: isJson ? "application/json;charset=utf-8" : "text/csv;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        const date = new Date().toISOString().replace(/[:.]/g, "-");
+        link.href = url;
+        link.download = `Surmowval-performance-${date}.${format}`;
+        document.body.append(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        this.elements.profilerMessage.textContent = `${format.toUpperCase()} 파일을 로컬로 저장했습니다.`;
+      } catch (error) {
+        this.elements.profilerMessage.textContent = `내보내기 실패: ${error.message}`;
+        console.error("Performance profiler export failed.", error);
+      }
+    }
+
+    toCsv(snapshot) {
+      const systemFields = SYSTEMS.flatMap(([key]) => [`${key}_ms`, `${key}_percent`]);
+      const headers = [
+        "record_type", "key", "value", "time_seconds", "request_animation_frame_interval_ms",
+        "render_interval_ms", "rendered", "frame_cpu_ms", "profiler_cost_estimate_ms",
+        "image_draw_calls", ...OBJECTS.map(([key]) => `objects_${key}`), ...systemFields
+      ];
+      const lines = [headers.map(csvCell).join(",")];
+      const addRecord = (record) => lines.push(headers.map((key) => csvCell(record[key] ?? "")).join(","));
+      const flatten = (prefix, value) => {
+        if (value && typeof value === "object" && !Array.isArray(value)) {
+          for (const [key, item] of Object.entries(value)) flatten(prefix ? `${prefix}.${key}` : key, item);
+        } else {
+          addRecord({ record_type: "metadata", key: prefix, value: Array.isArray(value) ? JSON.stringify(value) : value });
+        }
+      };
+      flatten("", snapshot.metadata);
+      for (const [key, value] of Object.entries(snapshot.summary)) {
+        if (key !== "systems") addRecord({ record_type: "summary", key, value });
+      }
+      for (const [key, value] of Object.entries(snapshot.summary.systems)) {
+        addRecord({ record_type: "system_summary", key, value: JSON.stringify(value) });
+      }
+      for (const sample of snapshot.samples) {
+        const record = {
+          record_type: "sample",
+          time_seconds: sample.timeSeconds,
+          request_animation_frame_interval_ms: sample.requestAnimationFrameIntervalMs,
+          render_interval_ms: sample.renderIntervalMs ?? "",
+          rendered: sample.rendered,
+          frame_cpu_ms: sample.frameCpuMs,
+          profiler_cost_estimate_ms: sample.profilerCostEstimateMs,
+          image_draw_calls: sample.imageDrawCalls
+        };
+        for (const [key, value] of Object.entries(sample.objectCounts)) record[`objects_${key}`] = value;
+        for (const [key, value] of Object.entries(sample.systemsMs)) {
+          record[`${key}_ms`] = value;
+          record[`${key}_percent`] = sample.systemsPercentOfFrameCpu[key];
+        }
+        addRecord(record);
+      }
+      return lines.join("\r\n");
+    }
+  }
+
+  function csvCell(value) {
+    const text = String(value);
+    return `"${text.replace(/"/g, '""')}"`;
+  }
+
+  global.SurmowvalPerformanceProfiler = {
+    create: () => new PerformanceProfiler(),
+    systems: SYSTEMS.map(([key, label]) => ({ key, label }))
+  };
+})(window);

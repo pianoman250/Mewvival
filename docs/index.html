@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Surmowval</title>
+<title>Surmowval v0.8.1</title>
 <style>
 *{box-sizing:border-box;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}input,textarea,[contenteditable="true"]{user-select:text;-webkit-user-select:text}html,body{margin:0;width:100%;height:100%;min-height:100%;overflow:hidden;background:#0f1419;color:#dce6f0;font:15px system-ui,"Malgun Gothic",sans-serif}
 canvas{display:block;width:100%;height:100%}
@@ -60,11 +60,30 @@ body.modal-open #touchControls{display:none!important}
 <div id="overlay" hidden><h1 id="heading"></h1><p id="subtitle"></p><div id="cards"></div><button id="resume" hidden>계속하기</button><button id="restartGame" hidden>다시 시작</button></div>
 <div id="stats" hidden><h2>플레이어 스탯</h2><div id="statsBody"></div><p style="text-align:right;color:#aab7c4">TAB: 닫기</p></div>
 <div id="pause" hidden><h1>일시정지</h1><p>ESC 또는 계속하기를 눌러 재개</p><button id="resumePause">계속하기</button><button onclick="openSettings()">환경설정</button><button id="quitGame">게임 포기</button></div><button id="quickPause" hidden>Ⅱ</button>
+<section id="performanceProfiler" hidden aria-label="성능 프로파일러">
+ <header class="profiler-header"><strong>성능 프로파일러 <span id="profilerStatus">중지</span></strong><div><button id="profilerCollapse" type="button" aria-expanded="true">접기</button><button id="profilerStop" type="button">측정 중지</button></div></header>
+ <div id="profilerContent">
+  <div class="profiler-metrics">
+   <div><small>실제 렌더 FPS</small><strong id="profilerFPS">계산 중</strong></div>
+   <div><small>프레임 간격 · 최근 30초</small><strong id="profilerIntervals">계산 중</strong></div>
+   <div><small>프레임당 JS CPU</small><strong id="profilerCPU">계산 중</strong></div>
+   <div><small>이미지 그리기 호출</small><strong id="profilerDrawCalls">계산 중</strong></div>
+   <div><small>프로파일러 비용</small><strong id="profilerCost">계산 중</strong></div>
+  </div>
+  <p class="profiler-note">JS CPU 시간만 측정하며 Canvas/GPU 합성 시간은 직접 측정하지 않습니다. 프로파일러 비용은 추정치이며 프레임 CPU에 일부 포함될 수 있습니다.</p>
+  <div class="profiler-chart"><canvas id="profilerGraph" width="640" height="132" aria-label="최근 30초 프레임 간격 그래프"></canvas></div>
+  <div class="profiler-section"><strong>객체 수</strong><p id="profilerObjects">수집 중</p></div>
+  <div class="profiler-section"><strong>시스템별 처리 시간 및 CPU 비중</strong><small class="profiler-note">시간은 평균 ms/콜백, 비중은 최근 30초 전체 콜백 CPU 기준입니다.</small><div id="profilerSystems"></div></div>
+  <div class="profiler-actions"><button id="profilerExportJson" type="button">JSON 내보내기</button><button id="profilerExportCsv" type="button">CSV 내보내기</button></div>
+  <p id="profilerMessage" role="status">측정은 현재 실행 세션에서만 유지됩니다.</p>
+ </div>
+</section>
 <div id="fpsCounter" hidden>FPS: --</div><div id="startScreen"><h1>Surmowval</h1><button id="startPlay">게임 시작</button><button onclick="openSettings()">환경설정</button></div><div id="countdownDisplay" hidden></div><script src="settings.js"></script><script src="settings-ui.js"></script><script src="sound-presets.js"></script>
 <script src="sound-engine.js"></script>
+<script src="performance-profiler.js"></script>
 <script>
 "use strict";
-const VERSION="0.8.0";
+const VERSION="0.8.1";
 const MAP=7500, DT=1/60, PLAYER_SPEED=500, MAX_HP=100, TPS=60;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), rand=(a,b)=>a+Math.random()*(b-a), d2=(a,b)=>(a.x-b.x)**2+(a.y-b.y)**2;
 let GRAPHICS_SCALE=Settings.scale/100;
@@ -105,6 +124,16 @@ const RARITY={common:50,uncommon:30,rare:15,epic:4,legendary:1}, CATEGORY={upgra
 const OWNED_WEIGHT_MULTIPLIER=2, PART_INCREASE_LIMIT=3;
 const RNAME={common:"일반",uncommon:"고급",rare:"레어",epic:"에픽",legendary:"전설"};
 const $=id=>document.getElementById(id), canvas=$("game"),ctx=canvas.getContext("2d");
+const profiler=window.SurmowvalPerformanceProfiler.create();
+profiler.setMetadataProvider(()=>({
+ gameVersion:VERSION,
+ browser:{userAgent:navigator.userAgent,language:navigator.language},
+ display:{devicePixelRatio:window.devicePixelRatio||1,viewport:{width:window.innerWidth,height:window.innerHeight},screen:{width:screen.width,height:screen.height},canvas:{width:canvas.width,height:canvas.height}},
+ settings:{fpsLimit:Settings.cap,baseResolution:Settings.baseResolution,resolutionPercent:Settings.resolution,graphicsScalePercent:Settings.scale,particles:Settings.particles,particleDensityPercent:Settings.density,imageSmoothing:Settings.smoothing,motion:Settings.motion,grid:Settings.grid,hpBar:Settings.hp,ammoBar:Settings.ammo,damageNumbers:Settings.damage,xpNumbers:Settings.xp,hitboxes:Settings.hitboxes,fpsOverlay:Settings.fps,frameTimeOverlay:Settings.frameTime,objectOverlay:Settings.objects,cameraOverlay:Settings.camera,audioDebugOverlay:Settings.audioDebug,maxAudioVoices:Settings.voices},
+ settingsCapturedAt:"measurementStart"
+}));
+window.togglePerformanceProfiler=()=>profiler.toggle();
+window.performanceProfilerEnabled=()=>profiler.enabled;
 let s,keys=new Set(),acc=0,last=performance.now(),paused=false,statsOpen=false,autoPaused=false,muted=false,menuSignature="";
 function makeState(){return {p:{x:MAP/2,y:MAP/2,hp:100,maxHp:100,speed:500,level:1,xp:0,damageCd:0,regen:0,moveX:0,moveY:1,attackX:1,attackY:0,attackRelease:0},weapon:"pistol",weaponLevel:1,parts:{},ammo:12,reload:0,reloadDelay:0,cooldown:0,enemies:[],shots:[],gems:[],drones:[],fields:[],particles:[],texts:[],stacks:{},choices:[],pending:0,elapsed:0,kills:0,spawnCredit:0,empCooldown:0,uid:0,seed:Math.random()*1e9|0};}
 function sound(id,bus,gap){soundEngine.play(id,bus,gap)}
@@ -197,7 +226,21 @@ function updateShots(dt){let alive=[];for(let b of s.shots){let dx=b.vx*dt,dy=b.
 function updateGems(dt){for(let g of s.gems){let dx=s.p.x-g.x,dy=s.p.y-g.y,d=Math.hypot(dx,dy),range=150*(1+(s.stacks.magnet||0)*.10);if(d<range)g.attract=true;if(g.attract&&d>0){g.x+=dx/d*Math.min(d,1000*dt);g.y+=dy/d*Math.min(d,1000*dt)}if(d<20)g.collected=true}let n=s.gems.filter(g=>g.collected).reduce((sum,g)=>sum+g.xp,0);s.gems=s.gems.filter(g=>!g.collected);if(n){if(Settings.xp)addFloat(s.p.x,s.p.y,"+"+n+" XP","#69c9a1");sound("xp_pickup","ui",.06);offerXp(n)}}
 function addFloat(x,y,text,color){if(s.texts.length<200)s.texts.push({x,y,text,color,life:.7})}
 function updateParticles(dt){for(const t of s.texts){t.life-=dt;t.y-=35*dt}s.texts=s.texts.filter(t=>t.life>0);for(const p of s.particles){p.life-=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.vx*=Math.exp(-3*dt);p.vy*=Math.exp(-3*dt)}s.particles=s.particles.filter(p=>p.life>0)}
-function update(dt){updateParticles(dt);s.elapsed+=dt;updatePlayer(dt);let rate=spawnRate(s.elapsed);s.spawnCredit+=rate*1.5*dt;let n=Math.floor(s.spawnCredit);s.spawnCredit-=n;for(let i=0;i<Math.min(n,500-s.enemies.length);i++)spawnOutside();updateEnemies(dt);updateCombat(dt);updateDrones(dt);updateFields(dt);updateShots(dt);updateGems(dt)}
+function update(dt){
+ const profiling=profiler.enabled;let mark;
+ if(profiling)mark=profiler.beginScope("update.effects");updateParticles(dt);if(profiling)profiler.endScope("update.effects",mark);
+ s.elapsed+=dt;
+ if(profiling)mark=profiler.beginScope("update.player");updatePlayer(dt);if(profiling)profiler.endScope("update.player",mark);
+ if(profiling)mark=profiler.beginScope("update.spawn");
+ let rate=spawnRate(s.elapsed);s.spawnCredit+=rate*1.5*dt;let n=Math.floor(s.spawnCredit);s.spawnCredit-=n;for(let i=0;i<Math.min(n,500-s.enemies.length);i++)spawnOutside();
+ if(profiling)profiler.endScope("update.spawn",mark);
+ if(profiling)mark=profiler.beginScope("update.enemies");updateEnemies(dt);if(profiling)profiler.endScope("update.enemies",mark);
+ if(profiling)mark=profiler.beginScope("update.combat");updateCombat(dt);if(profiling)profiler.endScope("update.combat",mark);
+ if(profiling)mark=profiler.beginScope("update.drones");updateDrones(dt);if(profiling)profiler.endScope("update.drones",mark);
+ if(profiling)mark=profiler.beginScope("update.fields");updateFields(dt);if(profiling)profiler.endScope("update.fields",mark);
+ if(profiling)mark=profiler.beginScope("update.projectiles");updateShots(dt);if(profiling)profiler.endScope("update.projectiles",mark);
+ if(profiling)mark=profiler.beginScope("update.experience");updateGems(dt);if(profiling)profiler.endScope("update.experience",mark);
+}
 function chooseUpgrade(i){
  let k=s.choices[i];if(!k)return;
  sound("upgrade","ui",0);
@@ -212,7 +255,7 @@ function chooseUpgrade(i){
  s.pending=Math.max(0,s.pending-1);
  s.choices=[];upgradeChoices();
 }
-function drawPlayer(ctx){let angle=s.p.attackRelease>0?Math.atan2(s.p.attackY,s.p.attackX):Math.atan2(s.p.moveY,s.p.moveX);let sector=(Math.round(angle/(Math.PI/4))+8)%8;let map=[3,2,1,0,4,6,5,6],im=sprites[map[sector]],flip=sector===3||sector===7;if(im?.complete&&im.naturalWidth){ctx.save();const blend=Settings.motion?(s.p.motionBlend||0):0,phase=s.p.motionPhase||0;
+function drawPlayer(ctx){const profiling=profiler.enabled;let angle=s.p.attackRelease>0?Math.atan2(s.p.attackY,s.p.attackX):Math.atan2(s.p.moveY,s.p.moveX);let sector=(Math.round(angle/(Math.PI/4))+8)%8;let map=[3,2,1,0,4,6,5,6],im=sprites[map[sector]],flip=sector===3||sector===7;if(im?.complete&&im.naturalWidth){ctx.save();const blend=Settings.motion?(s.p.motionBlend||0):0,phase=s.p.motionPhase||0;
  const walk=Math.sin(phase),bob=Math.abs(walk)*4*blend;
  const idle=Settings.motion?Math.sin(s.elapsed*3)*.8*(1-blend):0;
  const progress=s.reload>0?clamp(1-s.reload/Math.max(.001,s.reloadVisualDuration||s.reload),0,1):0;
@@ -221,26 +264,37 @@ function drawPlayer(ctx){let angle=s.p.attackRelease>0?Math.atan2(s.p.attackY,s.
  ctx.translate(s.p.x+Math.sin(s.elapsed*85)*hit*2,s.p.y-bob+idle+reloadPose*2);
  ctx.rotate(walk*.055*blend+reloadPose*.13);
  ctx.scale(1+Math.abs(walk)*.025*blend,1-Math.abs(walk)*.035*blend-reloadPose*.035);
- if(flip)ctx.scale(-1,1);ctx.scale(GRAPHICS_SCALE,GRAPHICS_SCALE);ctx.drawImage(im,-34,-34,68,68);ctx.restore();}else{ctx.fillStyle="#7fb7f1";ctx.beginPath();ctx.arc(s.p.x,s.p.y,15*GRAPHICS_SCALE,0,Math.PI*2);ctx.fill()}
+ if(flip)ctx.scale(-1,1);ctx.scale(GRAPHICS_SCALE,GRAPHICS_SCALE);if(profiling)profiler.countImageDraw();ctx.drawImage(im,-34,-34,68,68);ctx.restore();}else{ctx.fillStyle="#7fb7f1";ctx.beginPath();ctx.arc(s.p.x,s.p.y,15*GRAPHICS_SCALE,0,Math.PI*2);ctx.fill()}
  if(s.reload>0){ctx.save();ctx.strokeStyle="#344656";ctx.lineWidth=3;ctx.beginPath();ctx.arc(s.p.x,s.p.y,38*GRAPHICS_SCALE,0,Math.PI*2);ctx.stroke();ctx.strokeStyle="#f1d7a0";ctx.beginPath();ctx.arc(s.p.x,s.p.y,38*GRAPHICS_SCALE,-Math.PI/2,-Math.PI/2+Math.PI*2*clamp(1-s.reload/Math.max(.001,s.reloadVisualDuration||s.reload),0,1));ctx.stroke();ctx.restore();}
  if(s.reloadFlashUntil>s.elapsed){ctx.save();ctx.globalAlpha=clamp((s.reloadFlashUntil-s.elapsed)/.25,0,1);ctx.strokeStyle="#f1d7a0";ctx.lineWidth=2;ctx.beginPath();ctx.arc(s.p.x,s.p.y,GRAPHICS_SCALE*(38+12*(1-ctx.globalAlpha)),0,Math.PI*2);ctx.stroke();ctx.restore();}
  if(s.p.hitUntil>s.elapsed){ctx.save();ctx.globalAlpha=.65*clamp((s.p.hitUntil-s.elapsed)/.3,0,1);ctx.strokeStyle="#ef7777";ctx.lineWidth=2;ctx.beginPath();ctx.arc(s.p.x,s.p.y,35*GRAPHICS_SCALE,0,Math.PI*2);ctx.stroke();ctx.restore();}
  let hpw=54*GRAPHICS_SCALE;if(Settings.hp){ctx.fillStyle="#151b22";ctx.fillRect(s.p.x-hpw/2,s.p.y-49*GRAPHICS_SCALE,hpw,5);ctx.fillStyle="#55bf8b";ctx.fillRect(s.p.x-hpw/2,s.p.y-49*GRAPHICS_SCALE,hpw*clamp(s.p.hp/s.p.maxHp,0,1),5);}
  if(Settings.ammo){ctx.fillStyle="#151b22";ctx.fillRect(s.p.x-hpw/2,s.p.y+40*GRAPHICS_SCALE,hpw,4);ctx.fillStyle="#d6a348";ctx.fillRect(s.p.x-hpw/2,s.p.y+40*GRAPHICS_SCALE,hpw*clamp(s.reload>0?1-s.reload/Math.max(.001,s.reloadVisualDuration||s.reload):s.ammo/magazineSize(),0,1),4);}
 }
-function drawWorld(){let w=canvas.width,h=canvas.height,scale=h/1080;let viewW=w/scale,cx=clamp(s.p.x-viewW/2,0,MAP-viewW),cy=clamp(s.p.y-540,0,MAP-1080);ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle="#0f1419";ctx.fillRect(0,0,w,h);ctx.setTransform(scale,0,0,scale,-cx*scale,-cy*scale);ctx.fillStyle="#202831";ctx.fillRect(0,0,MAP,MAP);if(Settings.grid){ctx.strokeStyle="#323e4a";ctx.lineWidth=1;ctx.beginPath();for(let x=Math.floor(cx/100)*100;x<cx+viewW;x+=100){ctx.moveTo(x,cy);ctx.lineTo(x,cy+1080)}for(let y=Math.floor(cy/100)*100;y<cy+1080;y+=100){ctx.moveTo(cx,y);ctx.lineTo(cx+viewW,y)}ctx.stroke();}
+function drawWorld(){
+ const profiling=profiler.enabled;let mark;
+ let w=canvas.width,h=canvas.height,scale=h/1080;let viewW=w/scale,cx=clamp(s.p.x-viewW/2,0,MAP-viewW),cy=clamp(s.p.y-540,0,MAP-1080);
+ if(profiling)mark=profiler.beginScope("render.background");
+ ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle="#0f1419";ctx.fillRect(0,0,w,h);ctx.setTransform(scale,0,0,scale,-cx*scale,-cy*scale);ctx.fillStyle="#202831";ctx.fillRect(0,0,MAP,MAP);
+ if(Settings.grid){ctx.strokeStyle="#323e4a";ctx.lineWidth=1;ctx.beginPath();for(let x=Math.floor(cx/100)*100;x<cx+viewW;x+=100){ctx.moveTo(x,cy);ctx.lineTo(x,cy+1080)}for(let y=Math.floor(cy/100)*100;y<cy+1080;y+=100){ctx.moveTo(cx,y);ctx.lineTo(cx+viewW,y)}ctx.stroke();}
+ if(profiling)profiler.endScope("render.background",mark);
+ if(profiling)mark=profiler.beginScope("render.enemies");
  for(let e of s.enemies){
   const size=42*GRAPHICS_SCALE;
   if(enemySprite.complete&&enemySprite.naturalWidth){
-   const bounce=Settings.motion?Math.sin(s.elapsed*10+(e.uid||0)*1.7)*1.8:0;ctx.drawImage(enemySprite,e.x-size/2,e.y-size/2-bounce,size,size);
+   const bounce=Settings.motion?Math.sin(s.elapsed*10+(e.uid||0)*1.7)*1.8:0;if(profiling)profiler.countImageDraw();ctx.drawImage(enemySprite,e.x-size/2,e.y-size/2-bounce,size,size);
   }else{
    ctx.fillStyle=e.hp<35?"#bd5252":"#59616b";ctx.beginPath();ctx.arc(e.x,e.y,15*GRAPHICS_SCALE,0,Math.PI*2);ctx.fill();
   }
   ctx.fillStyle="#151b22";ctx.fillRect(e.x-17*GRAPHICS_SCALE,e.y-size/2-7,34*GRAPHICS_SCALE,4);
   ctx.fillStyle=e.hp<35?"#ef7777":"#e06d78";ctx.fillRect(e.x-17*GRAPHICS_SCALE,e.y-size/2-7,34*GRAPHICS_SCALE*clamp(e.hp/e.maxHp,0,1),4);
  }
+ if(profiling)profiler.endScope("render.enemies",mark);
+ if(profiling)mark=profiler.beginScope("render.effects");
  if(Settings.particles)for(const p of s.particles){ctx.globalAlpha=p.life/p.maxLife;ctx.fillStyle=p.color;ctx.beginPath();ctx.arc(p.x,p.y,p.size*(.5+.5*p.life/p.maxLife),0,Math.PI*2);ctx.fill()}ctx.globalAlpha=1;
-for(let g of s.gems){ctx.fillStyle=g.xp>=5?"#c18aff":g.xp>=3?"#6e9fff":g.xp>=2?"#62d6b0":"#55bf8b";ctx.beginPath();ctx.arc(g.x,g.y+Math.sin(s.elapsed*4+g.x*.03)*1.5,(g.xp>=5?12:g.xp>=3?10:g.xp>=2?8:6)*(1+.06*Math.sin(s.elapsed*5+g.y*.03)),0,Math.PI*2);ctx.fill()}
+ if(profiling)profiler.endScope("render.effects",mark);
+ if(profiling)mark=profiler.beginScope("render.objects");
+ for(let g of s.gems){ctx.fillStyle=g.xp>=5?"#c18aff":g.xp>=3?"#6e9fff":g.xp>=2?"#62d6b0":"#55bf8b";ctx.beginPath();ctx.arc(g.x,g.y+Math.sin(s.elapsed*4+g.x*.03)*1.5,(g.xp>=5?12:g.xp>=3?10:g.xp>=2?8:6)*(1+.06*Math.sin(s.elapsed*5+g.y*.03)),0,Math.PI*2);ctx.fill()}
  for(let f of s.fields){ctx.globalAlpha=.2;ctx.fillStyle="#55aaf5";ctx.beginPath();ctx.arc(f.x,f.y,180,0,7);ctx.fill();ctx.globalAlpha=1} if((s.stacks.slow_field||0)>0){
   ctx.save();
   ctx.globalAlpha=.18;
@@ -263,7 +317,13 @@ for(let g of s.gems){ctx.fillStyle=g.xp>=5?"#c18aff":g.xp>=3?"#6e9fff":g.xp>=2?"
   ctx.restore();
  }
  for(let b of s.shots){ctx.fillStyle=b.color;ctx.beginPath();ctx.arc(b.x,b.y,4,0,7);ctx.fill()}
- drawPlayer(ctx);if(Settings.hitboxes){ctx.save();ctx.strokeStyle="#ffdb77";ctx.lineWidth=1.5;ctx.setLineDash([5,4]);for(const e of s.enemies){ctx.beginPath();ctx.arc(e.x,e.y,25,0,Math.PI*2);ctx.stroke()}ctx.strokeStyle="#75e5a5";ctx.beginPath();ctx.arc(s.p.x,s.p.y,30,0,Math.PI*2);ctx.stroke();ctx.restore()}ctx.save();ctx.font="bold 20px sans-serif";ctx.textAlign="center";for(const t of s.texts){ctx.globalAlpha=t.life/.7;ctx.fillStyle=t.color;ctx.fillText(t.text,t.x,t.y-30)}ctx.restore();
+ if(profiling)profiler.endScope("render.objects",mark);
+ if(profiling)mark=profiler.beginScope("render.player");
+ drawPlayer(ctx);if(Settings.hitboxes){ctx.save();ctx.strokeStyle="#ffdb77";ctx.lineWidth=1.5;ctx.setLineDash([5,4]);for(const e of s.enemies){ctx.beginPath();ctx.arc(e.x,e.y,25,0,Math.PI*2);ctx.stroke()}ctx.strokeStyle="#75e5a5";ctx.beginPath();ctx.arc(s.p.x,s.p.y,30,0,Math.PI*2);ctx.stroke();ctx.restore()}
+ if(profiling)profiler.endScope("render.player",mark);
+ if(profiling)mark=profiler.beginScope("render.text");
+ ctx.save();ctx.font="bold 20px sans-serif";ctx.textAlign="center";for(const t of s.texts){ctx.globalAlpha=t.life/.7;ctx.fillStyle=t.color;ctx.fillText(t.text,t.x,t.y-30)}ctx.restore();
+ if(profiling)profiler.endScope("render.text",mark);
 }
 function renderStats(){
  const ws=weaponStats(),b=baseWeapon(),scope=equippedPart("optic"),magazine=equippedPart("magazine");
@@ -333,11 +393,30 @@ function showChoices(){
  $("overlay").hidden=false;$("heading").textContent="레벨 업!";
  $("subtitle").textContent=`업그레이드를 선택하세요 · 남은 선택 ${s.pending}`;
 }
-function render(){drawWorld();renderHud();
+function render(){drawWorld();const profiling=profiler.enabled;let mark;if(profiling)mark=profiler.beginScope("render.ui");renderHud();
  const modalOpen=!!(!started||settingsOpen||s.choices.length||paused||autoPaused||statsOpen||s.p.hp<=0);
- document.body.classList.toggle("modal-open",modalOpen);if(s.choices.length)showChoices();else if(!paused){$("overlay").hidden=true;menuSignature="";}if(s.p.hp<=0){if(!s.gameOverSound){s.gameOverSound=true;sound("game_over","ui",0)}$("overlay").hidden=false;$("heading").textContent="게임 오버";$("subtitle").textContent=`생존 시간 ${$("clock").textContent} · 처치 ${s.kills}`;$("cards").innerHTML="";$("restartGame").hidden=false;}else{$("restartGame").hidden=true;}}
+ document.body.classList.toggle("modal-open",modalOpen);if(s.choices.length)showChoices();else if(!paused){$("overlay").hidden=true;menuSignature="";}if(s.p.hp<=0){if(!s.gameOverSound){s.gameOverSound=true;sound("game_over","ui",0)}$("overlay").hidden=false;$("heading").textContent="게임 오버";$("subtitle").textContent=`생존 시간 ${$("clock").textContent} · 처치 ${s.kills}`;$("cards").innerHTML="";$("restartGame").hidden=false;}else{$("restartGame").hidden=true;}if(profiling)profiler.endScope("render.ui",mark);}
 let started=false,settingsOpen=false,countdownEnd=0,lastRender=0,fpsStart=0,fpsFrames=0;
-function frame(now){let dt=Math.min(.05,(now-last)/1000);last=now;if(started&&!settingsOpen&&now>=countdownEnd&&!paused&&!statsOpen&&!autoPaused&&!s.choices.length&&s.p.hp>0){acc+=dt;while(acc>=DT){update(DT);acc-=DT}}else acc=0;const interval=Settings.cap==="0"?0:1000/+Settings.cap;if(!interval||now-lastRender>=interval-.5){lastRender=interval?now-((now-lastRender)%interval):now;render();fpsFrames++;}if(now-fpsStart>=500){const rate=fpsFrames*1000/(now-fpsStart),lines=[];if(Settings.fps)lines.push('FPS: '+Math.round(rate));if(Settings.frameTime)lines.push('Frame: '+(rate?1000/rate:0).toFixed(2)+' ms');if(Settings.objects)lines.push(`적 ${s.enemies.length} · 경험치 ${s.gems.length} · 투사체 ${s.shots.length} · 드론 ${s.drones.length} · 파티클 ${s.particles.length}`);if(Settings.camera)lines.push(`Camera: ${Math.round(clamp(s.p.x-canvas.width/canvas.height*540,0,MAP-canvas.width/canvas.height*1080))}, ${Math.round(clamp(s.p.y-540,0,MAP-1080))}`);if(Settings.audioDebug)lines.push(`Audio: ${soundEngine.voices.size}/${Settings.voices} · ${soundEngine.ctx?.state||'대기'}`);$("fpsCounter").textContent=lines.join('\n');fpsStart=now;fpsFrames=0}$("countdownDisplay").hidden=!started||now>=countdownEnd||settingsOpen;$("countdownDisplay").textContent=Math.ceil((countdownEnd-now)/1000);$("quickPause").hidden=!started||settingsOpen||paused||autoPaused||statsOpen||s.choices.length>0||s.p.hp<=0;requestAnimationFrame(frame)}
+function frame(now){
+ const profiling=profiler.enabled,frameCpuStart=profiling?performance.now():0;
+ if(profiling)profiler.beginFrame(now);
+ let dt=Math.min(.05,(now-last)/1000);last=now;
+ if(started&&!settingsOpen&&now>=countdownEnd&&!paused&&!statsOpen&&!autoPaused&&!s.choices.length&&s.p.hp>0){acc+=dt;while(acc>=DT){update(DT);acc-=DT}}else acc=0;
+ const interval=Settings.cap==="0"?0:1000/+Settings.cap;let rendered=false;
+ if(!interval||now-lastRender>=interval-.5){lastRender=interval?now-((now-lastRender)%interval):now;render();fpsFrames++;rendered=true;}
+ if(now-fpsStart>=500){
+  const rate=fpsFrames*1000/(now-fpsStart),lines=[];
+  if(Settings.fps)lines.push('FPS: '+Math.round(rate));
+  if(Settings.frameTime)lines.push('Frame: '+(rate?1000/rate:0).toFixed(2)+' ms');
+  if(Settings.objects)lines.push(`적 ${s.enemies.length} · 경험치 ${s.gems.length} · 투사체 ${s.shots.length} · 드론 ${s.drones.length} · 파티클 ${s.particles.length}`);
+  if(Settings.camera)lines.push(`Camera: ${Math.round(clamp(s.p.x-canvas.width/canvas.height*540,0,MAP-canvas.width/canvas.height*1080))}, ${Math.round(clamp(s.p.y-540,0,MAP-1080))}`);
+  if(Settings.audioDebug)lines.push(`Audio: ${soundEngine.voices.size}/${Settings.voices} · ${soundEngine.ctx?.state||'대기'}`);
+  $("fpsCounter").textContent=lines.join('\n');fpsStart=now;fpsFrames=0;
+ }
+ $("countdownDisplay").hidden=!started||now>=countdownEnd||settingsOpen;$("countdownDisplay").textContent=Math.ceil((countdownEnd-now)/1000);$("quickPause").hidden=!started||settingsOpen||paused||autoPaused||statsOpen||s.choices.length>0||s.p.hp<=0;
+ if(profiling)profiler.finishFrame(now,performance.now()-frameCpuStart,rendered,s.enemies.length,s.gems.length,s.shots.length,s.drones.length,s.fields.length,s.particles.length,s.texts.length);
+ requestAnimationFrame(frame);
+}
 function resize(){
  const vw=window.visualViewport?.width||window.innerWidth,vh=window.visualViewport?.height||window.innerHeight;
  const presets={hd:[1280,720],fhd:[1920,1080],qhd:[2560,1440],'4k':[3840,2160],custom:[Settings.customW,Settings.customH]};
