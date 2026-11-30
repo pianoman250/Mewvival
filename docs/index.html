@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Surmowval v0.8.2</title>
+<title>Surmowval v0.8.3</title>
 <style>
 *{box-sizing:border-box;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}input,textarea,[contenteditable="true"]{user-select:text;-webkit-user-select:text}html,body{margin:0;width:100%;height:100%;min-height:100%;overflow:hidden;background:#0f1419;color:#dce6f0;font:15px system-ui,"Malgun Gothic",sans-serif}
 canvas{display:block;width:100%;height:100%}
@@ -78,6 +78,7 @@ body.modal-open #touchControls{display:none!important}
   <p class="profiler-note">JS CPU 시간만 측정하며 Canvas/GPU 합성 시간은 직접 측정하지 않습니다. 프로파일러 비용은 추정치이며 프레임 CPU에 일부 포함될 수 있습니다.</p>
   <div class="profiler-chart"><canvas id="profilerGraph" width="640" height="132" aria-label="최근 30초 프레임 간격 그래프"></canvas></div>
   <div class="profiler-section"><strong>객체 수</strong><p id="profilerObjects">수집 중</p></div>
+  <div class="profiler-section"><strong>몹 생성 및 충돌</strong><p id="profilerEnemies">수집 중</p></div>
   <div class="profiler-section"><strong>시스템별 처리 시간 및 CPU 비중</strong><small class="profiler-note">시간은 평균 ms/콜백, 비중은 최근 30초 전체 콜백 CPU 기준입니다.</small><div id="profilerSystems"></div></div>
   <div class="profiler-actions"><button id="profilerExportJson" type="button">JSON 내보내기</button><button id="profilerExportCsv" type="button">CSV 내보내기</button></div>
   <p id="profilerMessage" role="status">측정은 현재 실행 세션에서만 유지됩니다.</p>
@@ -103,10 +104,12 @@ window.addEventListener("error",showStartupError,true);
 <script src="settings.js"></script><script src="settings-ui.js"></script><script src="sound-presets.js"></script>
 <script src="sound-engine.js"></script>
 <script src="performance-profiler.js"></script>
+<script src="enemy-simulation.js"></script>
 <script>
 "use strict";
-const VERSION="0.8.2";
+const VERSION="0.8.3";
 const MAP=7500, DT=1/60, PLAYER_SPEED=500, MAX_HP=100, TPS=60;
+const VIEW_HEIGHT=1080, MAX_FRAME_DELTA=.25;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), rand=(a,b)=>a+Math.random()*(b-a), d2=(a,b)=>(a.x-b.x)**2+(a.y-b.y)**2;
 let GRAPHICS_SCALE=Settings.scale/100;
 const spriteURLs=Array.from({length:8},(_,i)=>`./assets/player/normal/player_${i}.png`);
@@ -146,12 +149,13 @@ const RARITY={common:50,uncommon:30,rare:15,epic:4,legendary:1}, CATEGORY={upgra
 const OWNED_WEIGHT_MULTIPLIER=2, PART_INCREASE_LIMIT=3;
 const RNAME={common:"일반",uncommon:"고급",rare:"레어",epic:"에픽",legendary:"전설"};
 const $=id=>document.getElementById(id), canvas=$("game"),ctx=canvas.getContext("2d");
-const profiler=window.SurmowvalPerformanceProfiler.create();
+const profiler=window.SurmowvalPerformanceProfiler.create(TPS);
 profiler.setMetadataProvider(()=>({
  gameVersion:VERSION,
  browser:{userAgent:navigator.userAgent,language:navigator.language},
  display:{devicePixelRatio:window.devicePixelRatio||1,viewport:{width:window.innerWidth,height:window.innerHeight},screen:{width:screen.width,height:screen.height},canvas:{width:canvas.width,height:canvas.height}},
  settings:{fpsLimit:Settings.cap,baseResolution:Settings.baseResolution,resolutionPercent:Settings.resolution,graphicsScalePercent:Settings.scale,particles:Settings.particles,particleDensityPercent:Settings.density,imageSmoothing:Settings.smoothing,motion:Settings.motion,grid:Settings.grid,hpBar:Settings.hp,ammoBar:Settings.ammo,damageNumbers:Settings.damage,xpNumbers:Settings.xp,hitboxes:Settings.hitboxes,fpsOverlay:Settings.fps,frameTimeOverlay:Settings.frameTime,objectOverlay:Settings.objects,cameraOverlay:Settings.camera,audioDebugOverlay:Settings.audioDebug,maxAudioVoices:Settings.voices},
+ enemySettings:Object.fromEntries(enemySettingGroups.flatMap(([, ,rows])=>rows.map(([key])=>[key,Settings[key]]))),
  settingsCapturedAt:"measurementStart"
 }));
 window.togglePerformanceProfiler=()=>profiler.toggle();
@@ -194,22 +198,29 @@ function upgradeChoices(){
  s.choices=chosen;
 }
 function offerXp(amount){s.p.xp+=amount*(1+(s.stacks.wisdom||0)*.10);while(s.p.xp>=xpRequired(s.p.level)){s.p.xp-=xpRequired(s.p.level);s.p.level++;s.pending++;sound("level_up","ui",.08)}if(s.choices.length===0&&s.pending)upgradeChoices()}
-function buildCurve(base,target,growth,power,shift,n,div=1){let weights=[],baseline=[];for(let i=0;i<n;i++){let t=i/n;weights.push(Math.sin(Math.PI*Math.pow(t,shift))**power);baseline.push(Math.log(growth)*(1-t)/div)}let sum=a=>a.reduce((x,y)=>x+y,0),amp=(Math.log(target/base)-sum(baseline))/sum(weights),raw=base,values=[base];for(let i=0;i<n;i++){raw*=Math.exp(baseline[i]+amp*weights[i]);values.push(Math.round(raw))}values[n]=target;return values}
-const xpCurve=buildCurve(5,90000,1.08,1,1,49);
-const spawnRates=buildCurve(.5,30,1.1,2.5,.55,400,20);
-function spawnRate(seconds){let active=Math.max(0,seconds-120),t=clamp(active/1080,0,1)*400,i=Math.floor(t);return i===400?spawnRates[i]:spawnRates[i]+(spawnRates[i+1]-spawnRates[i])*(t-i)}
-function xpRequired(level){return xpCurve[Math.min(49,level-1)]}
+function xpRequired(level){
+ const fullBands=Math.floor(level/5),levelsInBand=level%5;
+ // Anchor at Lv.1 (10 XP) so Lv.5 closes the first band at 30 XP.
+ const completedIncrease=25*fullBands*(fullBands+1)/2;
+ return 10-5+completedIncrease+levelsInBand*5*(fullBands+1);
+}
 function syncDrones(){while(s.drones.length<(s.stacks.familiar||0))s.drones.push({x:s.p.x,y:s.p.y,cool:0})}
-function spawnEnemy(x,y){s.enemies.push({x,y,hp:50,maxHp:50,uid:s.uid++,cool:0})}
-function spawnOutside(){
- let h=1080,scale=canvas.height/1080,viewW=canvas.width/scale;
- let cx=viewW>=MAP?(MAP-viewW)/2:clamp(s.p.x-viewW/2,0,MAP-viewW),cy=clamp(s.p.y-540,0,MAP-1080);
+function gameView(){
+ return EnemySimulation.cameraView(s.p,canvas.width/canvas.height*VIEW_HEIGHT,VIEW_HEIGHT,MAP);
+}
+function spawnEnemy(x,y){
+ const enemy={x,y,hp:50,maxHp:50,uid:s.uid++,speed:300,farTime:0,active:false,...EnemySimulation.NORMAL_ENEMY};
+ EnemySimulation.clampEnemy(enemy,MAP);
+ s.enemies.push(enemy);
+ return enemy;
+}
+function spawnOutside({x:cx,y:cy,width:viewW,height:h}){
  let lo=215,hi=615;
  let rects=[[cx-hi,cy-hi,cx-lo,cy+h+hi],[cx+viewW+lo,cy-hi,cx+viewW+hi,cy+h+hi],[cx-lo,cy-hi,cx+viewW+lo,cy-lo],[cx-lo,cy+h+lo,cx+viewW+lo,cy+h+hi]];
  let valid=rects.map(([l,t,r,b])=>[Math.max(15,l),Math.max(15,t),Math.min(MAP-15,r),Math.min(MAP-15,b)]).filter(([l,t,r,b])=>r>l&&b>t);
- if(!valid.length)return;let weights=valid.map(([l,t,r,b])=>(r-l)*(b-t)),total=weights.reduce((a,b)=>a+b,0),pick=Math.random()*total,idx=0;
+ if(!valid.length)return false;let weights=valid.map(([l,t,r,b])=>(r-l)*(b-t)),total=weights.reduce((a,b)=>a+b,0),pick=Math.random()*total,idx=0;
  for(;idx<weights.length-1;idx++){pick-=weights[idx];if(pick<0)break}
- let [l,t,r,b]=valid[idx];spawnEnemy(rand(l,r),rand(t,b));
+ let [l,t,r,b]=valid[idx];spawnEnemy(rand(l,r),rand(t,b));return true;
 }
 function shoot(origin,angle,damage,range,speed,pierce,color){s.shots.push({x:origin.x,y:origin.y,vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed,remaining:range,damage,pierce,hit:new Set(),color})}
 function damageEnemy(e,damage){if(e.hp<=0)return;let v=damage;e.hp-=v;if(Settings.damage)addFloat(e.x,e.y,Math.round(v),"#f1d7a0");if(e.hp<=0){s.kills++;const roll=Math.random(),xp=roll<.72?1:roll<.92?2:roll<.985?3:5;
@@ -228,21 +239,24 @@ function updateCombat(dt){
 }
 function updateDrones(dt){syncDrones();s.drones.forEach((d,i)=>{let angle=s.elapsed*.8+Math.PI+i*.8,tx=s.p.x+Math.cos(angle)*52,ty=s.p.y+Math.sin(angle)*52,l=Math.hypot(tx-d.x,ty-d.y);if(l){d.x+=(tx-d.x)/l*Math.min(l,650*dt);d.y+=(ty-d.y)/l*Math.min(l,650*dt)}d.cool=Math.max(0,d.cool-dt);if(d.cool<=0){let t=s.enemies.filter(e=>e.hp>0&&d2(e,d)<350**2).sort((a,b)=>d2(a,d)-d2(b,d))[0];if(t){shoot(d,Math.atan2(t.y-d.y,t.x-d.x),10,350,800,0,"#55bf8b");d.cool=1;sound("familiar","combat",.08)}}})}
 function updateFields(dt){if(!s.stacks.emp){s.fields=[];return}let f=s.fields[0];if(!f){f={x:s.p.x,y:s.p.y,tick:0};s.fields=[f]}f.x=s.p.x;f.y=s.p.y;f.tick-=dt;if(f.tick<=0){f.tick+=.25;let hit=false;for(const e of s.enemies)if(e.hp>0&&d2(e,f)<=180**2){hit=true;damageEnemy(e,4*s.stacks.emp)}if(hit)sound("emp","effects",.25)}}
-function updateEnemies(dt){
- for(let e of s.enemies){
-  let dx=s.p.x-e.x,dy=s.p.y-e.y,l=Math.hypot(dx,dy);
-  if(l>30){
-   const level=s.stacks.slow_field||0;
-   const slow=level>0&&l<=190?Math.min(.50,level*.10):0;
-   const speed=300*(1-slow);
-   e.x+=dx/l*speed*dt;
-   e.y+=dy/l*speed*dt;
-  }
-  if(l<30&&s.p.damageCd<=0){
-   s.p.hp=Math.max(0,s.p.hp-10);
-   s.p.damageCd=.25;if(Settings.vibration)navigator.vibrate?.(35);s.p.hitUntil=s.elapsed+.3;sound("player_hit","effects");
-  }
+function updateEnemies(dt,view,measurement){
+ const started=measurement?.beginScope("update.enemies");
+ const nearby=EnemySimulation.updateMovement(s.enemies,s.p,view,dt,s.stacks.slow_field||0,Settings,MAP);
+ // Record contact before any position correction so separation cannot cancel damage.
+ let touched=s.p.damageCd<=0&&nearby.some(e=>EnemySimulation.touchingPlayer(s.p,e));
+ if(measurement)measurement.endScope("update.enemies",started);
+ EnemySimulation.solve(nearby,dt,Settings,MAP,measurement);
+ const contactStarted=measurement?.beginScope("update.enemies");
+ if(Settings.playerEnemyCollision){
+  if(EnemySimulation.solvePlayerContacts(s.p,nearby,MAP))touched=true;
+ }else if(s.p.damageCd<=0&&!touched){
+  touched=nearby.some(e=>EnemySimulation.touchingPlayer(s.p,e));
  }
+ if(touched&&s.p.damageCd<=0){
+  s.p.hp=Math.max(0,s.p.hp-10);
+  s.p.damageCd=.25;if(Settings.vibration)navigator.vibrate?.(35);s.p.hitUntil=s.elapsed+.3;sound("player_hit","effects");
+ }
+ if(measurement)measurement.endScope("update.enemies",contactStarted);
 }
 function updateShots(dt){let alive=[];for(let b of s.shots){let dx=b.vx*dt,dy=b.vy*dt,len=Math.hypot(dx,dy),factor=Math.min(1,b.remaining/Math.max(len,.001));b.x+=dx*factor;b.y+=dy*factor;b.remaining-=len*factor;let hit=false;for(let e of s.enemies){if(e.hp>0&&!b.hit.has(e.uid)&&d2(e,b)<25**2){damageEnemy(e,b.damage);b.hit.add(e.uid);if(b.pierce<=0){hit=true;break}b.pierce--}}if(!hit&&b.remaining>0)alive.push(b)}s.shots=alive;s.enemies=s.enemies.filter(e=>e.hp>0)}
 function updateGems(dt){for(let g of s.gems){let dx=s.p.x-g.x,dy=s.p.y-g.y,d=Math.hypot(dx,dy),range=150*(1+(s.stacks.magnet||0)*.10);if(d<range)g.attract=true;if(g.attract&&d>0){g.x+=dx/d*Math.min(d,1000*dt);g.y+=dy/d*Math.min(d,1000*dt)}if(d<20)g.collected=true}let n=s.gems.filter(g=>g.collected).reduce((sum,g)=>sum+g.xp,0);s.gems=s.gems.filter(g=>!g.collected);if(n){if(Settings.xp)addFloat(s.p.x,s.p.y,"+"+n+" XP","#69c9a1");sound("xp_pickup","ui",.06);offerXp(n)}}
@@ -252,11 +266,17 @@ function update(dt){
  const profiling=profiler.enabled;let mark;
  if(profiling)mark=profiler.beginScope("update.effects");updateParticles(dt);if(profiling)profiler.endScope("update.effects",mark);
  s.elapsed+=dt;
- if(profiling)mark=profiler.beginScope("update.player");updatePlayer(dt);if(profiling)profiler.endScope("update.player",mark);
+ if(profiling)mark=profiler.beginScope("update.player");
+ s.p.prevX=s.p.x;s.p.prevY=s.p.y;
+ updatePlayer(dt);if(profiling)profiler.endScope("update.player",mark);
+ const view=gameView(),measurement=profiling?profiler:null;
  if(profiling)mark=profiler.beginScope("update.spawn");
- let rate=spawnRate(s.elapsed);s.spawnCredit+=rate*1.5*dt;let n=Math.floor(s.spawnCredit);s.spawnCredit-=n;for(let i=0;i<Math.min(n,500-s.enemies.length);i++)spawnOutside();
- if(profiling)profiler.endScope("update.spawn",mark);
- if(profiling)mark=profiler.beginScope("update.enemies");updateEnemies(dt);if(profiling)profiler.endScope("update.enemies",mark);
+ const spawned=EnemySimulation.advanceSpawn(s,dt,Settings,()=>spawnOutside(view));
+ if(profiling){
+  profiler.endScope("update.spawn",mark);
+  profiler.recordEnemyTick(spawned);
+ }
+ updateEnemies(dt,view,measurement);
  if(profiling)mark=profiler.beginScope("update.combat");updateCombat(dt);if(profiling)profiler.endScope("update.combat",mark);
  if(profiling)mark=profiler.beginScope("update.drones");updateDrones(dt);if(profiling)profiler.endScope("update.drones",mark);
  if(profiling)mark=profiler.beginScope("update.fields");updateFields(dt);if(profiling)profiler.endScope("update.fields",mark);
@@ -293,12 +313,22 @@ function drawPlayer(ctx){const profiling=profiler.enabled;let angle=s.p.attackRe
  let hpw=54*GRAPHICS_SCALE;if(Settings.hp){ctx.fillStyle="#151b22";ctx.fillRect(s.p.x-hpw/2,s.p.y-49*GRAPHICS_SCALE,hpw,5);ctx.fillStyle="#55bf8b";ctx.fillRect(s.p.x-hpw/2,s.p.y-49*GRAPHICS_SCALE,hpw*clamp(s.p.hp/s.p.maxHp,0,1),5);}
  if(Settings.ammo){ctx.fillStyle="#151b22";ctx.fillRect(s.p.x-hpw/2,s.p.y+40*GRAPHICS_SCALE,hpw,4);ctx.fillStyle="#d6a348";ctx.fillRect(s.p.x-hpw/2,s.p.y+40*GRAPHICS_SCALE,hpw*clamp(s.reload>0?1-s.reload/Math.max(.001,s.reloadVisualDuration||s.reload):s.ammo/magazineSize(),0,1),4);}
 }
+function drawHashGrid(ctx,{x,y,width,height}){
+ const size=Settings.hashCellSize;
+ const left=Math.max(0,x),right=Math.min(MAP,x+width),top=Math.max(0,y),bottom=Math.min(MAP,y+height);
+ ctx.save();ctx.strokeStyle="#64d9cb88";ctx.lineWidth=1;ctx.beginPath();
+ for(let col=Math.ceil(left/size)*size;col<=right;col+=size){ctx.moveTo(col,top);ctx.lineTo(col,bottom)}
+ for(let row=Math.ceil(top/size)*size;row<=bottom;row+=size){ctx.moveTo(left,row);ctx.lineTo(right,row)}
+ ctx.stroke();ctx.restore();
+}
 function drawWorld(){
  const profiling=profiler.enabled;let mark;
- let w=canvas.width,h=canvas.height,scale=h/1080;let viewW=w/scale,cx=clamp(s.p.x-viewW/2,0,MAP-viewW),cy=clamp(s.p.y-540,0,MAP-1080);
+ const w=canvas.width,h=canvas.height,scale=h/VIEW_HEIGHT;
+ const view=gameView(),{x:cx,y:cy,width:viewW,height:viewH}=view;
  if(profiling)mark=profiler.beginScope("render.background");
  ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle="#0f1419";ctx.fillRect(0,0,w,h);ctx.setTransform(scale,0,0,scale,-cx*scale,-cy*scale);ctx.fillStyle="#202831";ctx.fillRect(0,0,MAP,MAP);
- if(Settings.grid){ctx.strokeStyle="#323e4a";ctx.lineWidth=1;ctx.beginPath();for(let x=Math.floor(cx/100)*100;x<cx+viewW;x+=100){ctx.moveTo(x,cy);ctx.lineTo(x,cy+1080)}for(let y=Math.floor(cy/100)*100;y<cy+1080;y+=100){ctx.moveTo(cx,y);ctx.lineTo(cx+viewW,y)}ctx.stroke();}
+ if(Settings.grid){ctx.strokeStyle="#323e4a";ctx.lineWidth=1;ctx.beginPath();for(let x=Math.floor(cx/100)*100;x<cx+viewW;x+=100){ctx.moveTo(x,cy);ctx.lineTo(x,cy+viewH)}for(let y=Math.floor(cy/100)*100;y<cy+viewH;y+=100){ctx.moveTo(cx,y);ctx.lineTo(cx+viewW,y)}ctx.stroke();}
+ if(Settings.hashGrid)drawHashGrid(ctx,view);
  if(profiling)profiler.endScope("render.background",mark);
  if(profiling)mark=profiler.beginScope("render.enemies");
  for(let e of s.enemies){
@@ -422,8 +452,15 @@ let started=false,settingsOpen=false,countdownEnd=0,lastRender=0,fpsStart=0,fpsF
 function frame(now){
  const profiling=profiler.enabled,frameCpuStart=profiling?performance.now():0;
  if(profiling)profiler.beginFrame(now);
- let dt=Math.min(.05,(now-last)/1000);last=now;
- if(started&&!settingsOpen&&now>=countdownEnd&&!paused&&!statsOpen&&!autoPaused&&!s.choices.length&&s.p.hp>0){acc+=dt;while(acc>=DT){update(DT);acc-=DT}}else acc=0;
+ const dt=clamp((now-last)/1000,0,MAX_FRAME_DELTA);last=now;
+ if(started&&!settingsOpen&&now>=countdownEnd&&!paused&&!statsOpen&&!autoPaused&&!s.choices.length&&s.p.hp>0){
+  acc+=dt;
+  while(acc+1e-9>=DT){
+   update(DT);
+   acc=Math.max(0,acc-DT);
+   if(s.choices.length||s.p.hp<=0){acc=0;break}
+  }
+ }else acc=0;
  const interval=Settings.cap==="0"?0:1000/+Settings.cap;let rendered=false;
  if(!interval||now-lastRender>=interval-.5){lastRender=interval?now-((now-lastRender)%interval):now;render();fpsFrames++;rendered=true;}
  if(now-fpsStart>=500){
@@ -431,12 +468,23 @@ function frame(now){
   if(Settings.fps)lines.push('FPS: '+Math.round(rate));
   if(Settings.frameTime)lines.push('Frame: '+(rate?1000/rate:0).toFixed(2)+' ms');
   if(Settings.objects)lines.push(`적 ${s.enemies.length} · 경험치 ${s.gems.length} · 투사체 ${s.shots.length} · 드론 ${s.drones.length} · 파티클 ${s.particles.length}`);
-  if(Settings.camera)lines.push(`Camera: ${Math.round(clamp(s.p.x-canvas.width/canvas.height*540,0,MAP-canvas.width/canvas.height*1080))}, ${Math.round(clamp(s.p.y-540,0,MAP-1080))}`);
+  if(Settings.camera){const view=gameView();lines.push(`Camera: ${Math.round(view.x)}, ${Math.round(view.y)}`)}
   if(Settings.audioDebug)lines.push(`Audio: ${soundEngine.voices.size}/${Settings.voices} · ${soundEngine.ctx?.state||'대기'}`);
   $("fpsCounter").textContent=lines.join('\n');fpsStart=now;fpsFrames=0;
  }
  $("countdownDisplay").hidden=!started||now>=countdownEnd||settingsOpen;$("countdownDisplay").textContent=Math.ceil((countdownEnd-now)/1000);$("quickPause").hidden=!started||settingsOpen||paused||autoPaused||statsOpen||s.choices.length>0||s.p.hp<=0;
- if(profiling)profiler.finishFrame(now,performance.now()-frameCpuStart,rendered,s.enemies.length,s.gems.length,s.shots.length,s.drones.length,s.fields.length,s.particles.length,s.texts.length);
+ if(profiling){
+  const stats=profiler.enemyMetrics;
+  EnemySimulation.spawnProfile(s.elapsed,Settings,stats);
+  stats.enemies=s.enemies.length;
+  stats.active=0;
+  for(const enemy of s.enemies)if(enemy.active)stats.active++;
+  stats.inactive=stats.enemies-stats.active;
+  stats.hashMode=Settings.hashMode;
+  stats.cellSize=Settings.hashCellSize;
+  stats.configuredIterations=Settings.collisionIterations;
+  profiler.finishFrame(now,performance.now()-frameCpuStart,rendered,s.enemies.length,s.gems.length,s.shots.length,s.drones.length,s.fields.length,s.particles.length,s.texts.length);
+ }
  requestAnimationFrame(frame);
 }
 function resize(){
@@ -513,7 +561,7 @@ bindTouchButton("touchPause",()=>{
  $("pause").hidden=!paused;
 });
 bindTouchButton("touchMute",()=>{toggleMute();renderHud()});
-function restartGame(){soundEngine.stop();s=makeState();keys.clear();acc=0;paused=false;statsOpen=false;autoPaused=false;$("stats").hidden=true;$("pause").hidden=true;$("overlay").hidden=true;$("restartGame").hidden=true;last=performance.now();countdownEnd=last+Number(Settings.countdown)*1000}
+function restartGame(){soundEngine.stop();s=makeState();if(profiler.enabled)profiler.resetEnemyWorld();keys.clear();acc=0;paused=false;statsOpen=false;autoPaused=false;$("stats").hidden=true;$("pause").hidden=true;$("overlay").hidden=true;$("restartGame").hidden=true;last=performance.now();countdownEnd=last+Number(Settings.countdown)*1000}
 $("restartGame").onclick=restartGame;
 $("quickPause").onclick=()=>{paused=true;keys.clear();resetStick();$("pause").querySelector("h1").textContent="일시정지";$("pause").hidden=false};
 $("quitGame").onclick=()=>gameConfirm("현재 게임을 포기하고 시작 화면으로 돌아갈까요?",()=>{restartGame();started=false;$("startScreen").hidden=false});

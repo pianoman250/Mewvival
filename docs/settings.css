@@ -18,6 +18,7 @@
 #profilerGraph{display:block;width:100%;height:100%}
 .profiler-section{margin-top:10px}.profiler-section>strong{display:block;margin-bottom:5px;color:#9fc9e8}
 #profilerObjects{margin:0;color:#c6d1dc;line-height:1.6;overflow-wrap:anywhere}
+#profilerEnemies{margin:0;color:#c6d1dc;line-height:1.6;white-space:pre-line;overflow-wrap:anywhere}
 .profiler-system{margin:5px 0}.profiler-system-heading{display:flex;justify-content:space-between;gap:8px;line-height:1.4}
 .profiler-system-heading span:first-child{color:#c6d1dc}.profiler-system-heading span:last-child{white-space:nowrap;color:#aab7c4;font-variant-numeric:tabular-nums}
 .profiler-track{height:5px;margin-top:3px;background:#293541;border-radius:4px;overflow:hidden}.profiler-bar{height:100%;width:0;background:#69c9a1;transition:width .15s linear}

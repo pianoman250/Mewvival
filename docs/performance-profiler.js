@@ -6,8 +6,10 @@
   const UI_INTERVAL_MS = 500;
   const SYSTEMS = [
     ["update.player", "업데이트 · 플레이어"],
-    ["update.spawn", "업데이트 · 적 생성"],
-    ["update.enemies", "업데이트 · 적"],
+    ["update.spawn", "Enemy Spawn · 적 생성"],
+    ["update.enemies", "Enemy Update · 적 이동 및 접촉"],
+    ["update.spatialHash", "Spatial Hash · 격자 구축"],
+    ["update.collisionSolve", "Collision Solve · 몹 충돌 처리"],
     ["update.combat", "업데이트 · 전투"],
     ["update.drones", "업데이트 · 드론"],
     ["update.fields", "업데이트 · 자기장"],
@@ -34,9 +36,14 @@
     ["texts", "부유 텍스트"]
   ];
   const SYSTEM_INDEX = Object.fromEntries(SYSTEMS.map(([key], index) => [key, index]));
+  const ENEMY_FIELDS = [
+    "targetRate", "actualRate", "slope", "rateLimited", "spawned", "enemies", "active", "inactive",
+    "checks", "contacts", "duplicates", "cells", "entries", "maxDensity", "hashMode", "cellSize",
+    "iterations", "configuredIterations"
+  ];
 
   class PerformanceProfiler {
-    constructor() {
+    constructor(simulationHz) {
       this.enabled = false;
       this.head = 0;
       this.length = 0;
@@ -57,6 +64,8 @@
       this.buffers = null;
       this.systemRows = [];
       this.intervalScratch = null;
+      this.simulationHz = simulationHz;
+      this.enemyMetrics = {};
       this.elements = {};
       this.createPanel();
       this.createSystemRows();
@@ -69,7 +78,7 @@
       for (const id of [
         "profilerStatus", "profilerContent", "profilerCollapse", "profilerStop",
         "profilerFPS", "profilerIntervals", "profilerCPU", "profilerDrawCalls",
-        "profilerCost", "profilerObjects", "profilerSystems", "profilerGraph",
+        "profilerCost", "profilerObjects", "profilerEnemies", "profilerSystems", "profilerGraph",
         "profilerExportJson", "profilerExportCsv", "profilerMessage"
       ]) {
         const element = document.getElementById(id);
@@ -132,9 +141,11 @@
         rendered: new Uint8Array(CAPACITY),
         drawCalls: new Uint16Array(CAPACITY),
         objectCounts: OBJECTS.map(() => new Uint16Array(CAPACITY)),
-        systems: SYSTEMS.map(() => floats())
+        systems: SYSTEMS.map(() => floats()),
+        enemy: ENEMY_FIELDS.map(() => new Float64Array(CAPACITY))
       };
       this.intervalScratch = new Float32Array(CAPACITY);
+      this.enemySpawnWindow = new Uint16Array(this.simulationHz);
     }
 
     resetBuffers() {
@@ -147,6 +158,7 @@
       this.frameSystemTimes.fill(0);
       this.scopeCostMs = 0;
       this.drawCalls = 0;
+      this.resetEnemyWorld();
       for (const buffer of Object.values(this.buffers)) {
         if (Array.isArray(buffer)) {
           for (const item of buffer) item.fill(0);
@@ -196,7 +208,37 @@
       this.frameSystemTimes.fill(0);
       this.scopeCostMs = 0;
       this.drawCalls = 0;
+      const stats = this.enemyMetrics;
+      stats.spawned = stats.checks = stats.contacts = stats.duplicates = 0;
       this.scopeCostMs = performance.now() - workStarted;
+    }
+
+    resetEnemyWorld() {
+      for (const key of ENEMY_FIELDS) this.enemyMetrics[key] = 0;
+      this.enemySpawnWindow.fill(0);
+      this.enemySpawnHead = this.enemySpawnTotal = 0;
+    }
+
+    recordEnemyTick(spawned) {
+      const window = this.enemySpawnWindow;
+      const index = this.enemySpawnHead;
+      this.enemySpawnTotal += spawned - window[index];
+      window[index] = spawned;
+      this.enemySpawnHead = (index + 1) % window.length;
+      const stats = this.enemyMetrics;
+      stats.spawned += spawned;
+      stats.actualRate = this.enemySpawnTotal;
+      stats.cells = stats.entries = stats.maxDensity = stats.iterations = 0;
+    }
+
+    enemySample(index) {
+      const sample = {};
+      for (let i = 0; i < ENEMY_FIELDS.length; i++) {
+        const field = ENEMY_FIELDS[i], value = this.buffers.enemy[i][index];
+        sample[field] = field === "hashMode" ? (value ? "Center" : "AABB")
+          : field === "rateLimited" ? Boolean(value) : value;
+      }
+      return sample;
     }
 
     beginScope(key) {
@@ -245,6 +287,10 @@
       buffers.objectCounts[5][index] = fieldCount;
       buffers.objectCounts[6][index] = particleCount;
       buffers.objectCounts[7][index] = textCount;
+      for (let i = 0; i < ENEMY_FIELDS.length; i++) {
+        const field = ENEMY_FIELDS[i], value = this.enemyMetrics[field];
+        buffers.enemy[i][index] = field === "hashMode" ? Number(value === "Center") : Number(value);
+      }
       let measuredSystemMs = 0;
       for (let i = 0; i < SYSTEMS.length; i++) {
         buffers.systems[i][index] = this.frameSystemTimes[i];
@@ -334,6 +380,12 @@
         objectSummary += `${OBJECTS[i][1]} ${objectLatest[i]}`;
       }
       this.elements.profilerObjects.textContent = objectSummary;
+      const e = this.enemySample(lastIndex);
+      this.elements.profilerEnemies.textContent =
+        `목표 ${e.targetRate.toFixed(2)}/초 · 실제 ${e.actualRate.toFixed(2)}/초 · 기울기 ${e.slope.toFixed(3)} · 한도 ${e.rateLimited ? "도달" : "미도달"}\n` +
+        `전체 ${e.enemies} · 활성 ${e.active} · 비활성 ${e.inactive}\n` +
+        `최근 콜백 검사 ${e.checks} · 충돌 ${e.contacts} · 중복 제외 ${e.duplicates}\n` +
+        `${e.hashMode} · 셀 크기 ${e.cellSize} · 셀 ${e.cells} · 등록 ${e.entries} · 최대 밀집 ${e.maxDensity} · 반복 ${e.iterations}/${e.configuredIterations}`;
 
       const denominator = cpuSum || 1;
       for (let i = 0; i < this.systemRows.length; i++) {
@@ -449,7 +501,8 @@
           imageDrawCalls: this.buffers.drawCalls[index],
           systemsMs: systemTimes,
           systemsPercentOfFrameCpu: systemShares,
-          objectCounts
+          objectCounts,
+          enemySimulation: this.enemySample(index)
         });
       }
 
@@ -477,7 +530,8 @@
         meanProfilerCostEstimateMs: sampleCount ? profilerSum / sampleCount : null,
         sampledCallbacks: sampleCount,
         measuredWindowSeconds: sampleCount ? (latestTime - samples[0].timeSeconds * 1000) / 1000 : 0,
-        systems
+        systems,
+        enemySimulation: samples.at(-1)?.enemySimulation ?? null
       };
       return {
         formatVersion: 1,
@@ -520,7 +574,8 @@
       const headers = [
         "record_type", "key", "value", "time_seconds", "request_animation_frame_interval_ms",
         "render_interval_ms", "rendered", "frame_cpu_ms", "profiler_cost_estimate_ms",
-        "image_draw_calls", ...OBJECTS.map(([key]) => `objects_${key}`), ...systemFields
+        "image_draw_calls", ...OBJECTS.map(([key]) => `objects_${key}`), ...systemFields,
+        ...ENEMY_FIELDS.map(key => `enemy_${key}`)
       ];
       const lines = [headers.map(csvCell).join(",")];
       const addRecord = (record) => lines.push(headers.map((key) => csvCell(record[key] ?? "")).join(","));
@@ -533,7 +588,7 @@
       };
       flatten("", snapshot.metadata);
       for (const [key, value] of Object.entries(snapshot.summary)) {
-        if (key !== "systems") addRecord({ record_type: "summary", key, value });
+        if (key !== "systems") addRecord({ record_type: "summary", key, value: key === "enemySimulation" ? JSON.stringify(value) : value });
       }
       for (const [key, value] of Object.entries(snapshot.summary.systems)) {
         addRecord({ record_type: "system_summary", key, value: JSON.stringify(value) });
@@ -550,6 +605,7 @@
           image_draw_calls: sample.imageDrawCalls
         };
         for (const [key, value] of Object.entries(sample.objectCounts)) record[`objects_${key}`] = value;
+        for (const [key, value] of Object.entries(sample.enemySimulation)) record[`enemy_${key}`] = value;
         for (const [key, value] of Object.entries(sample.systemsMs)) {
           record[`${key}_ms`] = value;
           record[`${key}_percent`] = sample.systemsPercentOfFrameCpu[key];
@@ -566,7 +622,7 @@
   }
 
   global.SurmowvalPerformanceProfiler = {
-    create: () => new PerformanceProfiler(),
+    create: (simulationHz = 60) => new PerformanceProfiler(simulationHz),
     systems: SYSTEMS.map(([key, label]) => ({ key, label }))
   };
 })(window);
