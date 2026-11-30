@@ -15,11 +15,13 @@
     ["update.fields", "업데이트 · 자기장"],
     ["update.projectiles", "업데이트 · 투사체"],
     ["update.experience", "업데이트 · 경험치"],
+    ["update.mapItems", "업데이트 · 맵 아이템"],
     ["update.effects", "업데이트 · 효과"],
     ["render.background", "렌더링 · 배경/격자"],
     ["render.enemies", "렌더링 · 적"],
     ["render.effects", "렌더링 · 파티클"],
     ["render.objects", "렌더링 · 경험치/보조물"],
+    ["render.mapItems", "렌더링 · 맵 아이템"],
     ["render.player", "렌더링 · 플레이어"],
     ["render.text", "렌더링 · 텍스트"],
     ["render.ui", "렌더링 · HUD/UI"],
@@ -33,11 +35,12 @@
     ["drones", "드론"],
     ["fields", "자기장"],
     ["particles", "파티클"],
-    ["texts", "부유 텍스트"]
+    ["texts", "부유 텍스트"],
+    ["mapItems", "맵 아이템"]
   ];
   const SYSTEM_INDEX = Object.fromEntries(SYSTEMS.map(([key], index) => [key, index]));
   const ENEMY_FIELDS = [
-    "targetRate", "actualRate", "slope", "rateLimited", "spawned", "enemies", "active", "inactive",
+    "targetRate", "actualRate", "rateLimited", "spawned", "enemies", "active", "inactive",
     "checks", "contacts", "duplicates", "cells", "entries", "maxDensity", "hashMode", "cellSize",
     "iterations", "configuredIterations"
   ];
@@ -261,7 +264,7 @@
       this.drawCalls++;
     }
 
-    finishFrame(now, cpuMs, rendered, enemyCount, gemCount, shotCount, droneCount, fieldCount, particleCount, textCount) {
+    finishFrame(now, cpuMs, rendered, enemyCount, gemCount, shotCount, droneCount, fieldCount, particleCount, textCount, mapItemCount) {
       if (!this.enabled) return;
       const workStarted = performance.now();
       const buffers = this.buffers;
@@ -287,6 +290,7 @@
       buffers.objectCounts[5][index] = fieldCount;
       buffers.objectCounts[6][index] = particleCount;
       buffers.objectCounts[7][index] = textCount;
+      buffers.objectCounts[8][index] = mapItemCount;
       for (let i = 0; i < ENEMY_FIELDS.length; i++) {
         const field = ENEMY_FIELDS[i], value = this.enemyMetrics[field];
         buffers.enemy[i][index] = field === "hashMode" ? Number(value === "Center") : Number(value);
@@ -382,7 +386,7 @@
       this.elements.profilerObjects.textContent = objectSummary;
       const e = this.enemySample(lastIndex);
       this.elements.profilerEnemies.textContent =
-        `목표 ${e.targetRate.toFixed(2)}/초 · 실제 ${e.actualRate.toFixed(2)}/초 · 기울기 ${e.slope.toFixed(3)} · 한도 ${e.rateLimited ? "도달" : "미도달"}\n` +
+        `목표 ${e.targetRate.toFixed(2)}/초 · 실제 ${e.actualRate.toFixed(2)}/초 · 한도 ${e.rateLimited ? "도달" : "미도달"}\n` +
         `전체 ${e.enemies} · 활성 ${e.active} · 비활성 ${e.inactive}\n` +
         `최근 콜백 검사 ${e.checks} · 충돌 ${e.contacts} · 중복 제외 ${e.duplicates}\n` +
         `${e.hashMode} · 셀 크기 ${e.cellSize} · 셀 ${e.cells} · 등록 ${e.entries} · 최대 밀집 ${e.maxDensity} · 반복 ${e.iterations}/${e.configuredIterations}`;

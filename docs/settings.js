@@ -6,16 +6,16 @@ const SettingGroups=[
 ['시스템',[['countdown','게임 시작 전 카운트다운','3',['0','3','5']],['reset','설정 초기화','action']], [['backgroundPause','백그라운드 자동 일시정지',true],['autosave','설정 자동 저장',true],['records','플레이 기록 초기화','action','pending']]]];
 const oldGroups=SettingGroups.splice(0), rowsByKey=Object.fromEntries(oldGroups.flatMap(g=>[...g[1],...g[2]]).map(r=>[r[0],r]));
 rowsByKey.motion[1]='애니메이션'; rowsByKey.resolution[1]='렌더링 배율';
+rowsByKey.allStats.push('pending');
 const extra=[['baseResolution','기준 해상도','auto',['auto','hd','fhd','qhd','4k','custom']],['customW','사용자 지정 가로',1920,320,4096,1],['customH','사용자 지정 세로',1080,320,4096,1],['smoothing','이미지 스무딩',true],['frameTime','프레임타임 표시',false],['hitboxes','충돌 판정 표시',false],['objects','객체 수 표시',false],['camera','카메라 좌표 표시',false],['audioDebug','오디오 엔진 상태 표시',false],['profiler','성능 프로파일러','action']];
 for(const r of extra)rowsByKey[r[0]]=r;
+const MAX_TOTAL_SPAWN_RATE=5;
 const enemySettingGroups=[
  ['몹 생성',[],[
-  ['spawnInitial','초기 초당 생성량',1,0,20,.1],
-  ['spawnSlope','초기 기울기',.01,0,1,.001],
-  ['spawnSlopeStep','기울기 증가량',.01,0,1,.001],
-  ['spawnPeriod','기울기 변경 주기',30,1,600,.5],
-  ['spawnTransition','기울기 전환 시간',15,.5,600,.5],
-  ['spawnRateLimit','최대 초당 생성량',20,0,20,.1],
+  ['spawnInitial','초기 초당 생성량',.2,0,MAX_TOTAL_SPAWN_RATE,.1],
+  ['spawnStep','구간별 생성량 증가량',.2,0,MAX_TOTAL_SPAWN_RATE,.1],
+  ['spawnPeriod','생성량 증가 주기',30,1,600,.5],
+  ['spawnRateLimit','최대 초당 생성량',MAX_TOTAL_SPAWN_RATE,0,MAX_TOTAL_SPAWN_RATE,.1],
   ['enemyLimit','최대 동시 존재 몹 수',500,1,500,1]
  ]],
  ['공간 해싱·충돌',[],[
@@ -37,8 +37,8 @@ const enemySettingGroups=[
 const enemyNumericSettings=new Map(enemySettingGroups.flatMap(([, ,rows])=>rows)
  .filter(([, ,value])=>typeof value==='number').map(row=>[row[0],row]));
 const settingNumberSuffix={
- spawnInitial:'마리/초',spawnRateLimit:'마리/초',spawnSlope:'마리/초²',spawnSlopeStep:'마리/초²',
- spawnPeriod:'초',spawnTransition:'초',enemyLimit:'마리',hashCellSize:'단위',
+ spawnInitial:'마리/초',spawnRateLimit:'마리/초',spawnStep:'마리/초',
+ spawnPeriod:'초',enemyLimit:'마리',hashCellSize:'단위',
  collisionPushSpeed:'단위/초',collisionIterations:'회',enemyActiveRange:'단위',enemyViewMargin:'단위',enemyFarInterval:'초'
 };
 function validEnemyNumber(key,value){
@@ -49,14 +49,83 @@ function validEnemyNumber(key,value){
  return Number((min+Math.round((bounded-min)/step)*step).toFixed(3));
 }
 const pick=(...keys)=>keys.map(k=>rowsByKey[k]);
-SettingGroups.push(['그래픽',pick('scale','cap','motion','particles','grid','fullscreen'),[]],['사운드',pick('master','combat','effects','ui','music'),[]],['인터페이스',pick('uiScale','opacity','hp','ammo','damage','xp','unit','language'),[]],['조작',pick('autoReload','bindings','stickSize','stickOpacity','stickMode','buttonSize','layout','vibration'),[]],['시스템',pick('countdown','backgroundPause','backgroundMute','reset'),[]],['렌더링',[],pick('baseResolution','customW','customH','resolution','density','smoothing')],['오디오 엔진',[],pick('voices')],['디버깅',[],pick('fps','frameTime','hitboxes','objects','camera','audioDebug','profiler')],['데이터 관리',[],pick('autosave','records')]);
+rowsByKey.controlEnvironment=['controlEnvironment','조작 환경','auto',['auto','pc','mobile','all']];
+SettingGroups.push(
+ ['일반',pick('language','fullscreen','cap'),[]],
+ ['그래픽',pick('scale','motion','particles','grid','expression'),[]],
+ ['오디오',pick('master','combat','effects','ui','music'),[]],
+ ['인터페이스',pick('uiScale','opacity','hp','ammo','damage','xp','unit'),[]],
+ ['조작',pick('autoReload','controlEnvironment','bindings','stickSize','stickOpacity','stickMode','buttonSize','layout','vibration'),[]],
+ ['시스템',pick('countdown','backgroundPause','backgroundMute','reset'),[]],
+ ['렌더링',[],pick('baseResolution','customW','customH','resolution','density','smoothing')],
+ ['오디오 엔진',[],pick('voices')],
+ ['디버깅',[],pick('fps','frameTime','hitboxes','objects','camera','audioDebug','profiler','allStats')],
+ ['데이터 관리',[],pick('autosave','records')]
+);
 SettingGroups.push(...enemySettingGroups);
 const SettingRows=SettingGroups.flatMap(g=>[...g[1],...g[2]]), DefaultKeys={up:'w',down:'s',left:'a',right:'d',reload:'r',stats:'tab',fps:'f2',mute:'m',pause:'escape'};
 const Defaults=Object.fromEntries(SettingRows.filter(r=>r[2]!=='action').map(r=>[r[0],r[2]]));Object.assign(Defaults,{mutes:{master:false,combat:false,effects:false,ui:false,music:false},keys:DefaultKeys,layout:{},developerUnlocked:false});
 const cloneSettings=x=>JSON.parse(JSON.stringify(x));
 const Settings=cloneSettings(Defaults);
-try{const saved=JSON.parse(localStorage.getItem('surmowval.settings')||'{}');for(const [k,n,d,a,b] of SettingRows){const v=saved[k];if(typeof d==='number'&&Number.isFinite(v))Settings[k]=Math.max(a,Math.min(b,v));else if(typeof d==='boolean'&&typeof v==='boolean')Settings[k]=v;else if(Array.isArray(a)&&a.includes(v))Settings[k]=v;}Settings.developerUnlocked=saved.developerUnlocked===true;for(const k of Object.keys(Defaults.mutes))if(typeof saved.mutes?.[k]==='boolean')Settings.mutes[k]=saved.mutes[k];for(const k of Object.keys(DefaultKeys))if(typeof saved.keys?.[k]==='string')Settings.keys[k]=saved.keys[k];for(const k of ['touchReload','touchStats','touchPause','touchMute']){let p=saved.layout?.[k];if(p&&Number.isFinite(p.x)&&Number.isFinite(p.y))Settings.layout[k]={x:Math.max(0,Math.min(1,p.x)),y:Math.max(0,Math.min(1,p.y))};}}catch{}
-function saveSettings(force=false){if(!force&&!Settings.autosave)return;try{localStorage.setItem('surmowval.settings',JSON.stringify(Settings));return true}catch{return false}}
-for(const key of enemyNumericSettings.keys())Settings[key]=validEnemyNumber(key,Settings[key]);
-function changeSetting(k,v){Settings[k]=enemyNumericSettings.has(k)?validEnemyNumber(k,v):v;saveSettings(k==='autosave');window.applyGameSettings?.();}
-function resetSetting(k){if(k in Defaults)Settings[k]=cloneSettings(Defaults[k]);if(k in Settings.mutes)Settings.mutes[k]=false;saveSettings();window.applyGameSettings?.();}
+const SETTINGS_STORAGE_KEY='surmowval.settings';
+const SETTINGS_SCHEMA_VERSION=1;
+const TOUCH_LAYOUT_IDS=['touchReload','touchStats','touchPause','touchMute'];
+
+function loadSettings(){
+ try{
+  const saved=JSON.parse(localStorage.getItem(SETTINGS_STORAGE_KEY)||'null');
+  if(!saved||typeof saved!=='object'||Array.isArray(saved))return;
+  for(const [key,,fallback,min,max] of SettingRows){
+   const value=saved[key];
+   if(enemyNumericSettings.has(key)){
+    Settings[key]=validEnemyNumber(key,value);
+   }else if(typeof fallback==='number'&&Number.isFinite(value)){
+    Settings[key]=Math.max(min,Math.min(max,value));
+   }else if(typeof fallback==='boolean'&&typeof value==='boolean'){
+    Settings[key]=value;
+   }else if(Array.isArray(min)&&min.includes(value)){
+    Settings[key]=value;
+   }
+  }
+  if(saved.spawnStep===undefined&&saved.spawnPeriod===30&&
+     ((saved.spawnInitial===.1&&saved.spawnRateLimit===10)||(saved.spawnInitial===1&&saved.spawnRateLimit===20))){
+   Settings.spawnInitial=Defaults.spawnInitial;
+  }
+  Settings.developerUnlocked=saved.developerUnlocked===true;
+  for(const key of Object.keys(Defaults.mutes)){
+   if(typeof saved.mutes?.[key]==='boolean')Settings.mutes[key]=saved.mutes[key];
+  }
+  for(const key of Object.keys(DefaultKeys)){
+   if(typeof saved.keys?.[key]==='string')Settings.keys[key]=saved.keys[key];
+  }
+  for(const key of TOUCH_LAYOUT_IDS){
+   const position=saved.layout?.[key];
+   if(Number.isFinite(position?.x)&&Number.isFinite(position?.y)){
+    Settings.layout[key]={x:Math.max(0,Math.min(1,position.x)),y:Math.max(0,Math.min(1,position.y))};
+   }
+  }
+  if(!saved.schemaVersion||saved.schemaVersion<SETTINGS_SCHEMA_VERSION)saveSettings();
+ }catch{}
+}
+function saveSettings(force=false){
+ if(!force&&!Settings.autosave)return;
+ try{
+  localStorage.setItem(SETTINGS_STORAGE_KEY,JSON.stringify({schemaVersion:SETTINGS_SCHEMA_VERSION,...Settings}));
+  return true;
+ }catch{return false}
+}
+function changeSetting(key,value){
+ Settings[key]=enemyNumericSettings.has(key)?validEnemyNumber(key,value):value;
+ saveSettings(key==='autosave');
+ window.applyGameSettings?.();
+}
+function resetSettings(keys){
+ for(const key of keys){
+  if(key in Defaults)Settings[key]=cloneSettings(Defaults[key]);
+  if(key in Settings.mutes)Settings.mutes[key]=false;
+ }
+ saveSettings(keys.includes('autosave'));
+ window.applyGameSettings?.();
+}
+function resetSetting(key){resetSettings([key])}
+loadSettings();

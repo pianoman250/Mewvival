@@ -1,7 +1,87 @@
-#settingsPanel{position:fixed;inset:0;z-index:100;background:#0b1016ee;display:grid;place-items:center;padding:12px}#settingsPanel[hidden],#startScreen[hidden],#fpsCounter[hidden]{display:none}#settingsWindow{width:min(780px,100%);max-height:95dvh;overflow:auto;background:#1b222b;border:1px solid #6e96be;border-radius:12px;padding:16px;overscroll-behavior:contain}#settingsWindow button,#settingsWindow select,#pause button,#startScreen button{background:#293b4e;color:#e1eaf4;border:1px solid #647e98;border-radius:6px;padding:8px;cursor:pointer}#settingsWindow button:disabled{opacity:.4;cursor:default}#settingsWindow button.active{background:#426b91}#settingsWindow header,#settingsTabs,#settingsCategories,#settingsFooter{display:flex;gap:8px;flex-wrap:wrap;align-items:center}#settingsWindow header h2{flex:1;margin:0}#settingsTabs,#settingsCategories{margin:12px 0}.settingRow{display:grid;grid-template-columns:minmax(110px,1fr) minmax(100px,1fr) auto;align-items:center;gap:8px;padding:10px 0;border-top:1px solid #344656}.settingControl{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.settingControl input{min-width:65px;flex:1;width:100px}.settingRow small{display:block;color:#aab7c4}#fpsCounter{position:fixed;top:8px;left:8px;z-index:40;background:#101820cc;padding:5px 8px;color:#83dfa8;font:14px monospace;pointer-events:none}#startScreen{position:fixed;inset:0;z-index:35;background:#0b1016e8;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px}#countdownDisplay{position:fixed;inset:0;display:grid;place-items:center;font-size:72px;pointer-events:none;z-index:34}#countdownDisplay[hidden]{display:none}#layoutPreview{position:relative;height:180px;background:#10161d;border:1px solid #647e98;touch-action:none}#layoutPreview button{position:absolute;transform:translate(-50%,-50%);touch-action:none}#settingsWindow button:focus-visible{outline:2px solid #9fc9e8}
-.settingRow>div:first-child{position:relative}.settingHelp{padding:2px 5px!important;margin-left:6px}.settingTip{display:none;position:absolute;top:100%;left:0;width:min(260px,65vw);padding:10px;background:#101923;border:1px solid #7795b0;border-radius:6px;z-index:12;font-size:13px;line-height:1.5}.settingTip:not([hidden]),.settingHelp:hover+.settingTip,.settingHelp:focus-visible+.settingTip{display:block}.gameConfirm{position:fixed;inset:0;z-index:200;display:grid;place-items:center;background:#080c12cc}.gameConfirm>div{background:#1b222b;border:1px solid #7795b0;border-radius:10px;padding:24px;max-width:85vw}.gameConfirm button{display:inline-block;margin:16px 8px 0;padding:8px 18px;color:white;background:#293b4e;border:1px solid #7795b0;border-radius:6px}#fpsCounter{white-space:pre-line;pointer-events:none}#settingsRows input[type=password],#settingsRows input[type=number]{background:#10161d;color:white;border:1px solid #647e98;padding:8px;border-radius:5px}#settingsRows input[type=password]{margin-right:8px}#pause button{margin:4px}#quickPause{position:fixed;right:12px;top:12px;z-index:15;background:#293b4e;color:white;border:1px solid #647e98;border-radius:6px;padding:8px}#quickPause[hidden]{display:none}
-.gameConfirm>div{width:min(480px,calc(100vw - 32px));text-align:center;line-height:1.55}.gameConfirm button{min-height:40px;vertical-align:middle}
-@media(max-width:600px){.gameConfirm>div{width:calc(100vw - 32px);max-width:480px;padding:22px 18px;line-height:1.55}.gameConfirm button{min-width:104px;min-height:42px;margin:14px 5px 0;display:inline-flex;align-items:center;justify-content:center;line-height:1.2}}
+#settingsPanel{width:min(960px,calc(100% - 24px));height:min(760px,calc(100dvh - 24px));max-width:none;max-height:none;margin:auto;padding:0;border:1px solid #3f5671;border-radius:14px;background:#151e28;color:#e3edf7;color-scheme:dark;box-shadow:0 20px 70px #000a;overflow:hidden}
+#settingsPanel[hidden],#startScreen[hidden],#fpsCounter[hidden]{display:none}
+#settingsPanel::backdrop,.gameConfirm::backdrop{background:#080d15e6}
+#settingsWindow{height:100%;display:grid;grid-template-rows:auto minmax(0,1fr) auto}
+.settingsHeader{display:grid;grid-template-columns:auto minmax(120px,340px) auto;align-items:center;justify-content:space-between;gap:14px;padding:14px 22px;border-bottom:1px solid #34475c;background:#1d2b3a}
+.settingsHeader h2{margin:0;font-size:clamp(17px,3vw,22px)}
+#settingsSearch{width:100%;min-width:0}
+#settingsWindow button,#settingsWindow input:not([type=range]),#settingsWindow select,.gameConfirm button,#pause button,#startScreen button,#quickPause,#gameSettings{background:#26394d;color:#e1eaf4;border:1px solid #4f6b86;border-radius:7px;padding:8px 12px;font:inherit}
+#settingsWindow button,.gameConfirm button,#pause button,#startScreen button,#quickPause,#gameSettings{cursor:pointer}
+#settingsWindow button:hover:not(:disabled),.gameConfirm button:hover{background:#334b65}
+#settingsWindow :focus-visible,.gameConfirm :focus-visible,#quickPause:focus-visible,#gameSettings:focus-visible{outline:2px solid #9acbff;outline-offset:2px}
+#settingsWindow button:disabled,#settingsWindow input:disabled,#settingsWindow select:disabled{opacity:.45;cursor:default}
+.settingsBody{display:grid;grid-template-columns:196px minmax(0,1fr);min-height:0}
+#settingsCategories{display:flex;flex-direction:column;gap:2px;padding:10px 8px;border-right:1px solid #34475c;background:#131c26;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+#settingsCategories button{display:flex;align-items:center;gap:9px;min-height:31px;padding:4px 9px;border-color:transparent;background:transparent;text-align:left;font-size:13px}
+#settingsCategories button[aria-current]{background:#253f59;border-color:#507191;color:#f2f7ff}
+#settingsCategories .settingsSubcategory{padding-left:20px}
+.settingsNavIcon{width:17px;text-align:center;color:#9bc8f3}
+.settingsMain{display:grid;grid-template-rows:auto minmax(0,1fr);min-width:0;min-height:0}
+.settingsCategoryPicker{display:none}
+#settingsRows{grid-row:2;min-height:0;padding:15px 20px 20px;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;outline:none}
+#settingsRows:focus-visible{outline-offset:-3px}
+#settingsRows h3{margin:0 0 12px;font-size:18px}
+.settingRow{display:grid;grid-template-columns:minmax(0,1fr) minmax(190px,1fr);gap:12px;align-items:center;padding:13px 10px;border-top:1px solid #334659;border-left:3px solid transparent;scroll-margin:8px;min-width:0}
+.settingRow[data-modified]{border-left-color:#75b4ef;background:#1b2b3a}
+.settingRow p{margin:5px 0 0;color:#afc2d5;font-size:12px;line-height:1.5;overflow-wrap:anywhere}
+.settingRow small,.settingsControl small{display:block;color:#aac2db;font-size:11px;margin-top:3px}
+.settingControl{display:flex;align-items:center;justify-content:flex-end;gap:7px;flex-wrap:wrap;min-width:0}
+.settingControl input{min-width:0;max-width:100%}
+.settingControl input[type=range]{width:min(125px,100%);accent-color:#83b9f4}
+.settingControl input[type=number]{width:82px}
+.settingControl select{max-width:100%}
+.settingControl .settingsValue{font-size:12px;white-space:nowrap;color:#cbddf1;font-variant-numeric:tabular-nums}
+.settingControl .settingsReset{padding-inline:7px;font-size:12px}
+.settingControl button[aria-pressed=true]{background:#305577;border-color:#6c9dc9}
+.settingsFooter{padding:10px 20px;background:#1d2b3a;border-top:1px solid #34475c}
+#settingsFooter,.settingsUnlock,.settingsAdvancedLinks{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.settingsAdvancedLinks{margin-bottom:12px}
+#settingsNotice{margin:0 0 8px;font-size:12px;color:#b7d9f9}
+#settingsNotice:empty{display:none}
+.settingsSearchResult{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;margin-bottom:8px;text-align:left}
+.settingsSearchResult span{font-size:12px;color:#bdcee0}
+.settingRow.settingHighlight{outline:2px solid #9acbff;outline-offset:-2px;background:#25425d}
+#layoutPreview{position:relative;height:180px;margin:8px 0;background:#10161d;border:1px solid #647e98;border-radius:8px;touch-action:none}
+#layoutPreview button{position:absolute;transform:translate(-50%,-50%);touch-action:none;padding:7px}
+.settingsUnlock input{max-width:100%}
+.gameConfirm{width:min(460px,calc(100% - 30px));max-width:none;max-height:calc(100dvh - 30px);overflow:auto;margin:auto;padding:24px;background:#1b2734;color:#e3edf7;border:1px solid #6887a7;border-radius:12px;text-align:center;overflow-wrap:anywhere}
+.gameConfirm h2{margin:0;font-size:19px}
+.gameConfirm p{margin:12px 0 20px;line-height:1.55}
+.confirmActions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.gameConfirm button{min-height:44px}
+.confirmActions button:last-child{background:#31597c}
+#fpsCounter{position:fixed;top:8px;left:8px;z-index:40;background:#101820cc;padding:5px 8px;color:#83dfa8;font:14px monospace;white-space:pre-line;pointer-events:none}
+#startScreen{position:fixed;inset:0;z-index:35;background:#0b1016e8;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px}
+#countdownDisplay{position:fixed;inset:0;display:grid;place-items:center;font-size:72px;pointer-events:none;z-index:34}
+#countdownDisplay[hidden]{display:none}
+#pause button{margin:4px}
+#portraitSettings{min-height:44px;padding:8px 14px;border:1px solid #4f6b86;border-radius:7px;background:#26394d;color:#e1eaf4;font:inherit;cursor:pointer}
+#quickPause,#gameSettings{position:fixed;top:max(10px,env(safe-area-inset-top));z-index:35;width:44px;height:44px;padding:0;font-size:19px}
+#gameSettings{right:max(12px,env(safe-area-inset-right))}
+#quickPause{right:calc(max(12px,env(safe-area-inset-right)) + 51px)}
+#quickPause[hidden],#gameSettings[hidden]{display:none}
+@media(max-width:700px),(max-height:590px){
+  #settingsPanel{width:min(680px,calc(100% - 16px));height:calc(100dvh - 16px);border-radius:10px}
+  .settingsHeader{padding:8px 10px;gap:7px;grid-template-columns:auto minmax(65px,1fr) auto}
+  .settingsBody{grid-template-columns:minmax(0,1fr)}
+  #settingsCategories{display:none}
+  .settingsCategoryPicker{display:flex;gap:8px;align-items:center;padding:7px 10px;border-bottom:1px solid #34475c;font-size:12px}
+  .settingsCategoryPicker select{flex:1;min-width:0}
+  #settingsRows{padding:12px}
+  .settingsFooter{padding:7px 10px}
+}
+@media(pointer:coarse){
+  #settingsWindow button,#settingsWindow select,#settingsWindow input:not([type=range]){min-height:44px}
+  #settingsCategories button{min-height:36px}
+  #settingsWindow input[type=range]{min-height:36px}
+}
+@media(max-width:480px){
+  .settingRow{grid-template-columns:minmax(0,1fr);gap:8px;padding:10px 8px}
+  .settingControl{justify-content:flex-start}
+  #settingsFooter{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+  #settingsFooter button{font-size:11px;padding-inline:4px}
+  .gameConfirm{padding:18px}
+}
 #performanceProfiler{position:fixed;z-index:45;top:48px;left:8px;width:min(520px,calc(100vw - 16px));max-height:min(72dvh,720px);overflow:hidden;background:#151d26ed;border:1px solid #6e96be;border-radius:10px;box-shadow:0 10px 38px #0009;color:#dce6f0;font-size:12px}
 #performanceProfiler[hidden]{display:none}
 .profiler-header{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;background:#202d3a;border-bottom:1px solid #405264}

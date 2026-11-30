@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Surmowval v0.8.3</title>
+<title>Surmowval v0.9.0</title>
 <style>
 *{box-sizing:border-box;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}input,textarea,[contenteditable="true"]{user-select:text;-webkit-user-select:text}html,body{margin:0;width:100%;height:100%;min-height:100%;overflow:hidden;background:#0f1419;color:#dce6f0;font:15px system-ui,"Malgun Gothic",sans-serif}
 canvas{display:block;width:100%;height:100%}
@@ -52,7 +52,7 @@ body.modal-open #touchControls{display:none!important}
  .card{min-height:0;max-height:calc(100dvh - 125px);padding:10px 8px;font-size:clamp(12px,2.2vh,15px);line-height:1.45;overflow:auto}
 }
 
-#portraitNotice{display:none;position:fixed;inset:0;z-index:50;background:#0f1419;color:#fff;align-items:center;justify-content:center;text-align:center;padding:30px;font-size:20px}
+#portraitNotice{display:none;position:fixed;inset:0;z-index:50;background:#0f1419;color:#fff;align-items:center;justify-content:center;flex-direction:column;gap:14px;text-align:center;padding:30px;font-size:20px}
 @media(orientation:portrait) and (pointer:coarse){#portraitNotice{display:flex}#touchControls{display:none}}
 #statsBody{display:grid;gap:14px}.stats-section h3{margin:0 0 8px;color:#9fc9e8;font-size:16px;border-bottom:1px solid #405264;padding-bottom:6px}.stats-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.statcard{display:flex;flex-direction:column;gap:4px;padding:10px;background:#222e3a;border:1px solid #344656;border-radius:8px;min-width:0}.statname{font-size:12px;color:#aebdca}.statvalue{font-size:15px;color:#f0f5fa;font-variant-numeric:tabular-nums}.statcard small{font-size:11px;color:#8fc7a7}.stats-empty{color:#aab7c4}@media(max-width:650px){.stats-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style><link rel="stylesheet" href="settings.css"></head>
@@ -61,10 +61,11 @@ body.modal-open #touchControls{display:none!important}
 <div id="hud"><div class="bar"><div id="xpFill" class="fill"></div><span id="xpText"></span></div><div id="clock">00:00</div><div id="weaponHud"></div></div>
 <div id="health" class="bar"><div id="hpFill" class="fill"></div><span id="hpText"></span></div>
 <div id="hint">WASD / 방향키 이동 · R 재장전 · TAB 플레이어 스탯 · ESC 일시정지 · M 음소거 전환 · F2 FPS</div>
-<div id="touchControls"><div id="stickBase"><div id="stickKnob"></div></div><div id="touchButtons"><button class="touchBtn" id="touchReload">장전</button><button class="touchBtn" id="touchStats">스탯</button><button class="touchBtn" id="touchPause">정지</button><button class="touchBtn" id="touchMute">음소거</button></div></div><div id="portraitNotice">Surmowval은 가로 화면만 지원합니다.<br>기기를 가로로 돌려주세요.</div>
+<div id="touchControls"><div id="stickBase"><div id="stickKnob"></div></div><div id="touchButtons"><button class="touchBtn" id="touchReload">장전</button><button class="touchBtn" id="touchStats">스탯</button><button class="touchBtn" id="touchPause">정지</button><button class="touchBtn" id="touchMute">음소거</button></div></div><div id="portraitNotice"><div>Surmowval은 가로 화면만 지원합니다.<br>기기를 가로로 돌려주세요.</div><button id="portraitSettings" type="button" disabled>환경설정</button></div>
 <div id="overlay" hidden><h1 id="heading"></h1><p id="subtitle"></p><div id="cards"></div><button id="resume" hidden>계속하기</button><button id="restartGame" hidden>다시 시작</button></div>
 <div id="stats" hidden><header id="statsHeader"><h2>플레이어 스탯</h2><button id="closeStats" type="button">닫기</button></header><div id="statsBody"></div><p style="text-align:right;color:#aab7c4">TAB: 닫기</p></div>
-<div id="pause" hidden><h1>일시정지</h1><p>ESC 또는 계속하기를 눌러 재개</p><button id="resumePause">계속하기</button><button onclick="openSettings()">환경설정</button><button id="quitGame">게임 포기</button></div><button id="quickPause" hidden>Ⅱ</button>
+<div id="pause" hidden><h1>일시정지</h1><p>ESC 또는 계속하기를 눌러 재개</p><button id="resumePause">계속하기</button><button onclick="openSettings()">환경설정</button><button id="quitGame">게임 포기</button></div>
+<button id="quickPause" type="button" aria-label="일시정지" hidden>Ⅱ</button><button id="gameSettings" type="button" aria-label="환경설정" title="환경설정" hidden>⚙</button>
 <section id="performanceProfiler" hidden aria-label="성능 프로파일러">
  <header class="profiler-header"><strong>성능 프로파일러 <span id="profilerStatus">중지</span></strong><div><button id="profilerCollapse" type="button" aria-expanded="true">접기</button><button id="profilerStop" type="button">측정 중지</button></div></header>
  <div id="profilerContent">
@@ -105,9 +106,10 @@ window.addEventListener("error",showStartupError,true);
 <script src="sound-engine.js"></script>
 <script src="performance-profiler.js"></script>
 <script src="enemy-simulation.js"></script>
+<script src="map-items.js"></script>
 <script>
 "use strict";
-const VERSION="0.8.3";
+const VERSION="0.9.0";
 const MAP=7500, DT=1/60, PLAYER_SPEED=500, MAX_HP=100, TPS=60;
 const VIEW_HEIGHT=1080, MAX_FRAME_DELTA=.25;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), rand=(a,b)=>a+Math.random()*(b-a), d2=(a,b)=>(a.x-b.x)**2+(a.y-b.y)**2;
@@ -115,6 +117,10 @@ let GRAPHICS_SCALE=Settings.scale/100;
 const spriteURLs=Array.from({length:8},(_,i)=>`./assets/player/normal/player_${i}.png`);
 const sprites=spriteURLs.map(src=>{const im=new Image();im.src=src;return im});
 const enemySprite=new Image();enemySprite.src='./assets/enemy/enemy_normal.png';
+const mapItemSpriteURLs={"medkit":"./assets/items/medkit.png","magnet":"./assets/items/magnet.png"};
+const mapItemSprites=Object.fromEntries(Object.entries(mapItemSpriteURLs).map(([kind,src])=>{
+ const image=new Image();image.src=src;return [kind,image];
+}));
 
 const WEAPONS={
 pistol:{name:"권총",damage:40,rate:2,range:200,speed:1000,count:1,spread:0,pierce:0,movement:1,mag:12,reload:1.1,upgrade:[.15,.05]},
@@ -161,7 +167,7 @@ profiler.setMetadataProvider(()=>({
 window.togglePerformanceProfiler=()=>profiler.toggle();
 window.performanceProfilerEnabled=()=>profiler.enabled;
 let s,keys=new Set(),acc=0,last=performance.now(),paused=false,statsOpen=false,autoPaused=false,muted=false,menuSignature="";
-function makeState(){return {p:{x:MAP/2,y:MAP/2,hp:100,maxHp:100,speed:500,level:1,xp:0,damageCd:0,regen:0,moveX:0,moveY:1,attackX:1,attackY:0,attackRelease:0},weapon:"pistol",weaponLevel:1,parts:{},ammo:12,reload:0,reloadDelay:0,cooldown:0,enemies:[],shots:[],gems:[],drones:[],fields:[],particles:[],texts:[],stacks:{},choices:[],pending:0,elapsed:0,kills:0,spawnCredit:0,empCooldown:0,uid:0,seed:Math.random()*1e9|0};}
+function makeState(){return {p:{x:MAP/2,y:MAP/2,hp:100,maxHp:100,speed:500,level:1,xp:0,damageCd:0,regen:0,moveX:0,moveY:1,attackX:1,attackY:0,attackRelease:0},weapon:"pistol",weaponLevel:1,parts:{},ammo:12,reload:0,reloadDelay:0,cooldown:0,enemies:[],shots:[],gems:[],mapItems:MapItems.create(),drones:[],fields:[],particles:[],texts:[],stacks:{},choices:[],pending:0,elapsed:0,kills:0,spawnCredit:0,empCooldown:0,uid:0,seed:Math.random()*1e9|0};}
 function sound(id,bus,gap){soundEngine.play(id,bus,gap)}
 function toggleMute(){Settings.mutes.master=!Settings.mutes.master;saveSettings();applyGameSettings()}
 addEventListener('pointerdown',()=>soundEngine.unlock(),true);
@@ -198,11 +204,14 @@ function upgradeChoices(){
  s.choices=chosen;
 }
 function offerXp(amount){s.p.xp+=amount*(1+(s.stacks.wisdom||0)*.10);while(s.p.xp>=xpRequired(s.p.level)){s.p.xp-=xpRequired(s.p.level);s.p.level++;s.pending++;sound("level_up","ui",.08)}if(s.choices.length===0&&s.pending)upgradeChoices()}
+const XP_REQUIREMENTS=[
+ 5,10,25,50,75,
+ 100,150,200,250,300
+];
 function xpRequired(level){
- const fullBands=Math.floor(level/5),levelsInBand=level%5;
- // Anchor at Lv.1 (10 XP) so Lv.5 closes the first band at 30 XP.
- const completedIncrease=25*fullBands*(fullBands+1)/2;
- return 10-5+completedIncrease+levelsInBand*5*(fullBands+1);
+ const band=Math.floor((level-1)/5);
+ if(band<XP_REQUIREMENTS.length)return XP_REQUIREMENTS[band];
+ return XP_REQUIREMENTS.at(-1)+(band-XP_REQUIREMENTS.length+1)*50;
 }
 function syncDrones(){while(s.drones.length<(s.stacks.familiar||0))s.drones.push({x:s.p.x,y:s.p.y,cool:0})}
 function gameView(){
@@ -244,12 +253,13 @@ function updateEnemies(dt,view,measurement){
  const nearby=EnemySimulation.updateMovement(s.enemies,s.p,view,dt,s.stacks.slow_field||0,Settings,MAP);
  // Record contact before any position correction so separation cannot cancel damage.
  let touched=s.p.damageCd<=0&&nearby.some(e=>EnemySimulation.touchingPlayer(s.p,e));
+ const playerBody=Settings.playerEnemyCollision?s.p:null;
+ if(playerBody&&EnemySimulation.solvePlayerContacts(playerBody,nearby,MAP))touched=true;
+ const candidates=EnemySimulation.collisionCandidates(s.enemies,nearby,s.p,view,Settings,dt);
  if(measurement)measurement.endScope("update.enemies",started);
- EnemySimulation.solve(nearby,dt,Settings,MAP,measurement);
+ EnemySimulation.solve(candidates,dt,Settings,MAP,measurement,playerBody,nearby.length);
  const contactStarted=measurement?.beginScope("update.enemies");
- if(Settings.playerEnemyCollision){
-  if(EnemySimulation.solvePlayerContacts(s.p,nearby,MAP))touched=true;
- }else if(s.p.damageCd<=0&&!touched){
+ if(s.p.damageCd<=0&&!touched){
   touched=nearby.some(e=>EnemySimulation.touchingPlayer(s.p,e));
  }
  if(touched&&s.p.damageCd<=0){
@@ -259,19 +269,31 @@ function updateEnemies(dt,view,measurement){
  if(measurement)measurement.endScope("update.enemies",contactStarted);
 }
 function updateShots(dt){let alive=[];for(let b of s.shots){let dx=b.vx*dt,dy=b.vy*dt,len=Math.hypot(dx,dy),factor=Math.min(1,b.remaining/Math.max(len,.001));b.x+=dx*factor;b.y+=dy*factor;b.remaining-=len*factor;let hit=false;for(let e of s.enemies){if(e.hp>0&&!b.hit.has(e.uid)&&d2(e,b)<25**2){damageEnemy(e,b.damage);b.hit.add(e.uid);if(b.pierce<=0){hit=true;break}b.pierce--}}if(!hit&&b.remaining>0)alive.push(b)}s.shots=alive;s.enemies=s.enemies.filter(e=>e.hp>0)}
-function updateGems(dt){for(let g of s.gems){let dx=s.p.x-g.x,dy=s.p.y-g.y,d=Math.hypot(dx,dy),range=150*(1+(s.stacks.magnet||0)*.10);if(d<range)g.attract=true;if(g.attract&&d>0){g.x+=dx/d*Math.min(d,1000*dt);g.y+=dy/d*Math.min(d,1000*dt)}if(d<20)g.collected=true}let n=s.gems.filter(g=>g.collected).reduce((sum,g)=>sum+g.xp,0);s.gems=s.gems.filter(g=>!g.collected);if(n){if(Settings.xp)addFloat(s.p.x,s.p.y,"+"+n+" XP","#69c9a1");sound("xp_pickup","ui",.06);offerXp(n)}}
+function updateGems(dt,range=MapItems.pullRange(s.stacks.magnet)){
+ let xp=0,kept=0;
+ for(const gem of s.gems){
+  if(MapItems.pull(gem,s.p,dt,range))xp+=gem.xp;
+  else s.gems[kept++]=gem;
+ }
+ s.gems.length=kept;
+ if(xp){if(Settings.xp)addFloat(s.p.x,s.p.y,"+"+xp+" XP","#69c9a1");sound("xp_pickup","ui",.06);offerXp(xp)}
+}
 function addFloat(x,y,text,color){if(s.texts.length<200)s.texts.push({x,y,text,color,life:.7})}
 function updateParticles(dt){for(const t of s.texts){t.life-=dt;t.y-=35*dt}s.texts=s.texts.filter(t=>t.life>0);for(const p of s.particles){p.life-=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.vx*=Math.exp(-3*dt);p.vy*=Math.exp(-3*dt)}s.particles=s.particles.filter(p=>p.life>0)}
+function spawnClock(){
+ return Math.round(s.elapsed*TPS)/TPS;
+}
 function update(dt){
  const profiling=profiler.enabled;let mark;
  if(profiling)mark=profiler.beginScope("update.effects");updateParticles(dt);if(profiling)profiler.endScope("update.effects",mark);
+ const spawnSeconds=spawnClock();
  s.elapsed+=dt;
  if(profiling)mark=profiler.beginScope("update.player");
  s.p.prevX=s.p.x;s.p.prevY=s.p.y;
  updatePlayer(dt);if(profiling)profiler.endScope("update.player",mark);
  const view=gameView(),measurement=profiling?profiler:null;
  if(profiling)mark=profiler.beginScope("update.spawn");
- const spawned=EnemySimulation.advanceSpawn(s,dt,Settings,()=>spawnOutside(view));
+ const spawned=EnemySimulation.advanceSpawn(s,spawnSeconds,dt,Settings,()=>spawnOutside(view));
  if(profiling){
   profiler.endScope("update.spawn",mark);
   profiler.recordEnemyTick(spawned);
@@ -281,7 +303,11 @@ function update(dt){
  if(profiling)mark=profiler.beginScope("update.drones");updateDrones(dt);if(profiling)profiler.endScope("update.drones",mark);
  if(profiling)mark=profiler.beginScope("update.fields");updateFields(dt);if(profiling)profiler.endScope("update.fields",mark);
  if(profiling)mark=profiler.beginScope("update.projectiles");updateShots(dt);if(profiling)profiler.endScope("update.projectiles",mark);
- if(profiling)mark=profiler.beginScope("update.experience");updateGems(dt);if(profiling)profiler.endScope("update.experience",mark);
+ const pickupRange=MapItems.pullRange(s.stacks.magnet);
+ if(profiling)mark=profiler.beginScope("update.mapItems");
+ MapItems.update(s.mapItems,s.p,s.gems,gameView,MAP,spawnClock(),dt,pickupRange);
+ if(profiling)profiler.endScope("update.mapItems",mark);
+ if(profiling)mark=profiler.beginScope("update.experience");updateGems(dt,pickupRange);if(profiling)profiler.endScope("update.experience",mark);
 }
 function chooseUpgrade(i){
  let k=s.choices[i];if(!k)return;
@@ -345,6 +371,9 @@ function drawWorld(){
  if(profiling)mark=profiler.beginScope("render.effects");
  if(Settings.particles)for(const p of s.particles){ctx.globalAlpha=p.life/p.maxLife;ctx.fillStyle=p.color;ctx.beginPath();ctx.arc(p.x,p.y,p.size*(.5+.5*p.life/p.maxLife),0,Math.PI*2);ctx.fill()}ctx.globalAlpha=1;
  if(profiling)profiler.endScope("render.effects",mark);
+ if(profiling)mark=profiler.beginScope("render.mapItems");
+ MapItems.draw(ctx,s.mapItems,view,s.elapsed,GRAPHICS_SCALE,Settings.motion,mapItemSprites,profiling?profiler:null);
+ if(profiling)profiler.endScope("render.mapItems",mark);
  if(profiling)mark=profiler.beginScope("render.objects");
  for(let g of s.gems){ctx.fillStyle=g.xp>=5?"#c18aff":g.xp>=3?"#6e9fff":g.xp>=2?"#62d6b0":"#55bf8b";ctx.beginPath();ctx.arc(g.x,g.y+Math.sin(s.elapsed*4+g.x*.03)*1.5,(g.xp>=5?12:g.xp>=3?10:g.xp>=2?8:6)*(1+.06*Math.sin(s.elapsed*5+g.y*.03)),0,Math.PI*2);ctx.fill()}
  for(let f of s.fields){ctx.globalAlpha=.2;ctx.fillStyle="#55aaf5";ctx.beginPath();ctx.arc(f.x,f.y,180,0,7);ctx.fill();ctx.globalAlpha=1} if((s.stacks.slow_field||0)>0){
@@ -371,11 +400,24 @@ function drawWorld(){
  for(let b of s.shots){ctx.fillStyle=b.color;ctx.beginPath();ctx.arc(b.x,b.y,4,0,7);ctx.fill()}
  if(profiling)profiler.endScope("render.objects",mark);
  if(profiling)mark=profiler.beginScope("render.player");
- drawPlayer(ctx);if(Settings.hitboxes){ctx.save();ctx.strokeStyle="#ffdb77";ctx.lineWidth=1.5;ctx.setLineDash([5,4]);for(const e of s.enemies){ctx.beginPath();ctx.arc(e.x,e.y,25,0,Math.PI*2);ctx.stroke()}ctx.strokeStyle="#75e5a5";ctx.beginPath();ctx.arc(s.p.x,s.p.y,30,0,Math.PI*2);ctx.stroke();ctx.restore()}
+ drawPlayer(ctx);
+ if(Settings.hitboxes){
+  ctx.save();ctx.lineWidth=1.5;
+  ctx.strokeStyle="#86bdf5";ctx.setLineDash([5,4]);ctx.beginPath();
+  for(const e of s.enemies){ctx.moveTo(e.x+25,e.y);ctx.arc(e.x,e.y,25,0,Math.PI*2)}
+  ctx.stroke();
+  ctx.setLineDash([]);ctx.strokeStyle="#ffdb77";
+  for(const e of s.enemies){const box=EnemySimulation.bounds(e);ctx.strokeRect(box.left,box.top,e.width,e.height)}
+  ctx.strokeStyle="#75e5a5";ctx.beginPath();ctx.arc(s.p.x,s.p.y,EnemySimulation.PLAYER_RADIUS,0,Math.PI*2);ctx.stroke();
+  ctx.restore();
+ }
  if(profiling)profiler.endScope("render.player",mark);
  if(profiling)mark=profiler.beginScope("render.text");
  ctx.save();ctx.font="bold 20px sans-serif";ctx.textAlign="center";for(const t of s.texts){ctx.globalAlpha=t.life/.7;ctx.fillStyle=t.color;ctx.fillText(t.text,t.x,t.y-30)}ctx.restore();
  if(profiling)profiler.endScope("render.text",mark);
+}
+function rangeLabel(distance,decimals=2){
+ return Settings.unit==="내부 단위"?`${distance.toFixed(decimals)} 단위`:`${(distance/10).toFixed(decimals)}m`;
 }
 function renderStats(){
  const ws=weaponStats(),b=baseWeapon(),scope=equippedPart("optic"),magazine=equippedPart("magazine");
@@ -383,7 +425,7 @@ function renderStats(){
   ["무기",WEAPONS[s.weapon].name,`강화 Lv.${s.weaponLevel}`],
   ["공격력",ws.damage.toFixed(1),`기본 ${b.damage} · 레벨당 +${b.upgrade[0]*100}%`],
   ["공격 속도",`${ws.rate.toFixed(2)}/초`,`기본 ${b.rate}/초 · 레벨당 +5%`],
-  ["사거리",`${(ws.range/10).toFixed(2)}m`,`기본 ${(b.range/10).toFixed(1)}m · 관통 ${ws.pierce}`],
+  ["사거리",rangeLabel(ws.range),`기본 ${rangeLabel(b.range,1)} · 관통 ${ws.pierce}`],
   ["탄창",`${magazineSize()}발`,`기본 ${b.mag}발`],
   ["재장전",`${ws.reloadTime.toFixed(2)}초`,"무기 고유 능력치"],
   ["이동속도",String(Math.round(s.p.speed)),`무기 ${Math.round(b.movement*100)}% · 강화 Lv.${s.stacks.speed||0}`]
@@ -392,7 +434,7 @@ function renderStats(){
   const equipped=s.parts[slot],part=equipped&&PARTS[equipped.id];
   if(!part)return [slot==="optic"?"조준경":"탄창 파츠","미장착",""];
   const increase=partIncrease({...part,level:equipped.level},slot==="optic"?b.range:b.mag,slot==="magazine");
-  return [part.name,`${RNAME[part.rarity]} · Lv.${equipped.level}`,slot==="optic"?`사거리 +${(increase/10).toFixed(2)}m`:`용량 +${increase}발`];
+  return [part.name,`${RNAME[part.rarity]} · Lv.${equipped.level}`,slot==="optic"?`사거리 +${rangeLabel(increase)}`:`용량 +${increase}발`];
  });
  const player=Object.keys(UP).filter(key=>!["familiar","emp","slow_field"].includes(key)&&(s.stacks[key]||0)>0).map(key=>{
   const item=UP[key],level=s.stacks[key];
@@ -410,7 +452,7 @@ function renderStats(){
 function renderHud(){let p=s.p;$("xpFill").style.width=`${p.xp/xpRequired(p.level)*100}%`;$("xpText").textContent=`레벨 ${p.level} · 경험치 ${Math.floor(p.xp)} / ${xpRequired(p.level)}`;$("clock").textContent=`${String(Math.floor(s.elapsed/60)).padStart(2,"0")}:${String(Math.floor(s.elapsed%60)).padStart(2,"0")}`;$("hpFill").style.width=`${p.hp/p.maxHp*100}%`;$("hpText").textContent=`체력 ${Math.ceil(p.hp)} / ${p.maxHp}`;$("weaponHud").textContent=`${WEAPONS[s.weapon].name} Lv.${s.weaponLevel} · 탄약 ${s.ammo}/${magazineSize()}${s.reload>0?" · 재장전 중":""} · 사운드 ${muted?"OFF":"ON"}`}
 function keyEffect(key,current,next){if(key==="regeneration")return `재생 ${current.toFixed(1)} → ${next.toFixed(1)} HP/초`;if(key==="kill_heal")return `처치 회복 ${current.toFixed(1)} → ${next.toFixed(1)} HP`;if(key==="emp")return `피해 ${current} → ${next}/틱`;if(key==="slow_field")return `감속 ${(current*100).toFixed(0)}%p → ${(next*100).toFixed(0)}%p`;if(key==="familiar")return `드론 ${current} → ${next}대`;return `효과 +${current} → +${next}`}
 function showChoices(){
- let signature=s.choices.join("|")+":"+s.pending+":"+s.weaponLevel+":"+JSON.stringify(s.stacks)+":"+JSON.stringify(s.parts);
+ let signature=s.choices.join("|")+":"+s.pending+":"+s.weaponLevel+":"+JSON.stringify(s.stacks)+":"+JSON.stringify(s.parts)+":"+Settings.unit;
  if(signature===menuSignature)return;
  menuSignature=signature;
  let cards=$("cards");cards.innerHTML="";
@@ -423,7 +465,7 @@ function showChoices(){
    const nextLevel=same?equipped.level+1:1,base=part.slot==="optic"?baseWeapon().range:baseWeapon().mag,currentPart=equipped&&PARTS[equipped.id]?{...PARTS[equipped.id],level:equipped.level}:null,nextPart={...part,level:nextLevel};
    const before=base+partIncrease(currentPart,base,part.slot==="magazine"),after=base+partIncrease(nextPart,base,part.slot==="magazine");
    lines.push(`${part.slot==="optic"?"조준경":"탄창"}: ${current} → ${part.name} Lv.${nextLevel}`);
-   lines.push(part.slot==="optic"?`사거리 ${(before/10).toFixed(2)}m → ${(after/10).toFixed(2)}m`:`탄창 ${Math.round(before)}발 → ${Math.round(after)}발`);
+   lines.push(part.slot==="optic"?`사거리 ${rangeLabel(before)} → ${rangeLabel(after)}`:`탄창 ${Math.round(before)}발 → ${Math.round(after)}발`);
   }else if(k==="weapon_upgrade"){
    const b=baseWeapon(),current=weaponStats(),nextLevel=s.weaponLevel+1;
    lines.push(`현재 Lv.${s.weaponLevel} → 변경 Lv.${nextLevel}`);
@@ -434,7 +476,7 @@ function showChoices(){
    lines.push(`${WEAPONS[s.weapon].name} Lv.${s.weaponLevel} → ${next.name} Lv.1`);
    lines.push(`공격력 ${weaponStats().damage.toFixed(1)} → ${(next.damage*(1+next.upgrade[0])).toFixed(1)}`);
    lines.push(`공격 속도 ${weaponStats().rate.toFixed(2)} → ${(next.rate*(1+next.upgrade[1])).toFixed(2)}/초`);
-   lines.push(`사거리 ${(weaponStats().range/10).toFixed(2)}m → ${((next.range+partIncrease(scope,next.range))/10).toFixed(2)}m`);
+   lines.push(`사거리 ${rangeLabel(weaponStats().range)} → ${rangeLabel(next.range+partIncrease(scope,next.range))}`);
    lines.push(`탄창 ${magazineSize()}발 → ${next.mag+partIncrease(mag,next.mag,true)}발`);
   }
   let b=document.createElement("button");b.className=`card ${rarity||"weapon-card"}`;
@@ -448,7 +490,7 @@ function showChoices(){
 function render(){drawWorld();const profiling=profiler.enabled;let mark;if(profiling)mark=profiler.beginScope("render.ui");renderHud();
  const modalOpen=!!(!started||settingsOpen||s.choices.length||paused||autoPaused||statsOpen||s.p.hp<=0);
  document.body.classList.toggle("modal-open",modalOpen);if(s.choices.length)showChoices();else if(!paused){$("overlay").hidden=true;menuSignature="";}if(s.p.hp<=0){if(!s.gameOverSound){s.gameOverSound=true;sound("game_over","ui",0)}$("overlay").hidden=false;$("heading").textContent="게임 오버";$("subtitle").textContent=`생존 시간 ${$("clock").textContent} · 처치 ${s.kills}`;$("cards").innerHTML="";$("restartGame").hidden=false;}else{$("restartGame").hidden=true;}if(profiling)profiler.endScope("render.ui",mark);}
-let started=false,settingsOpen=false,countdownEnd=0,lastRender=0,fpsStart=0,fpsFrames=0;
+let started=false,settingsOpen=false,countdownEnd=0,settingsCountdownRemaining=0,lastRender=0,fpsStart=0,fpsFrames=0;
 function frame(now){
  const profiling=profiler.enabled,frameCpuStart=profiling?performance.now():0;
  if(profiling)profiler.beginFrame(now);
@@ -472,10 +514,13 @@ function frame(now){
   if(Settings.audioDebug)lines.push(`Audio: ${soundEngine.voices.size}/${Settings.voices} · ${soundEngine.ctx?.state||'대기'}`);
   $("fpsCounter").textContent=lines.join('\n');fpsStart=now;fpsFrames=0;
  }
- $("countdownDisplay").hidden=!started||now>=countdownEnd||settingsOpen;$("countdownDisplay").textContent=Math.ceil((countdownEnd-now)/1000);$("quickPause").hidden=!started||settingsOpen||paused||autoPaused||statsOpen||s.choices.length>0||s.p.hp<=0;
+ $("countdownDisplay").hidden=!started||now>=countdownEnd||settingsOpen;$("countdownDisplay").textContent=Math.ceil((countdownEnd-now)/1000);
+ const controlsHidden=!started||settingsOpen||paused||autoPaused||statsOpen||s.choices.length>0||s.p.hp<=0;
+ $("quickPause").hidden=controlsHidden;
+ $("gameSettings").hidden=controlsHidden;
  if(profiling){
   const stats=profiler.enemyMetrics;
-  EnemySimulation.spawnProfile(s.elapsed,Settings,stats);
+  EnemySimulation.spawnProfile(spawnClock(),Settings,stats);
   stats.enemies=s.enemies.length;
   stats.active=0;
   for(const enemy of s.enemies)if(enemy.active)stats.active++;
@@ -483,7 +528,7 @@ function frame(now){
   stats.hashMode=Settings.hashMode;
   stats.cellSize=Settings.hashCellSize;
   stats.configuredIterations=Settings.collisionIterations;
-  profiler.finishFrame(now,performance.now()-frameCpuStart,rendered,s.enemies.length,s.gems.length,s.shots.length,s.drones.length,s.fields.length,s.particles.length,s.texts.length);
+  profiler.finishFrame(now,performance.now()-frameCpuStart,rendered,s.enemies.length,s.gems.length,s.shots.length,s.drones.length,s.fields.length,s.particles.length,s.texts.length,s.mapItems.items.length);
  }
  requestAnimationFrame(frame);
 }
@@ -527,8 +572,8 @@ $("resumePause").onclick=()=>{paused=false;autoPaused=false;keys.clear();acc=0;l
 let stickPointer=null,stickVector={x:0,y:0};
 const stickBase=$("stickBase"),stickKnob=$("stickKnob");
 function moveStick(e){let r=stickBase.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2,dx=e.clientX-cx,dy=e.clientY-cy,max=r.width*.34,len=Math.hypot(dx,dy),k=len>max?max/len:1;stickVector={x:dx*k/max,y:dy*k/max};stickKnob.style.transform=`translate(${stickVector.x*max}px,${stickVector.y*max}px)`}
-$("touchControls").addEventListener("pointerdown",e=>{if(Settings.stickMode!=="터치 위치 기반"||e.target.closest("button")||e.target.closest("#stickBase")||e.clientX>innerWidth*.55)return;stickBase.style.left=e.clientX-stickBase.offsetWidth/2+"px";stickBase.style.top=e.clientY-stickBase.offsetHeight/2+"px";stickPointer=e.pointerId;stickBase.setPointerCapture(e.pointerId);moveStick(e)});
-stickBase.addEventListener("pointerdown",e=>{stickPointer=e.pointerId;stickBase.setPointerCapture(stickPointer);moveStick(e)});
+$("touchControls").addEventListener("pointerdown",e=>{if(settingsOpen||Settings.stickMode!=="터치 위치 기반"||e.target.closest("button")||e.target.closest("#stickBase")||e.clientX>innerWidth*.55)return;stickBase.style.left=e.clientX-stickBase.offsetWidth/2+"px";stickBase.style.top=e.clientY-stickBase.offsetHeight/2+"px";stickPointer=e.pointerId;stickBase.setPointerCapture(e.pointerId);moveStick(e)});
+stickBase.addEventListener("pointerdown",e=>{if(settingsOpen)return;stickPointer=e.pointerId;stickBase.setPointerCapture(stickPointer);moveStick(e)});
 stickBase.addEventListener("pointermove",e=>{if(e.pointerId===stickPointer)moveStick(e)});
 function resetStick(){stickPointer=null;stickVector={x:0,y:0};stickKnob.style.transform="translate(0,0)"}
 stickBase.addEventListener("pointerup",resetStick);stickBase.addEventListener("pointercancel",resetStick);
@@ -536,6 +581,7 @@ function bindTouchButton(id,action){
  const button=$(id);
  if(!button)return;
  button.addEventListener("pointerdown",e=>{
+  if(settingsOpen)return;
   e.preventDefault();
   e.stopPropagation();
   if(e.pointerType==="mouse"&&e.button!==0)return;
@@ -564,16 +610,30 @@ bindTouchButton("touchMute",()=>{toggleMute();renderHud()});
 function restartGame(){soundEngine.stop();s=makeState();if(profiler.enabled)profiler.resetEnemyWorld();keys.clear();acc=0;paused=false;statsOpen=false;autoPaused=false;$("stats").hidden=true;$("pause").hidden=true;$("overlay").hidden=true;$("restartGame").hidden=true;last=performance.now();countdownEnd=last+Number(Settings.countdown)*1000}
 $("restartGame").onclick=restartGame;
 $("quickPause").onclick=()=>{paused=true;keys.clear();resetStick();$("pause").querySelector("h1").textContent="일시정지";$("pause").hidden=false};
-$("quitGame").onclick=()=>gameConfirm("현재 게임을 포기하고 시작 화면으로 돌아갈까요?",()=>{restartGame();started=false;$("startScreen").hidden=false});
+$("gameSettings").onclick=()=>openSettings();
+$("portraitSettings").onclick=()=>openSettings();
+$("quitGame").onclick=()=>gameConfirm("현재 게임을 포기하고 시작 화면으로 돌아갈까요?",()=>{restartGame();started=false;$("startScreen").hidden=false},"게임 포기");
 s=makeState();
 window.applyGameSettings=function(){GRAPHICS_SCALE=Settings.scale/100;muted=Settings.mutes.master;soundEngine.applySettings();$("fpsCounter").hidden=![Settings.fps,Settings.frameTime,Settings.objects,Settings.camera,Settings.audioDebug].some(Boolean);for(const id of ["hud","health","hint"]){$(id).style.scale=Settings.uiScale/100;$(id).style.opacity=Settings.opacity/100}stickBase.style.width=stickBase.style.height=132*Settings.stickSize/100+"px";stickBase.style.opacity=Settings.stickOpacity/100;stickKnob.style.width=stickKnob.style.height=50*Settings.stickSize/100+"px";stickKnob.style.left=stickKnob.style.top=39*Settings.stickSize/100+"px";stickBase.style.left="28px";stickBase.style.top="";for(const b of document.querySelectorAll(".touchBtn")){b.style.width=b.style.height=64*Settings.buttonSize/100+"px";let pos=Settings.layout[b.id];b.style.position=pos?"fixed":"relative";b.style.left=pos?`clamp(${32*Settings.buttonSize/100}px, ${pos.x*100}vw, calc(100vw - ${32*Settings.buttonSize/100}px))`:"";b.style.top=pos?`clamp(${32*Settings.buttonSize/100}px, ${pos.y*100}vh, calc(100vh - ${32*Settings.buttonSize/100}px))`:"";b.style.transform=pos?"translate(-50%,-50%)":""}$("touchButtons").style.gridTemplateColumns=`repeat(2,${64*Settings.buttonSize/100}px)`;resize();if(statsOpen)renderStats();};
-window.onSettingsOpen=()=>{settingsOpen=true;keys.clear();resetStick()};window.onSettingsClose=()=>{settingsOpen=false;keys.clear();last=performance.now()};
+window.onSettingsOpen=()=>{
+ settingsOpen=true;
+ settingsCountdownRemaining=started?Math.max(0,countdownEnd-performance.now()):0;
+ keys.clear();resetStick();acc=0;
+};
+window.onSettingsClose=()=>{
+ settingsOpen=false;
+ last=performance.now();
+ if(settingsCountdownRemaining>0)countdownEnd=last+settingsCountdownRemaining;
+ settingsCountdownRemaining=0;
+ keys.clear();resetStick();acc=0;
+};
 $("startPlay").onclick=()=>{started=true;$("startScreen").hidden=true;countdownEnd=performance.now()+Number(Settings.countdown)*1000;keys.clear()};
 applyGameSettings();
 render();
 window.removeEventListener("error",showStartupError,true);
 $("startPlay").disabled=false;
 $("startSettings").disabled=false;
+$("portraitSettings").disabled=false;
 last=performance.now();
 requestAnimationFrame(frame);
 </script></body></html>

@@ -2,47 +2,37 @@
 
 const EnemySimulation = (() => {
   const PLAYER_RADIUS = 15;
-  const NORMAL_ENEMY = Object.freeze({ radius: 15, width: 25, height: 25 });
+  // The body stays in world units, independent of sprite scaling and player contact.
+  const NORMAL_ENEMY = Object.freeze({ radius: 15, width: 44, height: 36 });
   const CONTACT_EPSILON = .001;
+  const COLLISION_SLOP = .05;
+  const MULTI_CONTACT_DAMPING = 1.6;
+  const CROWD_BRAKE = 6;
+  const CROWD_BRAKE_DECAY = .5;
 
   function spawnProfile(seconds, settings, out) {
-    const period = settings.spawnPeriod;
-    const transition = Math.min(settings.spawnTransition, period);
-    const half = transition / 2;
-    const started = Math.floor((seconds + half) / period);
-    let addedArea = 0;
-    let addedSlope = 0;
-    if (started > 0) {
-      // Each completed, symmetric transition has the same area as a step at its midpoint.
-      const completed = started - 1;
-      const sinceStart = seconds - (started * period - half);
-      const u = Math.max(0, Math.min(1, sinceStart / transition));
-      addedArea = completed * (seconds - period * started / 2);
-      // Integral of smoothstep(u) over the current transition, then a constant slope.
-      addedArea += transition * u ** 3 * (1 - u / 2) + Math.max(0, sinceStart - transition);
-      addedSlope = completed + u * u * (3 - 2 * u);
-    }
-    const raw = settings.spawnInitial + settings.spawnSlope * seconds + settings.spawnSlopeStep * addedArea;
+    const steps = Math.floor(seconds / settings.spawnPeriod);
+    const raw = settings.spawnInitial + steps * settings.spawnStep;
     const limited = raw >= settings.spawnRateLimit;
     const rate = limited ? settings.spawnRateLimit : raw;
     if (out) {
       out.targetRate = rate;
-      out.slope = limited ? 0 : settings.spawnSlope + settings.spawnSlopeStep * addedSlope;
       out.rateLimited = limited;
     }
     return rate;
   }
 
-  function advanceSpawn(state, dt, settings, spawn, stats) {
-    const rate = spawnProfile(state.elapsed, settings, stats);
+  function advanceSpawn(state, seconds, dt, settings, spawn) {
+    const rate = spawnProfile(seconds, settings);
     const room = settings.enemyLimit - state.enemies.length;
     if (room <= 0) {
       state.spawnCredit = 0;
       return 0;
     }
     const credit = state.spawnCredit + rate * dt;
-    const whole = Math.floor(credit);
-    state.spawnCredit = whole < room ? credit - whole : 0;
+    // Keep exact whole-mob thresholds stable against fixed-tick rounding.
+    const whole = Math.floor(credit + 1e-9);
+    state.spawnCredit = whole < room ? Math.max(0, credit - whole) : 0;
     let spawned = 0;
     for (let i = 0; i < Math.min(whole, room); i++) {
       if (spawn()) spawned++;
@@ -151,73 +141,142 @@ const EnemySimulation = (() => {
       Math.abs(a.y - b.y) < (a.height + b.height) / 2;
   }
 
-  function resolve(a, b, map) {
+  function collectContact(a, b, stats) {
     const dx = b.x - a.x, dy = b.y - a.y;
     const overlapX = (a.width + b.width) / 2 - Math.abs(dx);
+    if (overlapX <= 0) return;
     const overlapY = (a.height + b.height) / 2 - Math.abs(dy);
-    if (overlapX <= 0 || overlapY <= 0) return;
-    const horizontal = overlapX <= overlapY;
-    const axis = horizontal ? "x" : "y";
-    const direction = (horizontal ? dx : dy) >= 0 ? 1 : -1;
-    const marginA = Math.max(a.radius, (horizontal ? a.width : a.height) / 2);
-    const marginB = Math.max(b.radius, (horizontal ? b.width : b.height) / 2);
-    const roomA = direction > 0 ? a[axis] - marginA : map - marginA - a[axis];
-    const roomB = direction > 0 ? map - marginB - b[axis] : b[axis] - marginB;
-    const push = Math.max(0, Math.min((horizontal ? overlapX : overlapY) / 2, a.pushLeft, b.pushLeft, roomA, roomB));
-    a[axis] -= push * direction;
-    b[axis] += push * direction;
-    a.pushLeft -= push;
-    b.pushLeft -= push;
+    if (overlapY <= 0) return;
+    if (stats) stats.contacts++;
+    if (Math.min(overlapX, overlapY) <= COLLISION_SLOP) return;
+    if (overlapX <= overlapY) {
+      const shift = (overlapX - COLLISION_SLOP) / 2;
+      const left = dx >= 0 ? a : b, right = dx >= 0 ? b : a;
+      left.correctionX -= shift;
+      right.correctionX += shift;
+      left.contactsX++;
+      right.contactsX++;
+      left.blockRight = Math.max(left.blockRight, shift);
+      right.blockLeft = Math.max(right.blockLeft, shift);
+    } else {
+      const shift = (overlapY - COLLISION_SLOP) / 2;
+      const top = dy >= 0 ? a : b, bottom = dy >= 0 ? b : a;
+      top.correctionY -= shift;
+      bottom.correctionY += shift;
+      top.contactsY++;
+      bottom.contactsY++;
+      top.blockDown = Math.max(top.blockDown, shift);
+      bottom.blockUp = Math.max(bottom.blockUp, shift);
+    }
   }
 
-  function solve(enemies, dt, settings, map, profiler) {
+  function applyCorrection(enemy, maxPush, map, player) {
+    if (!enemy.correctionX && !enemy.correctionY) return false;
+    // Dampen many simultaneous contacts while allowing an isolated pair to separate fully.
+    const x = enemy.correctionX / Math.sqrt(Math.max(1, enemy.contactsX / MULTI_CONTACT_DAMPING));
+    const y = enemy.correctionY / Math.sqrt(Math.max(1, enemy.contactsY / MULTI_CONTACT_DAMPING));
+    const length = Math.sqrt(x * x + y * y);
+    const scale = Math.min(1, maxPush / length);
+    const oldX = enemy.x, oldY = enemy.y;
+    enemy.x += x * scale;
+    enemy.y += y * scale;
+    clampEnemy(enemy, map);
+    if (player) keepOutsidePlayer(enemy, player, oldX, oldY, map);
+    return enemy.x !== oldX || enemy.y !== oldY;
+  }
+
+  function keepOutsidePlayer(enemy, player, oldX, oldY, map) {
+    const minimumSquared = minimumDistance(enemy) ** 2;
+    if ((enemy.x - player.x) ** 2 + (enemy.y - player.y) ** 2 >= minimumSquared) return;
+    const dx = oldX - player.x, dy = oldY - player.y;
+    const radial = ((enemy.x - oldX) * dx + (enemy.y - oldY) * dy) / Math.max(minimumSquared, dx * dx + dy * dy);
+    // Slide along the tangent without lengthening the capped displacement.
+    enemy.x -= dx * radial;
+    enemy.y -= dy * radial;
+    clampEnemy(enemy, map);
+    if ((enemy.x - player.x) ** 2 + (enemy.y - player.y) ** 2 < minimumSquared - CONTACT_EPSILON) {
+      enemy.x = oldX;
+      enemy.y = oldY;
+    }
+  }
+
+  function solve(enemies, dt, settings, map, profiler, player, activeCount = enemies.length) {
     if (!settings.enemyCollision || enemies.length === 0) return;
+    if (enemies.length === 1) {
+      clearCrowdBrake(enemies[0]);
+      return;
+    }
     const stats = profiler?.enemyMetrics;
     const center = settings.hashMode === "Center";
     const size = settings.hashCellSize;
     const iterations = settings.collisionIterations;
     const push = settings.collisionPushSpeed * dt / iterations;
     const visit = (a, b) => {
-      const first = enemies[a], second = enemies[b];
+      if (a >= activeCount) return;
       if (stats) stats.checks++;
-      // Compare the positions indexed for this pass. Separation can create new contacts
-      // which are picked up by the next pass when both hashes are rebuilt.
-      if (Math.abs(first.hashX - second.hashX) >= (first.width + second.width) / 2 ||
-          Math.abs(first.hashY - second.hashY) >= (first.height + second.height) / 2) return;
-      if (stats) stats.contacts++;
-      if (first.pushLeft > 0 && second.pushLeft > 0) resolve(first, second, map);
+      collectContact(enemies[a], enemies[b], stats);
     };
     for (let i = 0; i < iterations; i++) {
-      const hashStart = profiler?.beginScope("update.spatialHash");
+      const prepareStart = profiler?.beginScope("update.collisionSolve");
       for (const e of enemies) {
-        e.hashX = e.x;
-        e.hashY = e.y;
-        e.pushLeft = push;
+        e.correctionX = e.correctionY = e.contactsX = e.contactsY = 0;
+        if (i === 0) {
+          e.blockLeft = (e.blockLeft || 0) * CROWD_BRAKE_DECAY;
+          e.blockRight = (e.blockRight || 0) * CROWD_BRAKE_DECAY;
+          e.blockUp = (e.blockUp || 0) * CROWD_BRAKE_DECAY;
+          e.blockDown = (e.blockDown || 0) * CROWD_BRAKE_DECAY;
+        }
       }
+      if (profiler) profiler.endScope("update.collisionSolve", prepareStart);
+      const hashStart = profiler?.beginScope("update.spatialHash");
       const grid = center ? buildCenterHash(enemies, size) : buildSpatialHash(enemies, size);
       if (profiler) profiler.endScope("update.spatialHash", hashStart);
       const solveStart = profiler?.beginScope("update.collisionSolve");
       if (center) centerPairs(grid, visit);
       else aabbPairs(grid, visit, stats);
-      if (stats && i === iterations - 1) {
+      let moved = false;
+      if (push > 0) {
+        for (const e of enemies) if (applyCorrection(e, push, map, player)) moved = true;
+      }
+      if (stats && (!moved || i === iterations - 1)) {
         stats.cells = grid.cells.length;
         for (const { indices } of grid.cells) {
           stats.entries += indices.length;
           stats.maxDensity = Math.max(stats.maxDensity, indices.length);
         }
-        stats.iterations = iterations;
+        stats.iterations = i + 1;
       }
       if (profiler) profiler.endScope("update.collisionSolve", solveStart);
+      if (!moved) break;
     }
   }
 
-  function active(enemy, player, view, settings) {
+  function active(enemy, player, view, settings, padding = 0) {
     if (!settings.enemyDistanceOptimization) return true;
     const dx = enemy.x - player.x, dy = enemy.y - player.y;
-    const margin = settings.enemyViewMargin + Math.max(enemy.radius, enemy.width / 2, enemy.height / 2);
-    return dx * dx + dy * dy <= settings.enemyActiveRange ** 2 ||
+    const margin = settings.enemyViewMargin + Math.max(enemy.radius, enemy.width / 2, enemy.height / 2) + padding;
+    return dx * dx + dy * dy <= (settings.enemyActiveRange + padding) ** 2 ||
       (enemy.x >= view.x - margin && enemy.x <= view.x + view.width + margin &&
        enemy.y >= view.y - margin && enemy.y <= view.y + view.height + margin);
+  }
+
+  function collisionCandidates(enemies, nearby, player, view, settings, dt) {
+    if (!settings.enemyCollision || nearby.length === 0 || nearby.length === enemies.length) return nearby;
+    let maxExtent = 0;
+    for (const enemy of nearby) maxExtent = Math.max(maxExtent, enemy.radius, Math.hypot(enemy.width, enemy.height) / 2);
+    // Active entries stay first. The dormant fringe can collide with active entries
+    // but still uses its original movement schedule and cannot collide with itself.
+    const padding = 2 * (maxExtent + dt * settings.collisionPushSpeed);
+    let candidates = nearby;
+    for (const enemy of enemies) {
+      if (enemy.active || enemy.hp <= 0) continue;
+      const extent = Math.hypot(enemy.width, enemy.height) / 2;
+      if (active(enemy, player, view, settings, padding + extent)) {
+        if (candidates === nearby) candidates = nearby.slice();
+        candidates.push(enemy);
+      }
+    }
+    return candidates;
   }
 
   function clampPosition(entity, map, marginX, marginY) {
@@ -233,6 +292,10 @@ const EnemySimulation = (() => {
     return PLAYER_RADIUS + enemy.radius;
   }
 
+  function clearCrowdBrake(enemy) {
+    enemy.blockLeft = enemy.blockRight = enemy.blockUp = enemy.blockDown = 0;
+  }
+
   function move(enemy, player, dt, slowLevel, settings, map) {
     const dx = player.x - enemy.x, dy = player.y - enemy.y;
     const distance = Math.hypot(dx, dy);
@@ -240,8 +303,16 @@ const EnemySimulation = (() => {
     if (distance > minimum) {
       const slow = slowLevel && distance <= 190 ? Math.min(.50, slowLevel * .10) : 0;
       const step = Math.min(enemy.speed * (1 - slow) * dt, distance - minimum);
-      enemy.x += dx / distance * step;
-      enemy.y += dy / distance * step;
+      let x = dx / distance * step, y = dy / distance * step;
+      if (enemy.active && settings.enemyCollision && settings.collisionPushSpeed > 0) {
+        // Reduce only the movement component into an occupied side; let the enemy slide.
+        const blockX = (x >= 0 ? enemy.blockRight : enemy.blockLeft) || 0;
+        const blockY = (y >= 0 ? enemy.blockDown : enemy.blockUp) || 0;
+        x -= Math.sign(x) * Math.min(Math.abs(x), blockX * CROWD_BRAKE);
+        y -= Math.sign(y) * Math.min(Math.abs(y), blockY * CROWD_BRAKE);
+      }
+      enemy.x += x;
+      enemy.y += y;
     }
     clampEnemy(enemy, map);
   }
@@ -259,6 +330,9 @@ const EnemySimulation = (() => {
       }
       e.active = near;
       if (near) nearby.push(e);
+      if (!near || !settings.enemyCollision || settings.collisionPushSpeed === 0) {
+        clearCrowdBrake(e);
+      }
     }
     return nearby;
   }
@@ -343,6 +417,6 @@ const EnemySimulation = (() => {
   return {
     PLAYER_RADIUS, NORMAL_ENEMY, spawnProfile, advanceSpawn, cameraView, bounds,
     buildSpatialHash, buildCenterHash, aabbPairs, centerPairs, overlaps, solve,
-    clampEnemy, updateMovement, solvePlayerContacts, touchingPlayer
+    clampEnemy, updateMovement, collisionCandidates, solvePlayerContacts, touchingPlayer
   };
 })();
