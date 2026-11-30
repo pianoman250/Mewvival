@@ -4,7 +4,7 @@ Survivor는 Python과 Pygame을 기반으로 개발하며, HTML과 JavaScript로
 
 자동 공격을 통해 적을 제거하고, 경험치를 수집하여 레벨업하며, 다양한 업그레이드를 조합해 자신만의 빌드를 만드는 것을 목표로 합니다.
 
-- 현재 웹 버전: v0.7.2
+- 현재 웹 버전: v0.7.3
 - Python 기준 버전: v0.7.1
 - 개발 언어: Python / JavaScript
 - 게임 라이브러리: Pygame / Canvas 2D (웹)
@@ -275,3 +275,7 @@ Python 개발 버전은 `src/version.py`에서 관리하며, 웹 버전은 `docs
 v0.1.0부터 v0.3.2까지는 초기 프로토타입 개발 기간이며, v0.4.0부터 GitHub를 통한 공개 개발을 시작합니다.
 
 버전별 변경 사항은 [CHANGELOG.md](CHANGELOG.md)에서 확인할 수 있습니다.
+
+## 사운드 엔진
+
+Web Audio API 기반 자체 효과음 18종, 버퍼 캐시, 동시 재생 제한 및 음량 압축을 적용했습니다. 첫 키 입력 또는 터치 이후 소리가 활성화됩니다. `docs/sound-presets.js` (웹 폴더에서는 `sound-presets.js`)에서 설정값을 수정할 수 있습니다. HTML과 두 JS 파일을 함께 유지하세요.
