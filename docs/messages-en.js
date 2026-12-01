@@ -7,8 +7,6 @@ const MESSAGES_EN = {
   "스탯": "Stats",
   "정지": "Pause",
   "음소거": "Mute",
-  "Surmowval은 가로 화면만 지원합니다.": "Surmowval is played in landscape.",
-  "기기를 가로로 돌려주세요.": "Rotate your device to continue.",
   "환경설정": "Settings",
   "최종 결과": "Run results",
   "점수 세부 정보": "Score breakdown",
@@ -520,7 +518,7 @@ const MESSAGES_EN = {
   "이 브라우저에 저장된 모든 버전의 플레이 기록을 삭제합니다.": "Clears run records from all versions stored in this browser.",
   "현재 입력 장치에 맞는 조작 설정을 표시합니다. 이 옵션은 게임 조작 자체에 영향을 주지 않습니다.": "Filters control settings by input device. The in-game controls stay the same.",
   "피격 및 레벨업 시 플레이어 표정을 변경합니다.": "Changes the player’s expression when hit or when leveling up.",
-  "미획득 일반 업그레이드를 능력치 패널에 Lv.0으로 표시합니다.": "Shows unacquired general upgrades as Lv.0 in the stats panel.",
+  "미획득 일반 업그레이드와 보조 장비를 능력치 패널에 Lv.0으로 표시합니다.": "Shows unacquired general upgrades and support equipment as Lv.0 in the stats panel.",
   "충돌 후보를 찾는 공간 해싱 격자의 한 칸 크기입니다.": "Size of a spatial hash cell used to find collision candidates.",
   "몹끼리의 몸체 충돌과 위치 보정을 켜거나 끕니다.": "Toggles body collisions and separation between enemies.",
   "플레이어와 몹이 서로 파고들지 않도록 위치를 보정합니다. 접촉 피해는 유지됩니다.": "Separates the player and enemies when their bodies overlap. Contact damage still applies.",
@@ -659,4 +657,5 @@ const MESSAGES_EN = {
   "settings.general": "General",
   "{0} 파츠 · {1} · Lv.{2}": "{0} part · {1} · Lv.{2}",
   "플레이어 업그레이드 · {0} · Lv.{1}": "Player upgrade · {0} · Lv.{1}",
+  "보조 장비 · {0} · Lv.{1}": "Support equipment · {0} · Lv.{1}",
 };

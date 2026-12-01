@@ -14,7 +14,7 @@ const DeveloperMinimap = (() => {
   };
   const groups = Object.values(dots);
   const interval = 1000 / 10;
-  const compact = matchMedia("(max-width: 850px), (max-height: 440px)");
+  const compact = matchMedia("(max-width: 850px), (max-height: 440px), (pointer: coarse) and (orientation: portrait)");
   let nextRefresh = 0;
   let previousTotal = -1, previousLimit = -1, hudBottom = -1;
   I18n.onChange(() => { previousTotal = -1; });

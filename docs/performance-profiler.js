@@ -177,26 +177,37 @@
       const layout = () => this.layoutPanel();
       this.touchPointer = matchMedia("(pointer: coarse)");
       this.touchPointer.addEventListener("change", layout);
+      this.touchPortrait = matchMedia("(pointer: coarse) and (orientation: portrait)");
+      this.touchPortrait.addEventListener("change", layout);
+      this.gameCanvas = document.getElementById("game");
       this.touchControls = document.getElementById("touchControls");
       this.fpsCounter = document.getElementById("fpsCounter");
       this.runHud = document.getElementById("runHud");
+      this.hud = document.getElementById("hud");
+      this.minimap = document.getElementById("developerMinimap");
+      this.health = document.getElementById("health");
       this.touchTargets = Array.from(this.touchControls.querySelectorAll("#stickBase, .touchBtn"));
       this.layoutObserver = new ResizeObserver(layout);
-      for (const target of [this.fpsCounter, this.runHud, this.touchControls, ...this.touchTargets]) this.layoutObserver.observe(target);
+      for (const target of [this.fpsCounter, this.runHud, this.hud, this.minimap, this.health, this.touchControls, ...this.touchTargets]) this.layoutObserver.observe(target);
     }
 
     layoutPanel() {
       if (this.panel.hidden) return;
       const margin = 12, gap = 8;
-      const width = window.innerWidth, height = window.innerHeight;
+      const portrait = this.touchPortrait.matches;
+      const { width, height } = this.gameCanvas.getBoundingClientRect();
+      const safe = getComputedStyle(document.documentElement);
+      const edge = side => Math.max(margin, parseFloat(safe.getPropertyValue("--safe-" + side)) || 0);
       const fpsBottom = this.fpsCounter.getBoundingClientRect().bottom;
-      const top = Math.max(margin, fpsBottom ? fpsBottom + gap : 0, this.runHud.getBoundingClientRect().bottom + gap);
-      const maxHeight = Math.min(720, height * .72);
-      const bounds = { left: margin, right: width - margin, top, bottom: height - margin };
+      const top = Math.max(edge("top"), !portrait && fpsBottom ? fpsBottom + gap : 0,
+        (portrait ? this.hud : this.runHud).getBoundingClientRect().bottom + gap);
+      const maxHeight = Math.min(720, height * (portrait ? .35 : .72));
+      const bounds = { left: edge("left"), right: width - edge("right"), top, bottom: height - edge("bottom") };
       let placement = { left: bounds.left, bottom: bounds.bottom,
         width: Math.min(520, bounds.right - bounds.left), height: Math.min(maxHeight, bounds.bottom - bounds.top) };
       if (this.touchPointer.matches && this.touchControls.getClientRects().length) {
-        const obstacles = this.touchTargets.map(target => target.getBoundingClientRect()).filter(rect => rect.width && rect.height)
+        const targets = portrait ? [...this.touchTargets, this.health, this.fpsCounter, this.minimap] : this.touchTargets;
+        const obstacles = targets.map(target => target.getBoundingClientRect()).filter(rect => rect.width && rect.height)
           .map(rect => ({ left: rect.left - gap, right: rect.right + gap, top: rect.top - gap, bottom: rect.bottom + gap }));
         const tops = [bounds.top, ...obstacles.map(rect => rect.bottom)];
         const bottoms = [bounds.bottom, ...obstacles.map(rect => rect.top)];

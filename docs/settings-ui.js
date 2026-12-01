@@ -57,7 +57,7 @@
     controlEnvironment: "현재 입력 장치에 맞는 조작 설정을 표시합니다. 이 옵션은 게임 조작 자체에 영향을 주지 않습니다.",
     preventCtrlShortcuts: "게임 진행 중 브라우저에서 취소할 수 있는 Ctrl 단축키를 차단합니다.",
     expression: "피격 및 레벨업 시 플레이어 표정을 변경합니다.",
-    allStats: "미획득 일반 업그레이드를 능력치 패널에 Lv.0으로 표시합니다.",
+    allStats: "미획득 일반 업그레이드와 보조 장비를 능력치 패널에 Lv.0으로 표시합니다.",
     hashCellSize: "충돌 후보를 찾는 공간 해싱 격자의 한 칸 크기입니다.",
     enemyCollision: "몹끼리의 몸체 충돌과 위치 보정을 켜거나 끕니다.",
     playerEnemyCollision: "플레이어와 몹이 서로 파고들지 않도록 위치를 보정합니다. 접촉 피해는 유지됩니다.",

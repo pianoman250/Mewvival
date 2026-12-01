@@ -106,17 +106,17 @@ const UpgradeUI = (() => {
       const id = choice.slice(5), part = PARTS[id], slot = part.slot;
       const equipped = s.parts[slot];
       const level = equipped?.id === id ? equipped.level + 1 : 1;
-      const next = weaponStats(s.weapon, s.weaponLevel, { ...part, level });
-      const effects = partEffectLines(slot, next);
-      const active = partApplies(s.weapon, slot);
+      const next = weaponStats(s.weapon, s.weaponLevel, { ...part, id, level });
+      const effects = partEffectLines(slot, next, false, id);
+      const active = partApplies(s.weapon, slot, id);
       const levels = equipped && equipped.id !== id
         ? `${PARTS[equipped.id].name} Lv.${equipped.level} → Lv.1`
         : `Lv.${equipped?.level ?? 0} → Lv.${level}`;
       return { name: part.name, category: PART_SLOT_NAMES[slot] + " 파츠", rarity: part.rarity, levels,
-        summary: active ? effects : [[partManuallyEnabled(slot) ? "호환 불가" : "수동 비활성화", "inactive"]],
+        summary: active ? effects : [[partManuallyEnabled(slot, id) ? "호환 불가" : "수동 비활성화", "inactive"]],
         rows: compare(current, next, partStats[slot]),
         sections: [
-          ...(equipped && active ? [["현재 파츠 효과", partEffectLines(slot, current)]] : []),
+          ...(equipped && partApplies(s.weapon, slot) ? [["현재 파츠 효과", partEffectLines(slot, current)]] : []),
           [active ? "강화·교체 후 파츠 효과" : "파츠 적용 상태", effects],
           ...(slot === "barrel" && active ? [["관통 구성", [[pierceBreakdown(current) + " → " + pierceBreakdown(next)]]]] : [])
         ] };
@@ -193,24 +193,26 @@ const UpgradeUI = (() => {
 
   function position() {
     if (!anchor) return;
+    if (!hover.matches) {
+      panel.style.left = panel.style.top = "";
+      return;
+    }
     const margin = 8, gap = 6;
     const width = innerWidth, height = innerHeight;
     const rect = anchor.getBoundingClientRect(), panelWidth = panel.offsetWidth;
     const right = rect.right + gap, left = rect.left - gap - panelWidth;
     let x = (width - panelWidth) / 2, y = (height - panel.offsetHeight) / 2;
-    if (hover.matches) {
-      if (right + panelWidth + margin <= width || left >= margin) {
-        x = right + panelWidth + margin <= width ? right : left;
-        y = rect.bottom - panel.offsetHeight;
+    if (right + panelWidth + margin <= width || left >= margin) {
+      x = right + panelWidth + margin <= width ? right : left;
+      y = rect.bottom - panel.offsetHeight;
+    } else {
+      x = rect.left + (rect.width - panelWidth) / 2;
+      if (rect.top >= height - rect.bottom) {
+        panel.style.maxHeight = Math.max(76, rect.top - gap - margin) + "px";
+        y = rect.top - gap - panel.offsetHeight;
       } else {
-        x = rect.left + (rect.width - panelWidth) / 2;
-        if (rect.top >= height - rect.bottom) {
-          panel.style.maxHeight = Math.max(76, rect.top - gap - margin) + "px";
-          y = rect.top - gap - panel.offsetHeight;
-        } else {
-          panel.style.maxHeight = Math.max(76, height - rect.bottom - gap - margin) + "px";
-          y = rect.bottom + gap;
-        }
+        panel.style.maxHeight = Math.max(76, height - rect.bottom - gap - margin) + "px";
+        y = rect.bottom + gap;
       }
     }
     panel.style.left = Math.max(margin, Math.min(width - panelWidth - margin, x)) + "px";
@@ -252,11 +254,13 @@ const UpgradeUI = (() => {
   panel.addEventListener("pointerenter", () => clearTimeout(closeTimer));
   panel.addEventListener("pointerleave", scheduleClose);
   closeButton.onclick = () => close(true);
-  addEventListener("resize", () => {
+  function reposition() {
     if (!anchor) return;
     panel.style.maxHeight = "";
     position();
-  });
+  }
+  addEventListener("resize", reposition);
+  hover.addEventListener("change", reposition);
   document.addEventListener("click", event => {
     if (!anchor || panel.contains(event.target) || event.target.closest?.("[data-detail-trigger]")) return;
     if (event.target.closest?.("#closeStats, [data-part-toggle]")) { close(); return; }
@@ -339,7 +343,8 @@ const UpgradeUI = (() => {
     }
     const upgrade = UP[key], level = s.stacks[key] || 0;
     const [label, value, format] = generalStats[key];
-    return { name: upgrade.name, context: t("플레이어 업그레이드 · {0} · Lv.{1}", rarityName(upgrade.rarity), level) + (level === 0 ? " " + t("(미획득)") : level === upgrade.max ? " " + t("(최대)") : ""),
+    const category = SUPPORT_UPGRADES.has(key) ? "보조 장비 · {0} · Lv.{1}" : "플레이어 업그레이드 · {0} · Lv.{1}";
+    return { name: upgrade.name, context: t(category, rarityName(upgrade.rarity), level) + (level === 0 ? " " + t("(미획득)") : level === upgrade.max ? " " + t("(최대)") : ""),
       values: [[label, format(value(level))]],
       sections: [["효과 설명", [[generalNotes[key]], [`레벨당 효과 · ${upgrade.desc}`]]]] };
   }

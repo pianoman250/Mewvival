@@ -1,11 +1,12 @@
 <!doctype html>
 <html lang="ko">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Surmowval v0.10.6</title>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Surmowval v0.10.7</title>
 <style>
 *{box-sizing:border-box;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}input,textarea,[contenteditable="true"]{user-select:text;-webkit-user-select:text}html,body{margin:0;width:100%;height:100%;min-height:100%;overflow:hidden;background:#0f1419;color:#dce6f0;font:15px system-ui,"Malgun Gothic",sans-serif}
 canvas{display:block;width:100%;height:100%}
+#game{position:fixed;inset:0;height:var(--screen-height);touch-action:none}
 #hud{position:fixed;top:14px;left:50%;translate:-50% 0;transform-origin:center top;width:min(420px,70vw,max(100px,calc((100vw - 2 * (var(--hud-action-right) + var(--hud-actions-width) + 8px)) / var(--hud-scale,1))));text-align:center;pointer-events:none;text-shadow:0 1px 3px #000}
 .bar{height:23px;background:#14191e;border:1px solid #dce6f0;position:relative;overflow:hidden}.fill{height:100%;background:#55bf8b}.bar span{position:absolute;inset:0;display:grid;place-items:center;font-size:13px}
 #runHud{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:2px clamp(4px,1.1vw,12px);margin:4px 0;font-size:12px;font-variant-numeric:tabular-nums}
@@ -22,7 +23,7 @@ canvas{display:block;width:100%;height:100%}
  #overloadMeter:not([hidden]){display:block;height:6px;margin:2px auto 0}
 }
 #health{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);width:min(300px,55vw);pointer-events:none}
-#overlay{position:fixed;inset:0;background:#0b1016c9;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px}
+#overlay{position:fixed;inset:0;z-index:31;background:#0b1016c9;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px}
 #overlay[hidden],button[hidden]{display:none}
 h1{font-size:34px;margin:0 0 8px}#subtitle{margin:0 0 20px;color:#b8c5d2;text-align:center}
 #cards{display:flex;gap:14px;width:min(1050px,96vw);min-height:0;justify-content:center}
@@ -80,16 +81,20 @@ h1{font-size:34px;margin:0 0 8px}#subtitle{margin:0 0 20px;color:#b8c5d2;text-al
 #pauseTitle{margin:0;font-size:clamp(22px,6vh,34px)}
 #pauseHelp{margin:4px 0 14px}
 @media(max-width:650px){#cards{flex-direction:column;justify-content:flex-start;align-items:center;overflow:auto}.card{flex:none;width:100%;min-height:128px}.statrow{grid-template-columns:1fr 1fr}.statrow span:last-child{grid-column:1/-1}}
-#touchControls{display:none;position:fixed;inset:0;pointer-events:auto;z-index:15;touch-action:none}
-#stickBase{position:absolute;left:28px;bottom:28px;width:132px;height:132px;border-radius:50%;background:#71869a44;border:2px solid #a9c1d866;pointer-events:auto;touch-action:none}
-#stickKnob{position:absolute;left:39px;top:39px;width:50px;height:50px;border-radius:50%;background:#b8d2eb99;border:2px solid #d9eafa}
-#touchButtons{position:absolute;right:24px;bottom:24px;display:grid;grid-template-columns:repeat(2,64px);gap:12px;pointer-events:auto;z-index:25;isolation:isolate}
-.touchBtn{position:relative;z-index:26;width:64px;height:64px;border-radius:50%;background:#344b64dd;border:2px solid #a9c1d8;color:white;font-weight:700;font-size:12px;touch-action:none;pointer-events:auto;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+#touchControls{display:none;position:fixed;inset:0 0 auto;height:var(--screen-height);pointer-events:none;z-index:15}
+#stickZone{position:absolute;inset:var(--safe-top) auto var(--safe-bottom) var(--safe-left);width:55%;touch-action:none}
+#touchControls[data-floating] #stickZone{pointer-events:auto}
+#stickBase{position:absolute;left:calc(var(--safe-left) + 28px);bottom:calc(var(--safe-bottom) + 28px);width:var(--stick-size);height:var(--stick-size);display:grid;place-items:center;border-radius:50%;background:#71869a44;border:2px solid #a9c1d866;pointer-events:auto;touch-action:none}
+#stickKnob{width:calc(var(--stick-size) * .379);aspect-ratio:1;border-radius:50%;background:#b8d2eb99;border:2px solid #d9eafa;pointer-events:none}
+#touchButtons{position:absolute;right:calc(var(--safe-right) + 24px);bottom:calc(var(--safe-bottom) + 24px);display:grid;grid-template:repeat(2,var(--touch-size))/repeat(2,var(--touch-size));gap:var(--touch-gap);z-index:25}
+.touchBtn{position:relative;width:var(--touch-size);height:var(--touch-size);border-radius:50%;background:#344b64dd;border:2px solid #a9c1d8;color:white;font-weight:700;font-size:12px;touch-action:none;pointer-events:auto;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+#touchReload{grid-area:1/1}#touchStats{grid-area:1/2}#touchPause{grid-area:2/1}#touchMute{grid-area:2/2}
+.touchBtn[data-custom]{position:fixed;left:clamp(calc(var(--safe-left) + var(--touch-size) / 2),var(--touch-x),calc(100vw - var(--safe-right) - var(--touch-size) / 2));top:clamp(calc(var(--safe-top) + var(--touch-size) / 2),var(--touch-y),calc(var(--screen-height) - var(--safe-bottom) - var(--touch-size) / 2));transform:translate(-50%,-50%)}
 @media(pointer:coarse){#touchControls{display:block}#hint{display:none}}
 body.modal-open #touchControls{display:none!important}
 #startupError{position:fixed;inset:0;z-index:60;background:#0f1419;padding:24px;text-align:center;align-content:center}
 #startupError p{max-width:38em;margin:12px auto;line-height:1.55}
-#overlay{height:100vh;height:100dvh;padding:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));overflow:auto;overscroll-behavior:contain}
+#overlay{height:var(--screen-height);padding:var(--pad-top) var(--pad-right) var(--pad-bottom) var(--pad-left);overflow:auto;overscroll-behavior:contain}
 #cards{height:min(270px,calc(100dvh - 150px))}
 @media(pointer:coarse) and (orientation:landscape){
  #overlay{justify-content:center;gap:8px}
@@ -102,15 +107,13 @@ body.modal-open #touchControls{display:none!important}
  #skipUpgrade{margin-top:0}
 }
 @media(pointer:coarse) and (orientation:landscape) and (max-height:330px){
- #overlay{gap:4px;padding-block:max(6px,env(safe-area-inset-top)) max(6px,env(safe-area-inset-bottom))}
+ #overlay{gap:4px;padding-block:max(6px,var(--safe-top)) max(6px,var(--safe-bottom))}
  #heading{font-size:20px}
  #subtitle{margin:0}
  #cards{height:calc(100dvh - 101px)}
  .upgrade-pick{padding:6px 7px;gap:3px}
 }
 
-#portraitNotice{display:none;position:fixed;inset:0;z-index:50;background:#0f1419;color:#fff;align-items:center;justify-content:center;flex-direction:column;gap:14px;text-align:center;padding:30px;font-size:20px}
-@media(orientation:portrait) and (pointer:coarse){#portraitNotice{display:flex}#touchControls{display:none}}
 #statsBody{display:grid;gap:14px}.stats-section h3{margin:0 0 8px;color:#9fc9e8;font-size:16px;border-bottom:1px solid #405264;padding-bottom:6px}.stats-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.statcard{display:flex;flex-direction:column;gap:4px;padding:10px;background:#222e3a;border:1px solid #344656;border-radius:8px;min-width:0}.statname{font-size:12px;color:#aebdca}.statvalue{font-size:15px;color:#f0f5fa;font-variant-numeric:tabular-nums}.statcard small{font-size:11px;color:#8fc7a7}.stats-empty{color:#aab7c4}@media(max-width:650px){.stats-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .statcard[data-rarity]{--stat-accent:var(--rarity);border-color:var(--stat-accent);background:color-mix(in srgb,var(--rarity) 8%,#222e3a)}
 .statcard[data-rarity][data-inactive]{--stat-accent:color-mix(in srgb,var(--rarity) 72%,#a6b0bd);background:color-mix(in srgb,var(--rarity) 5%,#222e3a)}
@@ -172,7 +175,7 @@ body.modal-open #touchControls{display:none!important}
 </aside>
 <div id="health" class="bar"><div id="hpFill" class="fill"></div><span id="hpText"></span></div>
 <div id="hint">WASD / 방향키 이동 · R 재장전 · TAB 플레이어 스탯 · ESC 일시정지 · M 음소거 전환 · F2 FPS</div>
-<div id="touchControls"><div id="stickBase"><div id="stickKnob"></div></div><div id="touchButtons"><button class="touchBtn" id="touchReload">장전</button><button class="touchBtn" id="touchStats">스탯</button><button class="touchBtn" id="touchPause">정지</button><button class="touchBtn" id="touchMute">음소거</button></div></div><div id="portraitNotice"><div>Surmowval은 가로 화면만 지원합니다.<br>기기를 가로로 돌려주세요.</div><button class="ui-button" id="portraitSettings" type="button" disabled>환경설정</button></div>
+<div id="touchControls"><div id="stickZone" aria-hidden="true"></div><div id="stickBase"><div id="stickKnob"></div></div><div id="touchButtons"><button class="touchBtn" id="touchReload">장전</button><button class="touchBtn" id="touchStats">스탯</button><button class="touchBtn" id="touchPause">정지</button><button class="touchBtn" id="touchMute">음소거</button></div></div>
 <div id="overlay" hidden>
  <h1 id="heading"></h1><p id="subtitle"></p>
  <section id="gameOverResults" aria-label="최종 결과" hidden>
@@ -325,11 +328,12 @@ window.addEventListener("error",showStartupError,true);
 <script src="upgrade-ui.js"></script>
 <script>
 "use strict";
-const VERSION="0.10.6";
+const VERSION="0.10.7";
 const MAP=7500, DT=1/60, PLAYER_SPEED=500, MAX_HP=100, TPS=60;
 const UPGRADE_INVULNERABILITY_SECONDS=1;
 const PART_TOGGLE_COOLDOWN_SECONDS=30;
 const VIEW_HEIGHT=1080, MAX_FRAME_DELTA=.25;
+let viewportWidth=1,viewportHeight=1;
 const GEM_RENDER_SCALE=1.5;
 const GEM_STYLES={
  1:{radius:6,color:"#55bf8b"},2:{radius:8,color:"#62d6b0"},3:{radius:10,color:"#6e9fff"},
@@ -372,6 +376,7 @@ kill_heal:{name:"처치 회복",desc:"적 처치 시 HP +0.2",rarity:"epic",v:.2
 emp:{name:"전기 자기장",desc:"전기 자기장 활성화 / 피해 +4/틱",rarity:"legendary",v:4,max:5,kind:"flat"},
 slow_field:{name:"교란 자기장",desc:"교란 자기장 활성화 / 감속 +10%p",rarity:"legendary",v:.10,max:5,kind:"flat"}
 };
+const SUPPORT_UPGRADES=new Set(["familiar","emp","slow_field"]);
 const PART_GROWTH={
  common:{relative:[.10,.20,.30,.40,.50],optic:[.25,.5,.75,1,1.5],magazine:[5,10,15,20,30]},
  uncommon:{relative:[.20,.30,.40,.50,.60],optic:[.5,.75,1,1.5,2],magazine:[10,15,20,30,35]},
@@ -489,8 +494,11 @@ function baseWeapon(weapon=s.weapon){return WEAPONS[weapon]}
 function partIncrease(part,base,isInteger=false){if(!part)return 0;let level=part.level-1,absolute=part.absolute[level]*(part.slot==="optic"?10:1),relative=base*part.relative[level],increase=Math.min(Math.max(absolute,relative),PART_INCREASE_LIMIT*Math.min(absolute,relative));return isInteger?Math.round(increase):increase}
 function equippedPart(slot){let equipped=s.parts[slot];return equipped?PARTS[equipped.id]&&{...PARTS[equipped.id],level:equipped.level}:null}
 function weaponSupportsPart(weapon,slot){return !WEAPONS[weapon].disabledParts?.includes(slot)}
-function partManuallyEnabled(slot){return s.partToggles[slot]?.enabled!==false}
-function partApplies(weapon,slot){return partManuallyEnabled(slot)&&weaponSupportsPart(weapon,slot)}
+function partManuallyEnabled(slot,previewPartId){
+ return s.partToggles[slot]?.enabled!==false||
+  (previewPartId!==undefined&&previewPartId!==s.parts[slot]?.id);
+}
+function partApplies(weapon,slot,partId){return weaponSupportsPart(weapon,slot)&&partManuallyEnabled(slot,partId)}
 function partCooldownRemaining(slot){
  return Math.max(0,(s.partToggles[slot]?.readyTick??0)-Math.round(s.elapsed*TPS))/TPS;
 }
@@ -499,7 +507,10 @@ function barrelPierceBonus(part){return part?part.pierce[part.level-1]:0}
 function damageLabel(damage){return String(Number(damage.toFixed(7)))}
 function weaponStats(weapon=s.weapon,level=s.weaponLevel,previewPart,stacks=s.stacks,previewInactiveSlot){
  const b=WEAPONS[weapon];
- const part=slot=>partApplies(weapon,slot)||slot===previewInactiveSlot?previewPart?.slot===slot?previewPart:equippedPart(slot):null;
+ const part=slot=>{
+  const candidate=previewPart?.slot===slot?previewPart:null;
+  return partApplies(weapon,slot,candidate?.id)||slot===previewInactiveSlot?candidate??equippedPart(slot):null;
+ };
  const scope=part("optic"),magazine=part("magazine"),barrel=part("barrel");
  const stock=part("stock"),frame=part("frame");
  const stockRateBonus=stock?stock.rateBonus[stock.level-1]:0,stockMovePenalty=stock?.movePenalty??0;
@@ -590,7 +601,7 @@ function droneDrawLayout(){
  return s.droneLayout={slots,since:count===1&&!previous?s.elapsed-DRONE_LAYOUT_SECONDS:s.elapsed};
 }
 function gameView(){
- return EnemySimulation.cameraView(s.p,canvas.width/canvas.height*VIEW_HEIGHT,VIEW_HEIGHT,MAP);
+ return EnemySimulation.cameraView(s.p,viewportWidth/viewportHeight*VIEW_HEIGHT,VIEW_HEIGHT,MAP);
 }
 function syncEnemyConfigs(){
  const configs=EnemySimulation.createConfigs(Settings);
@@ -759,7 +770,15 @@ function chooseUpgrade(i){
  if(k==="slow_field"&&!s.stacks[k])sound("slow_field","effects");
  if(k==="weapon_upgrade")s.weaponLevel++;
  else if(k.startsWith("weapon:")){s.weapon=k.slice(7);s.weaponLevel=1;s.ammo=magazineSize();s.reload=0;s.reloadDelay=0;s.cooldown=0;s.shots=[]}
- else if(k.startsWith("part:")){const id=k.slice(5),part=PARTS[id],equipped=s.parts[part.slot];s.parts[part.slot]=equipped?.id===id?{id,level:equipped.level+1}:{id,level:1};s.ammo=Math.min(s.ammo,magazineSize())}
+ else if(k.startsWith("part:")){
+  const id=k.slice(5),{slot}=PARTS[id],equipped=s.parts[slot];
+  if(equipped?.id===id)s.parts[slot]={id,level:equipped.level+1};
+  else{
+   s.parts[slot]={id,level:1};
+   delete s.partToggles[slot];
+  }
+  s.ammo=Math.min(s.ammo,magazineSize());
+ }
  else{s.stacks[k]=(s.stacks[k]||0)+1}
  if(k==="familiar")syncDrones();
  let oldMax=s.p.maxHp;s.p.maxHp=playerMaxHp();healPlayer(s.p.maxHp-oldMax);
@@ -839,9 +858,10 @@ function drawWorld(){
  const profiling=profiler.collecting;let mark;
  const w=canvas.width,h=canvas.height,scale=h/VIEW_HEIGHT;
  const view=gameView(),{x:cx,y:cy,width:viewW,height:viewH}=view;
+ const scaleX=w/viewW;
  const right=cx+viewW,bottom=cy+viewH;
  if(profiling)mark=profiler.beginScope("render.background");
- ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle="#0f1419";ctx.fillRect(0,0,w,h);ctx.setTransform(scale,0,0,scale,-cx*scale,-cy*scale);ctx.fillStyle="#202831";ctx.fillRect(0,0,MAP,MAP);
+ ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle="#0f1419";ctx.fillRect(0,0,w,h);ctx.setTransform(scaleX,0,0,scale,-cx*scaleX,-cy*scale);ctx.fillStyle="#202831";ctx.fillRect(0,0,MAP,MAP);
  if(Settings.grid){ctx.strokeStyle="#323e4a";ctx.lineWidth=1;ctx.beginPath();for(let x=Math.floor(cx/100)*100;x<cx+viewW;x+=100){ctx.moveTo(x,cy);ctx.lineTo(x,cy+viewH)}for(let y=Math.floor(cy/100)*100;y<cy+viewH;y+=100){ctx.moveTo(cx,y);ctx.lineTo(cx+viewW,y)}ctx.stroke();}
  if(Settings.hashGrid)drawHashGrid(ctx,view);
  if(started&&s.p.hp>0&&(Settings.attackRange||Settings.xpAttractionRange)){
@@ -936,16 +956,16 @@ function drawWorld(){
   const ready=b.sprite?.complete&&b.sprite.naturalWidth;
   if(outsideView(b.x,b.y,ready?b.drawHalf:4,cx,cy,right,bottom))continue;
   if(ready){
-   ctx.setTransform(scale*b.cos,scale*b.sin,-scale*b.sin,scale*b.cos,(b.x-cx)*scale,(b.y-cy)*scale);
+   ctx.setTransform(scaleX*b.cos,scale*b.sin,-scaleX*b.sin,scale*b.cos,(b.x-cx)*scaleX,(b.y-cy)*scale);
    rotatedShots=true;
    if(profiling)profiler.countImageDraw();
    ctx.drawImage(b.sprite,-SHOT_SPRITE_SIZE/2,-SHOT_SPRITE_SIZE/2,SHOT_SPRITE_SIZE,SHOT_SPRITE_SIZE);
   }else{
-   if(rotatedShots){ctx.setTransform(scale,0,0,scale,-cx*scale,-cy*scale);rotatedShots=false}
+   if(rotatedShots){ctx.setTransform(scaleX,0,0,scale,-cx*scaleX,-cy*scale);rotatedShots=false}
    ctx.fillStyle=b.color;ctx.beginPath();ctx.arc(b.x,b.y,4,0,7);ctx.fill();
   }
  }
- if(rotatedShots)ctx.setTransform(scale,0,0,scale,-cx*scale,-cy*scale);
+ if(rotatedShots)ctx.setTransform(scaleX,0,0,scale,-cx*scaleX,-cy*scale);
  if(profiling)profiler.endScope("render.objects",mark);
  if(profiling)mark=profiler.beginScope("render.player");
  drawPlayer(ctx);
@@ -971,8 +991,8 @@ function partPercent(ratio){return Math.round((ratio+Number.EPSILON)*1000)/10}
 function pierceBreakdown(stats){return `기본 ${stats.pierceBase} · 강화 +${stats.pierceLevel} · 배럴 +${stats.piercePart}`}
 function pierceLabel(stats){return `관통 ${stats.pierce} (${pierceBreakdown(stats)})`}
 const PART_REACTIVATE_TEXT="다른 호환 장비로 교체하면 효과가 다시 활성화됩니다.";
-function partEffectLines(slot,stats,previewInactive=false){
- if(!previewInactive&&!partManuallyEnabled(slot)){
+function partEffectLines(slot,stats,previewInactive=false,previewPartId){
+ if(!previewInactive&&!partManuallyEnabled(slot,previewPartId)){
   const lines=[["수동 비활성화 상태에서는 파츠 효과가 적용되지 않습니다.","inactive"]];
   if(!weaponSupportsPart(stats.weapon,slot))lines.push(["현재 장비와 호환되지 않습니다.","inactive"]);
   return lines;
@@ -1026,19 +1046,22 @@ function renderStats(focusSlot){
   const active=partApplies(s.weapon,slot);
   return [part.name,level,"",active?partEffectLines(slot,ws):[],part.rarity,!active,"part:"+slot,false,slot];
  });
- const player=Object.keys(UP).filter(key=>!["familiar","emp","slow_field"].includes(key)&&(Settings.allStats||(s.stacks[key]||0)>0)).map(key=>{
-  const item=UP[key],level=s.stacks[key]||0;
-  if(!level)return [item.name,"Lv.0","미획득",[],null,false,key,true];
-  const value=key==="magnet"?relativeLabel(MapItems.pullRange(level),MapItems.pullRange(0)):
+ const player=[],support=[];
+ for(const [key,item] of Object.entries(UP)){
+  const level=s.stacks[key]||0;
+  if(!level&&!Settings.allStats)continue;
+  const isSupport=SUPPORT_UPGRADES.has(key),group=isSupport?support:player;
+  if(!level){
+   group.push([item.name,"Lv.0","미획득",[],null,false,key,true]);
+   continue;
+  }
+  const value=isSupport?(key==="familiar"?`${s.drones.length}대`:key==="emp"?`${level*item.v} 피해/틱`:`감속 ${Math.min(50,level*item.v*100)}%`):
+   key==="magnet"?relativeLabel(MapItems.pullRange(level),MapItems.pullRange(0)):
    key==="projectile_speed"?relativeLabel(ws.speed,b.speed):key==="speed"?movementLabel(ws.movement):
    item.kind==="pct"?`+${(item.v*level*100).toFixed(0)}%`:
    `+${(item.v*level).toFixed(1)} ${key==="regeneration"?"HP/초":"HP/처치"}`;
-  return [item.name,value,`${rarityName(item.rarity)} · Lv.${level}`,[],item.rarity,false,key];
- });
- const support=Object.keys(UP).filter(key=>key==="familiar"||key==="emp"||key==="slow_field").filter(key=>(s.stacks[key]||0)>0).map(key=>{
-  const item=UP[key],level=s.stacks[key],value=key==="familiar"?`${s.drones.length}대`:key==="emp"?`${level*item.v} 피해/틱`:`감속 ${Math.min(50,level*item.v*100)}%`;
-  return [item.name,value,`${rarityName(item.rarity)} · Lv.${level}`,[],item.rarity,false,key];
- });
+  group.push([item.name,value,`${rarityName(item.rarity)} · Lv.${level}`,[],item.rarity,false,key]);
+ }
  const groups=[["주무기",weapon],["파츠",parts],["플레이어 업그레이드",player],["보조 장비",support]];
  const itemHtml=([name,value,detail,effects=[],rarity,inactive,key,unowned,slot])=>`<div class="statcard${rarity?" "+rarity:""}"${rarity?` data-rarity="${rarity}"`:""}${inactive?" data-inactive":""}${unowned?" data-unowned":""}>
   ${key?`<div class="stat-heading"><span class="statname">${I18n.text(name)}</span><button class="stat-info" type="button" data-stat="${key}">i</button></div>`:`<span class="statname">${I18n.text(name)}</span>`}
@@ -1110,6 +1133,7 @@ function showChoices(){
  menuSignature=signature;
  UpgradeUI.render(s.choices,chooseUpgrade);
  $("overlay").hidden=false;$("heading").textContent=t("레벨 업!");
+ $("overlay").scrollTop=$("cards").scrollTop=0;
  $("subtitle").textContent=t("업그레이드를 선택하세요 · 남은 선택 {0}",s.pending);
  $("skipUpgrade").hidden=false;
 }
@@ -1145,7 +1169,9 @@ function render(){
  const profiling=profiler.collecting,mark=profiling?profiler.beginScope("render.ui"):0;
  renderHud();
  const gameOver=s.p.hp<=0;
- document.body.classList.toggle("modal-open",!!(!started||settingsOpen||s.choices.length||paused||autoPaused||statsOpen||gameOver));
+ const modalOpen=!!(!started||settingsOpen||s.choices.length||paused||autoPaused||statsOpen||gameOver);
+ document.body.classList.toggle("modal-open",modalOpen);
+ if(modalOpen&&stickPointer!==null)resetStick();
  if(gameOver){
   if(!s.gameOverSound)showGameOver();
  }else if(s.choices.length)showChoices();
@@ -1234,7 +1260,12 @@ function frame(now){
  requestAnimationFrame(frame);
 }
 function resize(){
- const vw=window.visualViewport?.width||window.innerWidth,vh=window.visualViewport?.height||window.innerHeight;
+ const {width:vw,height:vh}=canvas.getBoundingClientRect();
+ if(!vw||!vh)return;
+ if(vw!==viewportWidth||vh!==viewportHeight){
+  viewportWidth=vw;viewportHeight=vh;
+  resetStick(true);
+ }
  const presets={hd:[1280,720],fhd:[1920,1080],qhd:[2560,1440],'4k':[3840,2160],custom:[Settings.customW,Settings.customH]};
  let base=presets[Settings.baseResolution],factor=window.devicePixelRatio||1;
  if(base){if(vh>vw&&base[0]>base[1])base=[base[1],base[0]];factor=Math.min(base[0]/vw,base[1]/vh)}
@@ -1246,7 +1277,7 @@ function resize(){
 window.updateResolutionLabel=()=>{const el=$("actualResolution");if(el)el.textContent=t("실제 {0} × {1}",canvas.width,canvas.height)};
 addEventListener("resize",resize);
 window.visualViewport?.addEventListener("resize",resize);
-resize();
+new ResizeObserver(resize).observe(canvas);
 addEventListener("keydown",e=>{
  if(!e.ctrlKey&&e.key==="Escape"&&UpgradeUI.close(true)){e.preventDefault();return}
  if(settingsOpen||$("recordsPanel").open||$("recordShare").open||document.querySelector(".gameConfirm")||e.defaultPrevented||e.isComposing)return;
@@ -1271,7 +1302,7 @@ addEventListener("keydown",e=>{
  if((k==="1"||k==="2"||k==="3")&&!autoPaused&&!paused)chooseUpgrade(+k-1);
 });
 addEventListener("keyup",e=>keys.delete(e.key.toLowerCase()));
-addEventListener("blur",()=>keys.clear());
+addEventListener("blur",()=>{keys.clear();resetStick()});
 function pauseForHiddenDocument(){
  applyGameSettings();if(!document.hidden)return;keys.clear();resetStick();if(!Settings.backgroundPause||!started||s.p.hp<=0)return;
  keys.clear();
@@ -1287,14 +1318,61 @@ document.addEventListener("visibilitychange",()=>{
  if(document.hidden&&Settings.backgroundPause&&started&&s.p.hp>0)BackgroundMusic.sync("paused");
 });
 $("resumePause").onclick=()=>{paused=false;autoPaused=false;keys.clear();acc=0;last=performance.now();$("pause").hidden=true};$("resume").onclick=()=>{paused=false;$("overlay").hidden=true};
-let stickPointer=null,stickVector={x:0,y:0};
-const stickBase=$("stickBase"),stickKnob=$("stickKnob");
-function moveStick(e){let r=stickBase.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2,dx=e.clientX-cx,dy=e.clientY-cy,max=r.width*.34,len=Math.hypot(dx,dy),k=len>max?max/len:1;stickVector={x:dx*k/max,y:dy*k/max};stickKnob.style.transform=`translate(${stickVector.x*max}px,${stickVector.y*max}px)`}
-$("touchControls").addEventListener("pointerdown",e=>{if(settingsOpen||Settings.stickMode!=="터치 위치 기반"||e.target.closest("button")||e.target.closest("#stickBase")||e.clientX>innerWidth*.55)return;stickBase.style.left=e.clientX-stickBase.offsetWidth/2+"px";stickBase.style.top=e.clientY-stickBase.offsetHeight/2+"px";stickPointer=e.pointerId;stickBase.setPointerCapture(e.pointerId);moveStick(e);profiler.layoutPanel()});
-stickBase.addEventListener("pointerdown",e=>{if(settingsOpen)return;stickPointer=e.pointerId;stickBase.setPointerCapture(stickPointer);moveStick(e)});
+let stickPointer=null,stickVector={x:0,y:0},stickOriginX=0,stickOriginY=0,stickTravel=1;
+const touchControls=$("touchControls"),stickBase=$("stickBase"),stickKnob=$("stickKnob"),stickZone=$("stickZone");
+function moveStick(e){
+ const dx=e.clientX-stickOriginX,dy=e.clientY-stickOriginY,divisor=Math.max(stickTravel,Math.hypot(dx,dy));
+ stickVector.x=dx/divisor;stickVector.y=dy/divisor;
+ stickKnob.style.transform=`translate(${stickVector.x*stickTravel}px,${stickVector.y*stickTravel}px)`;
+}
+function startStick(e){
+ if(e.button!==0||stickPointer!==null||!isPlaying(performance.now()))return;
+ const rect=stickBase.getBoundingClientRect(),half=rect.width/2;
+ if(!half)return;
+ if(e.currentTarget===stickZone){
+  const zone=stickZone.getBoundingClientRect();
+  stickBase.style.left=clamp(e.clientX-half,zone.left,Math.max(zone.left,zone.right-half*2))+"px";
+  stickBase.style.top=clamp(e.clientY-half,zone.top,Math.max(zone.top,zone.bottom-half*2))+"px";
+  stickOriginX=e.clientX;stickOriginY=e.clientY;
+  profiler.layoutPanel();
+ }else{
+  stickOriginX=rect.left+half;stickOriginY=rect.top+half;
+ }
+ stickTravel=rect.width*.34;
+ stickPointer=e.pointerId;
+ stickBase.setPointerCapture(stickPointer);
+ moveStick(e);
+}
+stickZone.addEventListener("pointerdown",startStick);
+stickBase.addEventListener("pointerdown",startStick);
 stickBase.addEventListener("pointermove",e=>{if(e.pointerId===stickPointer)moveStick(e)});
-function resetStick(){stickPointer=null;stickVector={x:0,y:0};stickKnob.style.transform="translate(0,0)"}
-stickBase.addEventListener("pointerup",resetStick);stickBase.addEventListener("pointercancel",resetStick);
+function resetStick(restorePosition=false){
+ const pointer=stickPointer;
+ stickPointer=null;stickVector.x=stickVector.y=0;stickKnob.style.transform="";
+ if(pointer!==null&&stickBase.hasPointerCapture(pointer))stickBase.releasePointerCapture(pointer);
+ if(restorePosition){stickBase.style.left="";stickBase.style.top=""}
+}
+for(const event of ["pointerup","pointercancel","lostpointercapture"]){
+ stickBase.addEventListener(event,e=>{if(e.pointerId===stickPointer)resetStick()});
+}
+function onOrientationChange(){resetStick(true);resize()}
+screen.orientation?.addEventListener("change",onOrientationChange);
+addEventListener("orientationchange",onOrientationChange);
+function applyTouchSettings(){
+ const style=document.documentElement.style;
+ style.setProperty("--configured-stick-size",132*Settings.stickSize/100+"px");
+ style.setProperty("--configured-touch-size",64*Settings.buttonSize/100+"px");
+ touchControls.toggleAttribute("data-floating",Settings.stickMode==="터치 위치 기반");
+ stickBase.style.opacity=Settings.stickOpacity/100;
+ resetStick(true);
+ for(const id of TOUCH_LAYOUT_IDS){
+  const button=$(id),pos=Settings.layout[id];
+  button.toggleAttribute("data-custom",!!pos);
+  if(!pos)continue;
+  button.style.setProperty("--touch-x",pos.x*100+"vw");
+  button.style.setProperty("--touch-y",`calc(var(--screen-height) * ${pos.y})`);
+ }
+}
 function bindTouchButton(id,action){
  const button=$(id);
  if(!button)return;
@@ -1325,8 +1403,24 @@ bindTouchButton("touchPause",()=>{
  $("pause").hidden=!paused;
 });
 bindTouchButton("touchMute",()=>{toggleMute();renderHud()});
-function restartGame(){UpgradeUI.close();soundEngine.stop();BackgroundMusic.reset();s=makeState();renderOverloadHud();if(profiler.enabled)profiler.resetEnemyWorld();keys.clear();acc=0;paused=false;statsOpen=false;autoPaused=false;$("stats").hidden=true;$("pause").hidden=true;$("overlay").hidden=true;$("overlay").removeAttribute("data-game-over");$("gameOverResults").hidden=true;$("gameOverActions").hidden=true;$("shareGameOver").onclick=null;$("restartGame").hidden=true;menuSignature="";renderRunHud();last=performance.now();countdownEnd=last+Number(Settings.countdown)*1000}
-$("restartGame").onclick=()=>{restartGame();beginPlayRecord()};
+function resetRun(){
+ UpgradeUI.close();soundEngine.stop();BackgroundMusic.reset();
+ s=makeState();
+ if(profiler.enabled)profiler.resetEnemyWorld();
+ keys.clear();resetStick(true);acc=0;
+ paused=false;statsOpen=false;autoPaused=false;
+ $("stats").hidden=true;$("statsBody").replaceChildren();
+ $("pause").hidden=true;$("overlay").hidden=true;$("overlay").removeAttribute("data-game-over");
+ $("gameOverResults").hidden=true;$("gameOverActions").hidden=true;
+ $("shareGameOver").onclick=null;$("restartGame").hidden=true;
+ menuSignature="";renderHud();
+ last=performance.now();countdownEnd=last+Number(Settings.countdown)*1000;
+}
+function startNewRun(){
+ resetRun();beginPlayRecord();
+ started=true;$("startScreen").hidden=true;
+}
+$("restartGame").onclick=startNewRun;
 $("skipUpgrade").onclick=()=>{
  if(s.pending&&s.choices.length&&!paused&&!autoPaused&&!settingsOpen&&s.p.hp>0)finishUpgradeChoice();
 };
@@ -1335,10 +1429,9 @@ $("quickPause").onclick=()=>{
  paused=true;keys.clear();resetStick();$("pause").hidden=false;
 };
 $("gameSettings").onclick=()=>openSettings();
-$("portraitSettings").onclick=()=>openSettings();
-$("quitGame").onclick=()=>gameConfirm("현재 게임을 포기하고 시작 화면으로 돌아갈까요?",()=>{finishPlayRecord("quit");restartGame();started=false;$("startScreen").hidden=false},"게임 포기");
+$("quitGame").onclick=()=>gameConfirm("현재 게임을 포기하고 시작 화면으로 돌아갈까요?",()=>{finishPlayRecord("quit");resetRun();started=false;$("startScreen").hidden=false},"게임 포기");
 s=makeState();
-window.applyGameSettings=function(){syncDeveloperMinimap();$("developerMinimap").style.setProperty("--minimap-touch-size",64*Settings.buttonSize/100+"px");const languageChanged=I18n.set(Settings.language);if(languageChanged){hudSeconds=hudKills=-1;overloadHudSignature=menuSignature="";delete $("quickPause").dataset.pauseKey;renderHud();renderHudActions();if(s.gameOverSound)renderFinalResult(scoreSnapshot());else if(s.choices.length)showChoices();}if(playRecord&&!playRecord.custom&&hasCustomBalance())markPlayCustom();syncEnemyConfigs();overloadLimits=overloadThresholds();GRAPHICS_SCALE=Settings.scale/100;muted=Settings.mutes.master;soundEngine.applySettings();BackgroundMusic.applySettings();$("fpsCounter").hidden=![Settings.fps,Settings.frameTime,Settings.objects,Settings.camera,Settings.audioDebug].some(Boolean);$("hud").style.setProperty("--hud-scale",Settings.uiScale/100);for(const id of ["hud","health","hint"]){$(id).style.scale=Settings.uiScale/100;$(id).style.opacity=Settings.opacity/100}stickBase.style.width=stickBase.style.height=132*Settings.stickSize/100+"px";stickBase.style.opacity=Settings.stickOpacity/100;stickKnob.style.width=stickKnob.style.height=50*Settings.stickSize/100+"px";stickKnob.style.left=stickKnob.style.top=39*Settings.stickSize/100+"px";stickBase.style.left="28px";stickBase.style.top="";for(const b of document.querySelectorAll(".touchBtn")){b.style.width=b.style.height=64*Settings.buttonSize/100+"px";let pos=Settings.layout[b.id];b.style.position=pos?"fixed":"relative";b.style.left=pos?`clamp(${32*Settings.buttonSize/100}px, ${pos.x*100}vw, calc(100vw - ${32*Settings.buttonSize/100}px))`:"";b.style.top=pos?`clamp(${32*Settings.buttonSize/100}px, ${pos.y*100}vh, calc(100vh - ${32*Settings.buttonSize/100}px))`:"";b.style.transform=pos?"translate(-50%,-50%)":""}$("touchButtons").style.gridTemplateColumns=`repeat(2,${64*Settings.buttonSize/100}px)`;resize();if(statsOpen)renderStats();};
+window.applyGameSettings=function(){syncDeveloperMinimap();const languageChanged=I18n.set(Settings.language);if(languageChanged){hudSeconds=hudKills=-1;overloadHudSignature=menuSignature="";delete $("quickPause").dataset.pauseKey;renderHud();renderHudActions();if(s.gameOverSound)renderFinalResult(scoreSnapshot());else if(s.choices.length)showChoices();}if(playRecord&&!playRecord.custom&&hasCustomBalance())markPlayCustom();syncEnemyConfigs();overloadLimits=overloadThresholds();GRAPHICS_SCALE=Settings.scale/100;muted=Settings.mutes.master;soundEngine.applySettings();BackgroundMusic.applySettings();$("fpsCounter").hidden=![Settings.fps,Settings.frameTime,Settings.objects,Settings.camera,Settings.audioDebug].some(Boolean);$("hud").style.setProperty("--hud-scale",Settings.uiScale/100);for(const id of ["hud","health","hint"]){$(id).style.scale=Settings.uiScale/100;$(id).style.opacity=Settings.opacity/100}applyTouchSettings();resize();if(statsOpen)renderStats();};
 window.onSettingsOpen=()=>{
  UpgradeUI.close();
  settingsOpen=true;
@@ -1352,7 +1445,7 @@ window.onSettingsClose=()=>{
  settingsCountdownRemaining=0;
  keys.clear();resetStick();acc=0;
 };
-$("startPlay").onclick=()=>{beginPlayRecord();started=true;$("startScreen").hidden=true;countdownEnd=performance.now()+Number(Settings.countdown)*1000;keys.clear()};
+$("startPlay").onclick=startNewRun;
 const recordsView=PlayRecordsUI.create(VERSION);
 $("startRecords").onclick=()=>recordsView.open();
 applyGameSettings();
@@ -1361,7 +1454,6 @@ window.removeEventListener("error",showStartupError,true);
 $("startPlay").disabled=false;
 $("startRecords").disabled=false;
 $("startSettings").disabled=false;
-$("portraitSettings").disabled=false;
 last=performance.now();
 requestAnimationFrame(frame);
 </script></body></html>
