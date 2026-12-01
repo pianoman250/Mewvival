@@ -22,6 +22,7 @@
     ["render.effects", "렌더링 · 파티클"],
     ["render.objects", "렌더링 · 경험치/보조물"],
     ["render.mapItems", "렌더링 · 맵 아이템"],
+    ["render.minimap", "렌더링 · 미니맵"],
     ["render.player", "렌더링 · 플레이어"],
     ["render.text", "렌더링 · 텍스트"],
     ["render.ui", "렌더링 · HUD/UI"],
@@ -52,9 +53,12 @@
       this.head = 0;
       this.length = 0;
       this.startedAt = 0;
+      this.stoppedAt = null;
       this.startedAtWallTime = 0;
       this.stoppedAtWallTime = null;
-      this.lastRecordedTime = 0;
+      this.inactiveSince = null;
+      this.inactiveMs = 0;
+      this.segment = 0;
       this.previousFrameAt = null;
       this.previousRenderAt = null;
       this.lastUiAt = 0;
@@ -130,10 +134,42 @@
         for (const row of this.systemRows) row.name.textContent = t(row.label);
         if (this.panel.hidden) return;
         this.elements.profilerCollapse.textContent = t(this.elements.profilerContent.hidden ? "펼치기" : "접기");
-        this.elements.profilerStatus.textContent = t(this.enabled ? "측정 중" : "측정 중지 · 표본 보존됨");
+        this.updateStatus();
         if (this.message) this.elements.profilerMessage.textContent = I18n.text(this.message);
         this.refresh(performance.now());
       });
+      document.addEventListener("visibilitychange", () => this.setPageActive(!document.hidden && document.hasFocus()));
+      window.addEventListener("blur", () => this.setPageActive(false));
+      window.addEventListener("focus", () => this.setPageActive(!document.hidden));
+    }
+
+    get collecting() {
+      return this.enabled && this.inactiveSince === null;
+    }
+
+    updateStatus() {
+      const label = !this.enabled ? "측정 중지 · 표본 보존됨"
+        : this.collecting ? "측정 중" : "측정 일시정지 · 화면 비활성화";
+      this.elements.profilerStatus.textContent = t(label);
+    }
+
+    setPageActive(active) {
+      if (!this.enabled || active === this.collecting) return;
+      const now = performance.now();
+      if (active) {
+        this.inactiveMs += now - this.inactiveSince;
+        this.inactiveSince = null;
+        this.segment++;
+      } else this.inactiveSince = now;
+      this.previousFrameAt = this.previousRenderAt = null;
+      this.lastUiAt = 0;
+      this.updateStatus();
+      this.refresh(now);
+    }
+
+    activeTimeAt(now) {
+      // Time spent away does not displace samples from the 30-second window.
+      return Math.max(0, (this.inactiveSince ?? now) - this.startedAt - this.inactiveMs);
     }
 
     observeLayout() {
@@ -202,6 +238,8 @@
       const floats = () => new Float32Array(CAPACITY);
       this.buffers = {
         time: new Float64Array(CAPACITY),
+        activeTime: new Float64Array(CAPACITY),
+        segment: new Uint32Array(CAPACITY),
         rafInterval: floats(),
         renderInterval: floats(),
         cpu: floats(),
@@ -219,7 +257,9 @@
     resetBuffers() {
       this.head = 0;
       this.length = 0;
-      this.lastRecordedTime = 0;
+      this.inactiveSince = null;
+      this.inactiveMs = 0;
+      this.segment = 0;
       this.previousFrameAt = null;
       this.previousRenderAt = null;
       this.lastUiAt = 0;
@@ -242,15 +282,17 @@
       this.allocateBuffers();
       this.resetBuffers();
       this.startedAt = performance.now();
+      this.stoppedAt = null;
       this.startedAtWallTime = Date.now();
       this.stoppedAtWallTime = null;
       this.metadata = this.metadataProvider();
       this.enabled = true;
+      if (document.hidden || !document.hasFocus()) this.inactiveSince = this.startedAt;
       this.panel.hidden = false;
       this.observeLayout();
       this.layoutPanel();
       this.panel.dataset.running = "true";
-      this.elements.profilerStatus.textContent = t("측정 중");
+      this.updateStatus();
       this.setMessage("최근 30초 표본을 기록합니다.");
       this.elements.profilerContent.hidden = false;
       this.elements.profilerCollapse.textContent = t("접기");
@@ -261,9 +303,10 @@
     stop() {
       if (!this.enabled) return;
       this.enabled = false;
+      this.stoppedAt = performance.now();
       this.stoppedAtWallTime = Date.now();
       this.panel.dataset.running = "false";
-      this.elements.profilerStatus.textContent = t("측정 중지 · 표본 보존됨");
+      this.updateStatus();
       this.setMessage("최근 30초 데이터를 내보낼 수 있습니다. 다시 시작하면 새 측정으로 교체됩니다.");
       this.refresh(performance.now());
     }
@@ -332,13 +375,13 @@
     }
 
     finishFrame(now, cpuMs, rendered, enemyCount, gemCount, shotCount, droneCount, fieldCount, particleCount, textCount, mapItemCount) {
-      if (!this.enabled) return;
+      if (!this.collecting) return;
       const workStarted = performance.now();
       const buffers = this.buffers;
       const index = this.head;
-      const relativeTime = now - this.startedAt;
-      this.lastRecordedTime = relativeTime;
-      buffers.time[index] = relativeTime;
+      buffers.time[index] = Math.max(0, now - this.startedAt);
+      buffers.activeTime[index] = this.activeTimeAt(now);
+      buffers.segment[index] = this.segment;
       buffers.rafInterval[index] = this.previousFrameAt === null ? 0 : now - this.previousFrameAt;
       this.previousFrameAt = now;
       buffers.rendered[index] = rendered ? 1 : 0;
@@ -383,62 +426,68 @@
       return (this.head - this.length + CAPACITY) % CAPACITY;
     }
 
+    frameTiming(activeTime, rangeStart) {
+      const buffers = this.buffers;
+      const oldest = this.rangeStartIndex();
+      const scratch = this.intervalScratch;
+      const fpsStart = Math.max(0, activeTime - 1000);
+      let count = 0, sum = 0, max = 0, fpsFrames = 0, fpsDuration = 0;
+      for (let offset = 0; offset < this.length; offset++) {
+        const index = (oldest + offset) % CAPACITY;
+        const time = buffers.activeTime[index], interval = buffers.renderInterval[index];
+        if (time < rangeStart || interval <= 0) continue;
+        scratch[count++] = interval;
+        sum += interval;
+        max = Math.max(max, interval);
+        const overlap = Math.max(0, time - Math.max(fpsStart, time - interval));
+        fpsFrames += overlap / interval;
+        fpsDuration += overlap;
+      }
+      if (count) scratch.subarray(0, count).sort();
+      return {
+        mean: count ? sum / count : null,
+        p95: count ? scratch[Math.ceil(count * .95) - 1] : null,
+        max: count ? max : null,
+        fps: fpsDuration >= 500 ? fpsFrames * 1000 / fpsDuration : null
+      };
+    }
+
     refresh(now) {
       if (!this.buffers || !this.length) return;
       const buffers = this.buffers;
-      const currentTime = Math.max(0, now - this.startedAt);
-      const rangeStart = Math.max(0, currentTime - WINDOW_MS);
+      const end = this.stoppedAt ?? now;
+      const activeTime = this.activeTimeAt(end);
+      const rangeStart = Math.max(0, activeTime - WINDOW_MS);
+      const timing = this.frameTiming(activeTime, rangeStart);
       let sampleCount = 0;
-      let intervalCount = 0;
-      let intervalSum = 0;
-      let intervalMax = 0;
       let cpuSum = 0;
       let profilerSum = 0;
       let drawSum = 0;
-      let fpsCount = 0;
       let lastIndex = -1;
       const systemSums = this.systemSums;
       const objectLatest = this.objectLatest;
       systemSums.fill(0);
       objectLatest.fill(0);
-      const scratch = this.intervalScratch;
       const oldest = this.rangeStartIndex();
 
       for (let offset = 0; offset < this.length; offset++) {
         const index = (oldest + offset) % CAPACITY;
-        const time = buffers.time[index];
-        if (time < rangeStart) continue;
+        if (buffers.activeTime[index] < rangeStart) continue;
         sampleCount++;
         cpuSum += buffers.cpu[index];
         profilerSum += buffers.profilerCost[index];
         drawSum += buffers.drawCalls[index];
         for (let i = 0; i < SYSTEMS.length; i++) systemSums[i] += buffers.systems[i][index];
         for (let i = 0; i < OBJECTS.length; i++) objectLatest[i] = buffers.objectCounts[i][index];
-        if (time >= Math.max(0, currentTime - 1000) && buffers.rendered[index]) fpsCount++;
-        if (buffers.rendered[index] && buffers.renderInterval[index] > 0) {
-          const value = buffers.renderInterval[index];
-          scratch[intervalCount++] = value;
-          intervalSum += value;
-          intervalMax = Math.max(intervalMax, value);
-        }
         lastIndex = index;
       }
       if (lastIndex < 0) return;
 
-      const p95Index = Math.max(0, Math.ceil(intervalCount * 0.95) - 1);
-      let p95 = 0;
-      if (intervalCount) {
-        scratch.subarray(0, intervalCount).sort();
-        p95 = scratch[p95Index];
-      }
-      const averageInterval = intervalCount ? intervalSum / intervalCount : 0;
       const averageCpu = sampleCount ? cpuSum / sampleCount : 0;
       const averageProfiler = sampleCount ? profilerSum / sampleCount : 0;
-      const elapsedWindow = Math.min(1000, currentTime);
-      const fps = elapsedWindow >= 500 ? fpsCount * 1000 / elapsedWindow : 0;
-      this.elements.profilerFPS.textContent = fps ? `${fps.toFixed(1)} FPS` : t("계산 중");
-      this.elements.profilerIntervals.textContent =
-        I18n.text(`평균 ${averageInterval.toFixed(2)} ms · P95 ${p95.toFixed(2)} ms · 최대 ${intervalMax.toFixed(2)} ms`);
+      this.elements.profilerFPS.textContent = timing.fps === null ? t("계산 중") : `${timing.fps.toFixed(1)} FPS`;
+      this.elements.profilerIntervals.textContent = timing.mean === null ? t("계산 중") :
+        I18n.text(`평균 ${timing.mean.toFixed(2)} ms · P95 ${timing.p95.toFixed(2)} ms · 최대 ${timing.max.toFixed(2)} ms`);
       this.elements.profilerCPU.textContent =
         I18n.text(`최근 콜백 ${buffers.cpu[lastIndex].toFixed(2)} ms · 평균 ${averageCpu.toFixed(2)} ms`);
       this.elements.profilerDrawCalls.textContent =
@@ -468,7 +517,7 @@
         system.value.textContent = `${average.toFixed(3)} ms · ${share.toFixed(1)}%`;
         system.bar.style.width = `${Math.max(0, Math.min(100, share))}%`;
       }
-      this.drawGraph(rangeStart, currentTime, intervalMax);
+      this.drawGraph(rangeStart, end - this.startedAt, timing.max ?? 0);
     }
 
     drawGraph(rangeStart, currentTime, recentMaximum) {
@@ -495,65 +544,61 @@
         ctx.stroke();
         ctx.fillText(`${(yMax * (1 - grid / 2)).toFixed(0)} ms`, 2, y + 4);
       }
-      const span = Math.max(1, currentTime - rangeStart);
       const oldest = this.rangeStartIndex();
-      ctx.fillText(t(currentTime - rangeStart >= WINDOW_MS - 1 ? "30초 전" : "시작"), left, bottom + 15);
+      let wallStart = 0;
+      if (rangeStart > 0) {
+        for (let offset = 0; offset < this.length; offset++) {
+          const index = (oldest + offset) % CAPACITY;
+          if (this.buffers.activeTime[index] < rangeStart) continue;
+          wallStart = this.buffers.time[index];
+          break;
+        }
+      }
+      const span = Math.max(1, currentTime - wallStart);
+      ctx.fillText(t(rangeStart > 0 ? "측정 30초 전" : "시작"), left, bottom + 15);
       ctx.textAlign = "right";
       ctx.fillText(t("현재"), right, bottom + 15);
       ctx.textAlign = "left";
-      let hasPoint = false;
+      let segment = -1;
       ctx.beginPath();
       ctx.strokeStyle = "#69c9a1";
       ctx.lineWidth = 1.5;
       for (let offset = 0; offset < this.length; offset++) {
         const index = (oldest + offset) % CAPACITY;
         const time = this.buffers.time[index];
-        if (time < rangeStart || !this.buffers.rendered[index]) continue;
-        const x = left + (time - rangeStart) / span * (right - left);
+        if (this.buffers.activeTime[index] < rangeStart || this.buffers.renderInterval[index] <= 0) continue;
+        const x = left + (time - wallStart) / span * (right - left);
         const interval = this.buffers.renderInterval[index];
         const y = bottom - Math.min(yMax, interval) / yMax * (bottom - top);
-        if (!hasPoint) {
+        if (this.buffers.segment[index] !== segment) {
           ctx.moveTo(x, y);
-          hasPoint = true;
+          segment = this.buffers.segment[index];
         } else {
           ctx.lineTo(x, y);
         }
       }
-      if (hasPoint) ctx.stroke();
+      if (segment >= 0) ctx.stroke();
     }
 
     captureSnapshot() {
       if (!this.buffers || !this.length) throw new Error("측정 표본이 없습니다.");
-      const currentTime = this.enabled
-        ? Math.max(0, performance.now() - this.startedAt)
-        : this.lastRecordedTime;
-      const rangeStart = Math.max(0, currentTime - WINDOW_MS);
+      const end = this.stoppedAt ?? performance.now();
+      const activeTime = this.activeTimeAt(end);
+      const rangeStart = Math.max(0, activeTime - WINDOW_MS);
+      const timing = this.frameTiming(activeTime, rangeStart);
       const samples = [];
       const totals = new Float64Array(SYSTEMS.length);
-      const scratch = this.intervalScratch;
-      let intervalCount = 0;
-      let intervalSum = 0;
-      let intervalMax = 0;
       let cpuSum = 0;
       let profilerSum = 0;
-      let fpsCount = 0;
-      let latestTime = 0;
       const oldest = this.rangeStartIndex();
 
       for (let offset = 0; offset < this.length; offset++) {
         const index = (oldest + offset) % CAPACITY;
         const time = this.buffers.time[index];
-        if (time < rangeStart) continue;
-        latestTime = time;
+        const measuredTime = this.buffers.activeTime[index];
+        if (measuredTime < rangeStart) continue;
         cpuSum += this.buffers.cpu[index];
         profilerSum += this.buffers.profilerCost[index];
-        if (time >= Math.max(0, currentTime - 1000) && this.buffers.rendered[index]) fpsCount++;
-        if (this.buffers.rendered[index] && this.buffers.renderInterval[index] > 0) {
-          const value = this.buffers.renderInterval[index];
-          scratch[intervalCount++] = value;
-          intervalSum += value;
-          intervalMax = Math.max(intervalMax, value);
-        }
         const systemTimes = {};
         const systemShares = {};
         for (let i = 0; i < SYSTEMS.length; i++) {
@@ -566,8 +611,10 @@
         for (let i = 0; i < OBJECTS.length; i++) objectCounts[OBJECTS[i][0]] = this.buffers.objectCounts[i][index];
         samples.push({
           timeSeconds: time / 1000,
-          requestAnimationFrameIntervalMs: this.buffers.rafInterval[index],
-          renderIntervalMs: this.buffers.rendered[index] ? this.buffers.renderInterval[index] : null,
+          activeTimeSeconds: measuredTime / 1000,
+          segment: this.buffers.segment[index],
+          requestAnimationFrameIntervalMs: this.buffers.rafInterval[index] || null,
+          renderIntervalMs: this.buffers.renderInterval[index] || null,
           rendered: Boolean(this.buffers.rendered[index]),
           frameCpuMs: this.buffers.cpu[index],
           profilerCostEstimateMs: this.buffers.profilerCost[index],
@@ -579,12 +626,6 @@
         });
       }
 
-      const p95Index = Math.max(0, Math.ceil(intervalCount * 0.95) - 1);
-      let p95 = 0;
-      if (intervalCount) {
-        scratch.subarray(0, intervalCount).sort();
-        p95 = scratch[p95Index];
-      }
       const sampleCount = samples.length;
       const cpuTotal = cpuSum || 1;
       const systems = {};
@@ -595,14 +636,14 @@
         };
       }
       const summary = {
-        renderedFpsLastSecond: Math.min(1000, currentTime) >= 500 ? fpsCount * 1000 / Math.min(1000, currentTime) : null,
-        meanRenderIntervalMs: intervalCount ? intervalSum / intervalCount : null,
-        p95RenderIntervalMs: intervalCount ? p95 : null,
-        maxRenderIntervalMs: intervalCount ? intervalMax : null,
+        renderedFpsLastSecond: timing.fps,
+        meanRenderIntervalMs: timing.mean,
+        p95RenderIntervalMs: timing.p95,
+        maxRenderIntervalMs: timing.max,
         meanFrameCpuMs: sampleCount ? cpuSum / sampleCount : null,
         meanProfilerCostEstimateMs: sampleCount ? profilerSum / sampleCount : null,
         sampledCallbacks: sampleCount,
-        measuredWindowSeconds: sampleCount ? (latestTime - samples[0].timeSeconds * 1000) / 1000 : 0,
+        measuredWindowSeconds: sampleCount ? samples.at(-1).activeTimeSeconds - samples[0].activeTimeSeconds : 0,
         systems,
         enemySimulation: samples.at(-1)?.enemySimulation ?? null
       };
@@ -613,7 +654,8 @@
           measurementStartedAt: new Date(this.startedAtWallTime).toISOString(),
           measurementStoppedAt: this.stoppedAtWallTime ? new Date(this.stoppedAtWallTime).toISOString() : null,
           exportedAt: new Date().toISOString(),
-          capturedWindowSeconds: Math.min(WINDOW_MS, currentTime) / 1000
+          capturedWindowSeconds: Math.min(WINDOW_MS, activeTime) / 1000,
+          timelineElapsedSeconds: (end - this.startedAt) / 1000
         },
         summary,
         samples
@@ -653,7 +695,7 @@
         "record_type", "key", "value", "time_seconds", "request_animation_frame_interval_ms",
         "render_interval_ms", "rendered", "frame_cpu_ms", "profiler_cost_estimate_ms",
         "image_draw_calls", ...OBJECTS.map(([key]) => `objects_${key}`), ...systemFields,
-        ...ENEMY_FIELDS.map(key => `enemy_${key}`)
+        ...ENEMY_FIELDS.map(key => `enemy_${key}`), "active_time_seconds", "segment"
       ];
       const lines = [headers.map(csvCell).join(",")];
       const addRecord = (record) => lines.push(headers.map((key) => csvCell(record[key] ?? "")).join(","));
@@ -675,6 +717,8 @@
         const record = {
           record_type: "sample",
           time_seconds: sample.timeSeconds,
+          active_time_seconds: sample.activeTimeSeconds,
+          segment: sample.segment,
           request_animation_frame_interval_ms: sample.requestAnimationFrameIntervalMs,
           render_interval_ms: sample.renderIntervalMs ?? "",
           rendered: sample.rendered,

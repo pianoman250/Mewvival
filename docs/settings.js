@@ -26,7 +26,7 @@ const enemyTypeGroups=EnemyTypes.ids.map(id=>{
 });
 const enemySettingGroups=[
  ['몹 생성',[],[
-  ['enemyLimit','최대 동시 존재 몹 수',500,1,500,1]
+  ['enemyLimit','최대 동시 존재 몹 수',150,1,500,1]
  ]],
  ['공간 해싱·충돌',[],[
   ['hashMode','공간 해싱 방식','Center',['AABB','Center']],
@@ -73,17 +73,20 @@ function validEnemyNumber(key,value){
 }
 const pick=(...keys)=>keys.map(k=>rowsByKey[k]);
 rowsByKey.controlEnvironment=['controlEnvironment','조작 환경','auto',['auto','pc','mobile','all']];
+rowsByKey.preventCtrlShortcuts=['preventCtrlShortcuts','Ctrl 단축키 방지',true];
 rowsByKey.attackRange=['attackRange','사거리 표시',true];
+rowsByKey.xpAttractionRange=['xpAttractionRange','경험치 흡수 범위 표시',true];
+rowsByKey.developerMinimap=['developerMinimap','개발자 미니맵',false];
 SettingGroups.push(
  ['일반',pick('language','fullscreen','cap'),[]],
  ['그래픽',pick('scale','motion','particles','grid','expression'),[]],
  ['오디오',pick('master','combat','effects','ui','music'),[]],
- ['인터페이스',pick('uiScale','opacity','hp','ammo','attackRange','damage','xp','unit','allStats'),[]],
- ['조작',pick('autoReload','controlEnvironment','bindings','stickSize','stickOpacity','stickMode','buttonSize','layout','vibration'),[]],
+ ['인터페이스',pick('uiScale','opacity','hp','ammo','attackRange','xpAttractionRange','damage','xp','unit','allStats'),[]],
+ ['조작',pick('autoReload','controlEnvironment','bindings','preventCtrlShortcuts','stickSize','stickOpacity','stickMode','buttonSize','layout','vibration'),[]],
  ['시스템',pick('countdown','backgroundPause','backgroundMute','reset'),[]],
  ['렌더링',[],pick('baseResolution','customW','customH','resolution','density','smoothing')],
  ['오디오 엔진',[],pick('voices')],
- ['디버깅',[],pick('fps','frameTime','hitboxes','objects','camera','audioDebug','profiler')],
+ ['디버깅',[],pick('fps','frameTime','hitboxes','objects','camera','developerMinimap','audioDebug','profiler')],
  ['데이터 관리',[],pick('autosave','records')]
 );
 SettingGroups.push(...enemySettingGroups);
@@ -93,7 +96,7 @@ const Defaults=Object.fromEntries(SettingRows.filter(r=>r[2]!=='action').map(r=>
 const cloneSettings=x=>JSON.parse(JSON.stringify(x));
 const Settings=cloneSettings(Defaults);
 const SETTINGS_STORAGE_KEY='surmowval.settings';
-const SETTINGS_SCHEMA_VERSION=8;
+const SETTINGS_SCHEMA_VERSION=9;
 const TOUCH_LAYOUT_IDS=['touchReload','touchStats','touchPause','touchMute'];
 
 function loadSettings(){
@@ -126,6 +129,8 @@ function loadSettings(){
    if(saved.heavySpawnPeriod===30)Settings.heavySpawnPeriod=Defaults.heavySpawnPeriod;
   }
   const previousSchema=saved.schemaVersion??0;
+  // Older saves stored every default alongside custom settings.
+  if(previousSchema<9&&saved.enemyLimit===500)Settings.enemyLimit=Defaults.enemyLimit;
   if(previousSchema<7){
    const oldSteps={
     spawnStep:previousSchema<6?.2:.15,

@@ -80,8 +80,8 @@ const UpgradeUI = (() => {
   function partChanges(from, to) {
     const disabled = [], enabled = [];
     for (const [slot, name] of Object.entries(PART_SLOT_NAMES)) {
-      if (!s.parts[slot]) continue;
-      const before = weaponSupportsPart(from, slot), after = weaponSupportsPart(to, slot);
+      if (!s.parts[slot] || !partManuallyEnabled(slot)) continue;
+      const before = partApplies(from, slot), after = partApplies(to, slot);
       if (before && !after) disabled.push(t(name));
       if (!before && after) enabled.push(t(name));
     }
@@ -108,16 +108,16 @@ const UpgradeUI = (() => {
       const level = equipped?.id === id ? equipped.level + 1 : 1;
       const next = weaponStats(s.weapon, s.weaponLevel, { ...part, level });
       const effects = partEffectLines(slot, next);
-      const active = weaponSupportsPart(s.weapon, slot);
+      const active = partApplies(s.weapon, slot);
       const levels = equipped && equipped.id !== id
         ? `${PARTS[equipped.id].name} Lv.${equipped.level} → Lv.1`
         : `Lv.${equipped?.level ?? 0} → Lv.${level}`;
       return { name: part.name, category: PART_SLOT_NAMES[slot] + " 파츠", rarity: part.rarity, levels,
-        summary: active ? effects : [[PART_SLOT_NAMES[slot] + " 효과 비활성화", "inactive"]],
+        summary: active ? effects : [[partManuallyEnabled(slot) ? "호환 불가" : "수동 비활성화", "inactive"]],
         rows: compare(current, next, partStats[slot]),
         sections: [
           ...(equipped && active ? [["현재 파츠 효과", partEffectLines(slot, current)]] : []),
-          [active ? "강화·교체 후 파츠 효과" : "장비 호환성", effects],
+          [active ? "강화·교체 후 파츠 효과" : "파츠 적용 상태", effects],
           ...(slot === "barrel" && active ? [["관통 구성", [[pierceBreakdown(current) + " → " + pierceBreakdown(next)]]]] : [])
         ] };
     }
@@ -127,10 +127,10 @@ const UpgradeUI = (() => {
     const next = weaponStats(weapon, level), rows = compare(current, next);
     const changes = partChanges(s.weapon, weapon);
     const equipment = Object.entries(PART_SLOT_NAMES).flatMap(([slot, label]) => {
-      const active = weaponSupportsPart(weapon, slot);
+      const active = partApplies(weapon, slot);
       const equipped = equippedPart(slot);
-      if (!equipped && active) return [];
-      if (!active) return equipped && weaponSupportsPart(s.weapon, slot) ? [] : [[label + " 효과 비활성화", "inactive"]];
+      if (!equipped) return active ? [] : [[label + " 효과 비활성화", "inactive"]];
+      if (!active && partManuallyEnabled(slot) && partApplies(s.weapon, slot)) return [];
       return partEffectLines(slot, next).map(([text, kind]) => [t(label) + " · " + I18n.text(text), kind]);
     });
     return { name: WEAPONS[weapon].name, category: switching ? "주무기 교체" : "주무기 강화",
@@ -259,7 +259,7 @@ const UpgradeUI = (() => {
   });
   document.addEventListener("click", event => {
     if (!anchor || panel.contains(event.target) || event.target.closest?.("[data-detail-trigger]")) return;
-    if (event.target.closest?.("#closeStats")) { close(); return; }
+    if (event.target.closest?.("#closeStats, [data-part-toggle]")) { close(); return; }
     event.preventDefault();
     event.stopImmediatePropagation();
     close();
@@ -304,7 +304,11 @@ const UpgradeUI = (() => {
       });
       return {
         name: base.name, context: `주무기 · Lv.${s.weaponLevel}`,
-        values: Object.entries(stats).map(([field, [label, format]]) => [label, format(current[field], current.weapon)]),
+        values: Object.entries(stats).filter(([field]) => field !== "count" || current.weapon === "shotgun")
+          .map(([field, [label, format]]) => [
+            field === "count" ? "펠릿 수" : field === "damage" && current.weapon === "shotgun" ? "펠릿당 공격력" : label,
+            field === "count" ? String(current[field]) : format(current[field], current.weapon)
+          ]),
         sections: [
           ["무기 고유 효과", [
             [`사거리 참고 · ${rangeLabel(current.range)}`],
@@ -320,13 +324,15 @@ const UpgradeUI = (() => {
     if (key.startsWith("part:")) {
       const slot = key.slice(5), part = equippedPart(slot);
       if (!part) return { name: PART_SLOT_NAMES[slot], context: "파츠 · 미장착", sections: [] };
-      const active = weaponSupportsPart(s.weapon, slot);
+      const active = partApplies(s.weapon, slot);
+      const potentialTitle = partManuallyEnabled(slot) ? "호환 장비 사용 시 파츠 효과"
+        : weaponSupportsPart(s.weapon, slot) ? "파츠 활성화 시 효과" : "호환 장비에서 파츠를 활성화했을 때의 효과";
       return {
         name: part.name, context: t("{0} 파츠 · {1} · Lv.{2}", t(PART_SLOT_NAMES[slot]), rarityName(part.rarity), part.level) + (part.level === 5 ? " " + t("(최대)") : ""),
         values: partStats[slot].map(field => [stats[field][0], stats[field][1](current[field], current.weapon)]),
         sections: [
-          [active ? "현재 적용 효과" : "장비 호환성", partEffectLines(slot, current)],
-          ...(!active ? [["호환 장비 사용 시 파츠 효과",
+          [active ? "현재 적용 효과" : "파츠 적용 상태", partEffectLines(slot, current)],
+          ...(!active ? [[potentialTitle,
             partEffectLines(slot, weaponStats(s.weapon, s.weaponLevel, undefined, s.stacks, slot), true)]] : [])
         ]
       };

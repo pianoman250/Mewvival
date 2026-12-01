@@ -45,14 +45,17 @@
     if (ordinary.length) primary.push({ id: "main-" + primary.length, get label() { return label === "일반" ? t("settings.general") : label; }, entries: ordinary });
     if (developer.length) advanced.push({ id: "advanced-" + advanced.length, label, entries: developer, advanced: true });
   }
-  const advancedHome = { id: "advanced", label: "고급 설정", entries: [], advanced: true };
+  const advancedHome = { id: "advanced", label: "개발자 모드", entries: [], advanced: true };
   const keyNames = { up: "위로 이동", down: "아래로 이동", left: "왼쪽으로 이동", right: "오른쪽으로 이동", reload: "재장전", stats: "스탯 확인", fps: "FPS 표시", mute: "전체 음소거", pause: "일시정지" };
   const mobileNames = ["재장전", "스탯", "일시정지", "음소거"];
   const detail = {enemyLimit:'동시 존재 상한은 최대 500까지 설정할 수 있습니다. 낮추면 기존 몹은 그대로 두고 새 생성을 멈춥니다.',hashMode:'AABB는 충돌 영역이 닿는 모든 셀에, Center는 중심 셀에 등록합니다.',enemyFarInterval:'화면과 플레이어에서 멀리 떨어진 몹의 이동을 묶어 처리하는 주기입니다.',scale:'객체의 그림 크기만 변경합니다. 충돌 판정은 유지됩니다.',cap:'초당 렌더링 횟수를 제한합니다. 게임 진행 속도는 유지됩니다.',motion:'이동 및 대기 애니메이션을 켜거나 끕니다.',particles:'적 처치 등의 입자 효과를 표시합니다.',grid:'배경 격자를 표시합니다.',fullscreen:'브라우저 전체 화면을 전환합니다.',master:'모든 사운드의 전체 출력 크기입니다.',combat:'무기 발사음의 출력 크기입니다.',effects:'피격 및 경험치 등 효과음의 출력 크기입니다.',ui:'레벨업 등 UI 효과음의 출력 크기입니다.',music:'배경 음악 출력 크기입니다.',uiScale:'HUD의 표시 크기를 변경합니다.',opacity:'HUD의 불투명도를 변경합니다.',hp:'플레이어 체력 바를 표시합니다.',ammo:'탄창 바를 표시합니다.',damage:'적에게 가한 피해량을 표시합니다.',xp:'획득 경험치를 표시합니다.',unit:'주무기 상세 정보에 나오는 사거리 참고 단위를 변경합니다.',language:'게임 표시 언어를 변경합니다.',autoReload:'탄창이 비면 자동으로 재장전합니다.',bindings:'PC 단축키를 변경합니다.',stickSize:'모바일 조이스틱 크기를 변경합니다.',stickOpacity:'조이스틱 불투명도를 변경합니다.',stickMode:'고정 위치 또는 터치 위치에 조이스틱을 배치합니다.',buttonSize:'모바일 버튼 크기를 변경합니다.',layout:'모바일 버튼을 드래그하여 배치합니다.',vibration:'지원 기기에서 피격 시 진동합니다.',countdown:'게임 시작 전 대기 시간입니다.',backgroundPause:'페이지가 숨겨지면 게임을 정지합니다.',backgroundMute:'페이지가 숨겨지면 소리를 끕니다.',reset:'모든 설정을 기본값으로 복원합니다.',baseResolution:'렌더링 기준 해상도를 선택합니다. 화면 비율은 유지됩니다.',customW:'사용자 지정 기준 가로 픽셀 수입니다.',customH:'사용자 지정 기준 가로 픽셀 수입니다.',resolution:'기준 해상도에 적용할 배율입니다.',density:'생성하는 파티클 수의 배율입니다.',smoothing:'이미지 확대 시 보간을 적용합니다.',voices:'동시 재생할 효과음의 최대 개수입니다.',fps:'실제 렌더링 FPS를 표시합니다. F2로 전환할 수 있습니다.',frameTime:'렌더링 프레임 간 평균 시간입니다.',hitboxes:'노란 사각형은 몹끼리의 충돌 영역, 파란 점선 원은 투사체 피격 범위, 녹색 원은 플레이어 몸체입니다.',objects:'현재 게임 객체 수를 표시합니다.',camera:'카메라의 월드 좌표를 표시합니다.',audioDebug:'오디오 활성 음성과 상태를 표시합니다.',profiler:'실행 세션 동안만 성능을 측정합니다. 기본적으로 꺼져 있으며 측정 자료는 JSON/CSV로 로컬 저장할 수 있습니다.',autosave:'설정 변경을 브라우저에 자동 저장합니다.'};
   Object.assign(detail, {
     attackRange: "현재 주무기의 사거리를 플레이어 주변에 점선으로 표시합니다.",
+    xpAttractionRange: "일반 경험치 흡수 범위를 민트색 점선으로 표시합니다. 경험치 자석의 전체 맵 효과는 원 크기에 반영되지 않습니다.",
+    developerMinimap: "전체 맵의 플레이어, 몬스터, 카메라 영역을 초당 10회 갱신해 표시합니다.",
     records: "이 브라우저에 저장된 모든 버전의 플레이 기록을 삭제합니다.",
     controlEnvironment: "현재 입력 장치에 맞는 조작 설정을 표시합니다. 이 옵션은 게임 조작 자체에 영향을 주지 않습니다.",
+    preventCtrlShortcuts: "게임 진행 중 브라우저에서 취소할 수 있는 Ctrl 단축키를 차단합니다.",
     expression: "피격 및 레벨업 시 플레이어 표정을 변경합니다.",
     allStats: "미획득 일반 업그레이드를 능력치 패널에 Lv.0으로 표시합니다.",
     hashCellSize: "충돌 후보를 찾는 공간 해싱 격자의 한 칸 크기입니다.",
@@ -217,7 +220,7 @@
         const link = button("", () => setCategory(group, key), rows);
         link.className = "settingsSearchResult";
         textElement("strong", label, link);
-        textElement("span", group.advanced ? "고급 설정 / " + group.label : group.label, link);
+        textElement("span", group.advanced ? "개발자 모드 / " + group.label : group.label, link);
       }
     }
     if (!found) textElement("p", "일치하는 설정이 없어요.", rows);
@@ -399,19 +402,20 @@
 
   function renderAdvanced() {
     if (Settings.developerUnlocked) {
-      textElement("h3", "고급 설정", rows);
+      textElement("h3", "개발자 모드", rows);
       const links = document.createElement("div");
       links.className = "settingsAdvancedLinks";
       rows.append(links);
       for (const group of advanced) button(group.label, () => setCategory(group), links);
-      button("고급 설정 잠그기", () => {
+      button("개발자 모드 잠그기", () => {
         Settings.developerUnlocked = false;
         saveSettings(true);
+        window.applyGameSettings?.();
         setCategory(advancedHome);
       }, rows);
       return;
     }
-    textElement("h3", "고급 설정 잠금 해제", rows);
+    textElement("h3", "개발자 모드 잠금 해제", rows);
     const form = document.createElement("form");
     form.className = "settingsUnlock";
     const password = document.createElement("input");
@@ -419,7 +423,7 @@
     password.inputMode = "numeric";
     password.maxLength = 11;
     password.placeholder = "비밀번호";
-    password.setAttribute("aria-label", t("고급 설정 비밀번호"));
+    password.setAttribute("aria-label", t("개발자 모드 비밀번호"));
     password.oninput = () => { password.value = password.value.replace(/[^0-9]/g, ""); };
     form.append(password);
     button("잠금 해제", null, form).type = "submit";
@@ -431,6 +435,7 @@
       }
       Settings.developerUnlocked = true;
       saveSettings(true);
+      window.applyGameSettings?.();
       setCategory(advanced[0]);
     };
     rows.append(form);
@@ -612,6 +617,7 @@
   }
 
   window.addEventListener("keydown", event => {
+    if (event.ctrlKey || event.key === "Control") return;
     if (confirmation) {
       if (event.key === "Escape") {
         event.stopImmediatePropagation();
