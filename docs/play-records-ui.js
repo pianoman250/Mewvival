@@ -1,0 +1,235 @@
+"use strict";
+
+const PlayRecordsUI = (() => {
+  const pageSize = 40;
+  const typeName = { normal: "일반", custom: "커스텀" };
+  const reasonName = { game_over: "게임 오버", quit: "게임 포기" };
+  const slotName = { optic: "조준경", magazine: "탄창", barrel: "배럴" };
+  const dateFormat = new Intl.DateTimeFormat("ko-KR", { dateStyle: "medium", timeStyle: "medium" });
+  const byId = id => document.getElementById(id);
+  const formatCount = value => value.toLocaleString("ko-KR");
+  const formatDate = iso => dateFormat.format(new Date(iso));
+  const formatEquipment = item => item ? `${item.name} Lv.${item.level}` : "미장착";
+
+  function formatDuration(seconds) {
+    const centiseconds = Math.round(seconds * 100);
+    const minutes = Math.floor(centiseconds / 6000);
+    const wholeSeconds = Math.floor(centiseconds / 100) % 60;
+    return `${String(minutes).padStart(2, "0")}:${String(wholeSeconds).padStart(2, "0")}.${String(centiseconds % 100).padStart(2, "0")}`;
+  }
+
+  function element(tag, text, className) {
+    const node = document.createElement(tag);
+    if (text !== undefined) node.textContent = text;
+    if (className) node.className = className;
+    return node;
+  }
+
+  function addDetail(list, label, value) {
+    list.append(element("dt", label), element("dd", value));
+  }
+
+  function confirmClear(report) {
+    gameConfirm("이 브라우저에 저장된 모든 버전의 플레이 기록을 삭제할까요?", () => {
+      try {
+        PlayRecords.clear();
+        report("전체 플레이 기록을 삭제했어요.");
+      } catch (error) {
+        report(error.message, true);
+      }
+    }, "전체 기록 삭제");
+  }
+
+  function create(version) {
+    const panel = byId("recordsPanel"), versionSelect = byId("recordsVersion");
+    const typeSelect = byId("recordsType"), sortSelect = byId("recordsSort");
+    const list = byId("recordsList"), more = byId("recordsMore");
+    const fileInput = byId("recordsFile"), importButton = byId("recordsImport");
+    let records = [], visible = [], renderedCount = 0;
+
+    function report(message, failed = false) {
+      const notice = byId("recordsNotice");
+      notice.textContent = message;
+      notice.toggleAttribute("data-error", failed);
+    }
+
+    function buildRecord(record) {
+      const details = element("details", undefined, "record-entry");
+      details.dataset.recordId = record.id;
+      const summary = element("summary", undefined, "record-summary");
+      const date = element("span", undefined, "record-date");
+      date.append(element("time", formatDate(record.startedAt)), element("small", `v${record.version}`));
+      date.firstChild.dateTime = record.startedAt;
+      summary.append(date);
+      for (const [label, value] of [
+        ["생존", formatDuration(record.survivalSeconds)],
+        ["처치", formatCount(record.kills)],
+        ["레벨", formatCount(record.playerLevel)]
+      ]) {
+        const metric = element("span", undefined, "record-metric");
+        metric.append(element("small", label), element("strong", value));
+        summary.append(metric);
+      }
+      const status = element("span", undefined, "record-status");
+      status.append(element("span", typeName[record.type], `record-type ${record.type}`), element("small", reasonName[record.endReason]));
+      summary.append(status);
+      details.append(summary);
+
+      details.addEventListener("toggle", () => {
+        if (!details.open || details.children.length > 1) return;
+        const content = element("div", undefined, "record-detail");
+        const equipment = element("dl");
+        addDetail(equipment, "종료 일시", formatDate(record.endedAt));
+        addDetail(equipment, "주무기", formatEquipment(record.weapon));
+        for (const [slot, label] of Object.entries(slotName)) addDetail(equipment, label, formatEquipment(record.parts[slot]));
+        content.append(equipment, element("h4", "획득 업그레이드"));
+        if (record.upgrades.length) {
+          const upgrades = element("ul");
+          for (const upgrade of record.upgrades) upgrades.append(element("li", formatEquipment(upgrade)));
+          content.append(upgrades);
+        } else content.append(element("p", "획득한 업그레이드가 없어요."));
+
+        const remove = element("button", "이 기록 삭제", "ui-button");
+        remove.type = "button";
+        remove.onclick = () => gameConfirm("선택한 플레이 기록을 삭제할까요?", () => {
+          try {
+            PlayRecords.remove(record.id);
+            reload();
+            byId("recordsTitle").focus();
+            report("플레이 기록을 삭제했어요.");
+          } catch (error) {
+            report(error.message, true);
+          }
+        }, "기록 삭제");
+        content.append(remove);
+        details.append(content);
+      });
+      return details;
+    }
+
+    function showMore() {
+      const end = Math.min(visible.length, renderedCount + pageSize);
+      const fragment = document.createDocumentFragment();
+      for (const record of visible.slice(renderedCount, end)) fragment.append(buildRecord(record));
+      list.append(fragment);
+      renderedCount = end;
+      more.hidden = end === visible.length;
+    }
+
+    function render() {
+      const chosenVersion = versionSelect.value;
+      const chosenType = typeSelect.value;
+      const sortBy = sortSelect.value;
+      const inVersion = records.filter(record => chosenVersion === "all" || record.version === chosenVersion);
+      const best = PlayRecords.personalBests(inVersion);
+      byId("bestSurvival").textContent = best ? formatDuration(best.survivalSeconds) : "—";
+      byId("bestKills").textContent = best ? formatCount(best.kills) : "—";
+      byId("bestLevel").textContent = best ? formatCount(best.playerLevel) : "—";
+      visible = inVersion.filter(record => chosenType === "all" || record.type === chosenType);
+      visible.sort((a, b) => (sortBy === "recent" ? 0 : b[sortBy] - a[sortBy]) ||
+        b.startedAt.localeCompare(a.startedAt) || b.endedAt.localeCompare(a.endedAt));
+      byId("recordsCount").textContent = `${formatCount(visible.length)}건`;
+      const empty = byId("recordsEmpty");
+      empty.hidden = visible.length > 0 || !byId("recordsStorageError").hidden;
+      empty.textContent = records.length ? "필터에 맞는 기록이 없어요." : "저장된 플레이 기록이 없어요.";
+      list.replaceChildren();
+      renderedCount = 0;
+      showMore();
+    }
+
+    function reload() {
+      const storageError = byId("recordsStorageError");
+      let errorMessage = "";
+      try {
+        records = PlayRecords.read();
+      } catch (error) {
+        records = [];
+        errorMessage = error.message;
+      }
+      storageError.hidden = !errorMessage;
+      storageError.textContent = errorMessage;
+      const previousVersion = versionSelect.value;
+      const previousVersions = [...new Set(records.map(record => record.version))].filter(item => item !== version);
+      previousVersions.sort((a, b) => b.localeCompare(a, undefined, { numeric: true }));
+      versionSelect.replaceChildren(new Option("전체 버전", "all"), new Option(`현재 버전 (v${version})`, version),
+        ...previousVersions.map(item => new Option(`v${item}`, item)));
+      versionSelect.value = previousVersion === "all" || previousVersions.includes(previousVersion) ? previousVersion : version;
+      byId("recordsClear").disabled = !errorMessage && !records.length;
+      byId("recordsExport").disabled = Boolean(errorMessage) || !records.length;
+      render();
+    }
+
+    for (const control of [versionSelect, typeSelect, sortSelect]) {
+      control.onchange = () => {
+        byId("recordsContent").scrollTop = 0;
+        render();
+      };
+    }
+    more.onclick = () => {
+      const firstNew = renderedCount;
+      showMore();
+      list.children[firstNew]?.querySelector("summary").focus({ preventScroll: true });
+    };
+    byId("recordsClose").onclick = () => panel.close();
+    byId("recordsClear").onclick = () => confirmClear((message, failed) => {
+      if (!failed) {
+        reload();
+        byId("recordsTitle").focus();
+      }
+      report(message, failed);
+    });
+    byId("recordsExport").onclick = () => {
+      try {
+        const file = new Blob([PlayRecords.serialize(PlayRecords.read(), 2)], { type: "application/json" });
+        const url = URL.createObjectURL(file);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = `Surmowval-play-records-${new Date().toISOString().slice(0, 10)}.json`;
+        document.body.append(link);
+        try {
+          link.click();
+        } finally {
+          link.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+        }
+        report("전체 플레이 기록을 JSON으로 내보냈어요.");
+      } catch (error) {
+        report(error.message, true);
+      }
+    };
+    importButton.onclick = () => fileInput.click();
+    fileInput.onchange = async () => {
+      const file = fileInput.files[0];
+      fileInput.value = "";
+      if (!file) return;
+      importButton.disabled = true;
+      try {
+        const added = PlayRecords.importJson(await file.text());
+        reload();
+        report(added ? `새 플레이 기록 ${formatCount(added)}건을 가져왔어요.` : "추가할 새 기록이 없어요.");
+      } catch (error) {
+        report(`가져오지 못했어요. ${error.message}`, true);
+      } finally {
+        importButton.disabled = false;
+      }
+    };
+    addEventListener("storage", event => {
+      if (panel.open && (event.key === PlayRecords.storageKey || event.key === null)) reload();
+    });
+
+    return {
+      open() {
+        if (panel.open) return;
+        typeSelect.value = "all";
+        sortSelect.value = "recent";
+        versionSelect.value = version;
+        report("");
+        reload();
+        panel.showModal();
+        byId("recordsContent").scrollTop = 0;
+      }
+    };
+  }
+
+  return { create, confirmClear };
+})();

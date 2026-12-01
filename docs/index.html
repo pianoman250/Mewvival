@@ -2,11 +2,11 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Surmowval v0.9.1</title>
+<title>Surmowval v0.9.2</title>
 <style>
 *{box-sizing:border-box;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}input,textarea,[contenteditable="true"]{user-select:text;-webkit-user-select:text}html,body{margin:0;width:100%;height:100%;min-height:100%;overflow:hidden;background:#0f1419;color:#dce6f0;font:15px system-ui,"Malgun Gothic",sans-serif}
 canvas{display:block;width:100%;height:100%}
-#hud{position:fixed;top:14px;left:50%;transform:translateX(-50%);width:min(420px,70vw);text-align:center;pointer-events:none;text-shadow:0 1px 3px #000}
+#hud{position:fixed;top:14px;left:50%;translate:-50% 0;transform-origin:center top;width:min(420px,70vw,max(100px,calc((100vw - 2 * (var(--hud-action-right) + var(--hud-actions-width) + 8px)) / var(--hud-scale,1))));text-align:center;pointer-events:none;text-shadow:0 1px 3px #000}
 .bar{height:23px;background:#14191e;border:1px solid #dce6f0;position:relative;overflow:hidden}.fill{height:100%;background:#55bf8b}.bar span{position:absolute;inset:0;display:grid;place-items:center;font-size:13px}
 #clock{margin:5px;font-weight:600;font-size:18px}#weaponHud{font-size:13px}
 #overloadHud{margin:6px auto 0;padding:5px 8px;width:min(100%,340px);color:#ffdb77;background:#211b15e8;border:1px solid currentColor;border-radius:6px;font-size:clamp(10px,2.5vw,13px);line-height:1.4}
@@ -23,7 +23,9 @@ canvas{display:block;width:100%;height:100%}
 #overlay{position:fixed;inset:0;background:#0b1016c9;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px}
 #overlay[hidden],button[hidden]{display:none}
 h1{font-size:34px;margin:0 0 8px}#subtitle{margin:0 0 20px;color:#b8c5d2;text-align:center}
-#cards{display:flex;gap:14px;width:min(1050px,96vw);justify-content:center}
+#cards{display:flex;gap:14px;width:min(1050px,96vw);min-height:0;justify-content:center}
+#skipUpgrade{flex-shrink:0;min-width:136px;min-height:44px;margin-top:12px;padding:0 16px;background:#273544;color:#dce6f0;border:1px solid #627386;border-radius:8px;font:inherit;cursor:pointer}
+#skipUpgrade:hover,#skipUpgrade:focus-visible{background:#36485a}
 .card{display:flex;flex:1;flex-direction:column;align-items:center;justify-content:center;min-width:0;min-height:210px;max-width:330px;background:#202a35;border:2px solid #8f98a3;border-radius:9px;color:#dce6f0;padding:17px 12px;text-align:center;white-space:pre-line;word-break:keep-all;overflow-wrap:normal;line-height:1.65;font:inherit;cursor:pointer}
 .card:hover,.card:focus-visible{filter:brightness(1.22);transform:translateY(-3px)}
 .common{border-color:#9299a3}.uncommon{border-color:#50b77a}.rare{border-color:#438ed5}.epic{border-color:#a77ae0}.legendary{border-color:#d6a348}.weapon-card{border-color:#788999}
@@ -40,9 +42,11 @@ h1{font-size:34px;margin:0 0 8px}#subtitle{margin:0 0 20px;color:#b8c5d2;text-al
 .statrow span:first-child{font-weight:700;color:#e3ebf4}.statrow span:nth-child(2){font-weight:700;font-variant-numeric:tabular-nums}.statrow span:last-child{color:#8fc7a7;font-size:12px}
 .statrow span:last-child{color:#8fc7a7}
 #hint{position:fixed;right:14px;bottom:12px;color:#aab7c4;font-size:12px;text-shadow:0 1px 3px #000}
-#pause{position:fixed;inset:0;background:#0b1016c9;display:flex;align-items:center;justify-content:center;flex-direction:column}
+#pause{position:fixed;inset:0;background:#0b1016e8;display:flex;align-items:center;justify-content:safe center;flex-direction:column;padding:12px;overflow:auto;text-align:center}
 #pause[hidden]{display:none}
-@media(max-width:650px){#cards{flex-direction:column;align-items:center;overflow:auto}.card{width:100%;min-height:100px}.statrow{grid-template-columns:1fr 1fr}.statrow span:last-child{grid-column:1/-1}}
+#pauseTitle{margin:0;font-size:clamp(22px,6vh,34px)}
+#pauseHelp{margin:4px 0 14px}
+@media(max-width:650px){#cards{flex-direction:column;justify-content:flex-start;align-items:center;overflow:auto}.card{flex:none;width:100%;min-height:100px}.statrow{grid-template-columns:1fr 1fr}.statrow span:last-child{grid-column:1/-1}}
 #touchControls{display:none;position:fixed;inset:0;pointer-events:auto;z-index:15;touch-action:none}
 #stickBase{position:absolute;left:28px;bottom:28px;width:132px;height:132px;border-radius:50%;background:#71869a44;border:2px solid #a9c1d866;pointer-events:auto;touch-action:none}
 #stickKnob{position:absolute;left:39px;top:39px;width:50px;height:50px;border-radius:50%;background:#b8d2eb99;border:2px solid #d9eafa}
@@ -58,8 +62,9 @@ body.modal-open #touchControls{display:none!important}
  #overlay{justify-content:center;gap:8px}
  #heading{font-size:clamp(22px,4.2vh,34px);margin:0}
  #subtitle{font-size:clamp(12px,2.1vh,15px);margin:0 0 4px}
- #cards{width:min(900px,96vw);max-height:calc(100dvh - 115px);gap:9px}
- .card{min-height:0;max-height:calc(100dvh - 125px);padding:10px 8px;font-size:clamp(12px,2.2vh,15px);line-height:1.45;overflow:auto}
+ #cards{flex-direction:row;justify-content:center;align-items:stretch;width:min(900px,96vw);max-height:calc(100dvh - 137px);gap:9px}
+ .card{flex:1;justify-content:safe center;min-height:0;max-height:calc(100dvh - 137px);padding:10px 8px;font-size:clamp(12px,2.2vh,15px);line-height:1.45;overflow:auto}
+ #skipUpgrade{margin-top:0}
 }
 
 #portraitNotice{display:none;position:fixed;inset:0;z-index:50;background:#0f1419;color:#fff;align-items:center;justify-content:center;flex-direction:column;gap:14px;text-align:center;padding:30px;font-size:20px}
@@ -74,11 +79,29 @@ body.modal-open #touchControls{display:none!important}
 <div id="overloadBorder" aria-hidden="true" hidden></div>
 <div id="health" class="bar"><div id="hpFill" class="fill"></div><span id="hpText"></span></div>
 <div id="hint">WASD / 방향키 이동 · R 재장전 · TAB 플레이어 스탯 · ESC 일시정지 · M 음소거 전환 · F2 FPS</div>
-<div id="touchControls"><div id="stickBase"><div id="stickKnob"></div></div><div id="touchButtons"><button class="touchBtn" id="touchReload">장전</button><button class="touchBtn" id="touchStats">스탯</button><button class="touchBtn" id="touchPause">정지</button><button class="touchBtn" id="touchMute">음소거</button></div></div><div id="portraitNotice"><div>Surmowval은 가로 화면만 지원합니다.<br>기기를 가로로 돌려주세요.</div><button id="portraitSettings" type="button" disabled>환경설정</button></div>
-<div id="overlay" hidden><h1 id="heading"></h1><p id="subtitle"></p><div id="cards"></div><button id="resume" hidden>계속하기</button><button id="restartGame" hidden>다시 시작</button></div>
+<div id="touchControls"><div id="stickBase"><div id="stickKnob"></div></div><div id="touchButtons"><button class="touchBtn" id="touchReload">장전</button><button class="touchBtn" id="touchStats">스탯</button><button class="touchBtn" id="touchPause">정지</button><button class="touchBtn" id="touchMute">음소거</button></div></div><div id="portraitNotice"><div>Surmowval은 가로 화면만 지원합니다.<br>기기를 가로로 돌려주세요.</div><button class="ui-button" id="portraitSettings" type="button" disabled>환경설정</button></div>
+<div id="overlay" hidden><h1 id="heading"></h1><p id="subtitle"></p><p class="record-save-notice" id="gameOverRecordNotice" role="status"></p><div id="cards"></div><button id="skipUpgrade" type="button" hidden>선택 안 함</button><button id="resume" hidden>계속하기</button><button id="restartGame" hidden>다시 시작</button></div>
 <div id="stats" hidden><header id="statsHeader"><h2>플레이어 스탯</h2><button id="closeStats" type="button">닫기</button></header><div id="statsBody"></div><p style="text-align:right;color:#aab7c4">TAB: 닫기</p></div>
-<div id="pause" hidden><h1>일시정지</h1><p>ESC 또는 계속하기를 눌러 재개</p><button id="resumePause">계속하기</button><button onclick="openSettings()">환경설정</button><button id="quitGame">게임 포기</button></div>
-<button id="quickPause" type="button" aria-label="일시정지" hidden>Ⅱ</button><button id="gameSettings" type="button" aria-label="환경설정" title="환경설정" hidden>⚙</button>
+<div id="pause" hidden>
+ <h1 id="pauseTitle">일시정지</h1>
+ <p id="pauseHelp"></p>
+ <div class="menu-actions">
+  <button class="ui-button" id="resumePause" type="button">계속하기</button>
+  <button class="ui-button" type="button" onclick="openSettings()">환경설정</button>
+  <button class="ui-button" id="quitGame" type="button">게임 포기</button>
+ </div>
+</div>
+<button class="ui-button hud-action" id="quickPause" type="button" aria-label="일시정지" hidden>
+ <svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="currentColor">
+  <g class="hud-pause"><rect x="5" y="4" width="5" height="16" rx="1.25"/><rect x="14" y="4" width="5" height="16" rx="1.25"/></g>
+  <path class="hud-play" d="M7 4.5 19 12 7 19.5Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+ </svg>
+</button>
+<button class="ui-button hud-action" id="gameSettings" type="button" aria-label="환경설정" data-tooltip="환경설정" hidden>
+ <svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+  <path fill="currentColor" fill-rule="evenodd" d="M10 1h4l.6 2.7 1.5.6 2.3-1.5 2.8 2.8-1.5 2.3.6 1.5 2.7.6v4l-2.7.6-.6 1.5 1.5 2.3-2.8 2.8-2.3-1.5-1.5.6-.6 2.7h-4l-.6-2.7-1.5-.6-2.3 1.5-2.8-2.8 1.5-2.3-.6-1.5L1 14v-4l2.7-.6.6-1.5-1.5-2.3 2.8-2.8 2.3 1.5 1.5-.6ZM12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z"/>
+ </svg>
+</button>
 <section id="performanceProfiler" hidden aria-label="성능 프로파일러">
  <header class="profiler-header"><strong>성능 프로파일러 <span id="profilerStatus">중지</span></strong><div><button id="profilerCollapse" type="button" aria-expanded="true">접기</button><button id="profilerStop" type="button">측정 중지</button></div></header>
  <div id="profilerContent">
@@ -98,7 +121,54 @@ body.modal-open #touchControls{display:none!important}
   <p id="profilerMessage" role="status">측정은 현재 실행 세션에서만 유지됩니다.</p>
  </div>
 </section>
-<div id="fpsCounter" hidden>FPS: --</div><div id="startScreen"><h1>Surmowval</h1><button id="startPlay" disabled>게임 시작</button><button id="startSettings" onclick="openSettings()" disabled>환경설정</button></div><div id="countdownDisplay" hidden></div>
+<div id="fpsCounter" hidden>FPS: --</div>
+<div id="startScreen">
+ <h1>Surmowval</h1>
+ <div class="menu-actions">
+  <button class="ui-button" id="startPlay" type="button" disabled>게임 시작</button>
+  <button class="ui-button" id="startRecords" type="button" disabled>플레이 기록</button>
+  <button class="ui-button" id="startSettings" type="button" onclick="openSettings()" disabled>환경설정</button>
+ </div>
+ <p class="record-save-notice" id="startRecordNotice" role="status"></p>
+</div>
+<dialog id="recordsPanel" aria-labelledby="recordsTitle">
+ <header class="records-header">
+  <h2 id="recordsTitle" tabindex="-1">플레이 기록</h2>
+  <button class="ui-button" id="recordsClose" type="button" autofocus>닫기</button>
+ </header>
+ <div id="recordsContent">
+  <div class="records-filters">
+   <label>버전 <select id="recordsVersion"></select></label>
+   <label>기록 유형 <select id="recordsType"><option value="all">전체 기록</option><option value="normal">일반</option><option value="custom">커스텀</option></select></label>
+   <label>정렬 <select id="recordsSort"><option value="recent">최근 플레이</option><option value="survivalSeconds">생존 시간</option><option value="kills">처치 수</option><option value="playerLevel">최종 레벨</option></select></label>
+  </div>
+  <section aria-labelledby="recordsBestTitle">
+   <h3 id="recordsBestTitle">개인 최고 기록 <small>일반 플레이 기준</small></h3>
+   <dl class="records-bests">
+    <div><dt>최장 생존</dt><dd id="bestSurvival">—</dd></div>
+    <div><dt>최다 처치</dt><dd id="bestKills">—</dd></div>
+    <div><dt>최고 레벨</dt><dd id="bestLevel">—</dd></div>
+   </dl>
+  </section>
+  <section aria-labelledby="recordsListTitle">
+   <h3 id="recordsListTitle">전체 플레이 기록 <small id="recordsCount"></small></h3>
+   <p id="recordsStorageError" role="status" hidden></p>
+   <p id="recordsEmpty" hidden></p>
+   <div id="recordsList"></div>
+   <button class="ui-button" id="recordsMore" type="button" hidden>기록 더 보기</button>
+  </section>
+ </div>
+ <footer class="records-footer">
+  <p id="recordsNotice" role="status"></p>
+  <div class="records-actions">
+   <button class="ui-button" id="recordsExport" type="button">JSON 내보내기</button>
+   <button class="ui-button" id="recordsImport" type="button">JSON 가져오기</button>
+   <button class="ui-button" id="recordsClear" type="button">전체 기록 삭제</button>
+  </div>
+  <input id="recordsFile" type="file" accept=".json,application/json" hidden>
+ </footer>
+</dialog>
+<div id="countdownDisplay" hidden></div>
 <section id="startupError" role="alert" hidden><h1>게임을 시작할 수 없어요</h1><p id="startupErrorDetail"></p></section>
 <script>
 function showStartupError(event) {
@@ -120,11 +190,13 @@ window.addEventListener("error",showStartupError,true);
 <script src="performance-profiler.js"></script>
 <script src="enemy-simulation.js"></script>
 <script src="map-items.js"></script>
+<script src="play-records.js"></script>
+<script src="play-records-ui.js"></script>
 <script>
 "use strict";
-const VERSION="0.9.1";
+const VERSION="0.9.2";
 const MAP=7500, DT=1/60, PLAYER_SPEED=500, MAX_HP=100, TPS=60;
-const UPGRADE_INVULNERABILITY_SECONDS=.25;
+const UPGRADE_INVULNERABILITY_SECONDS=1;
 const VIEW_HEIGHT=1080, MAX_FRAME_DELTA=.25;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), rand=(a,b)=>a+Math.random()*(b-a), d2=(a,b)=>(a.x-b.x)**2+(a.y-b.y)**2;
 let GRAPHICS_SCALE=Settings.scale/100;
@@ -198,6 +270,38 @@ profiler.setMetadataProvider(()=>({
 window.togglePerformanceProfiler=()=>profiler.toggle();
 window.performanceProfilerEnabled=()=>profiler.enabled;
 let s,keys=new Set(),acc=0,last=performance.now(),paused=false,statsOpen=false,autoPaused=false,muted=false,menuSignature="";
+let playRecord=null;
+function hasCustomBalance(){
+ return recordBalanceSettings.some(key=>Settings[key]!==Defaults[key]);
+}
+function markPlayCustom(){
+ // State-changing developer actions can use the same flag as balance settings.
+ if(playRecord)playRecord.custom=true;
+}
+function beginPlayRecord(){
+ playRecord={id:PlayRecords.createId(),startedAt:new Date().toISOString(),custom:hasCustomBalance()};
+ $("gameOverRecordNotice").textContent="";
+ $("startRecordNotice").textContent="";
+}
+function finishPlayRecord(endReason){
+ if(!playRecord)return;
+ const run=playRecord;
+ playRecord=null;
+ try{
+  const parts=Object.fromEntries(Object.keys(PART_SLOT_NAMES).map(slot=>{
+   const equipped=s.parts[slot];
+   return [slot,equipped?{...equipped,name:PARTS[equipped.id].name}:null];
+  }));
+  const upgrades=Object.entries(s.stacks).map(([id,level])=>({id,name:UP[id].name,level}));
+  PlayRecords.add({
+   id:run.id,version:VERSION,startedAt:run.startedAt,endedAt:new Date(Math.max(Date.now(),Date.parse(run.startedAt))).toISOString(),
+   survivalSeconds:Math.round(s.elapsed*TPS)/TPS,kills:s.kills,playerLevel:s.p.level,
+   weapon:{id:s.weapon,name:WEAPONS[s.weapon].name,level:s.weaponLevel},parts,upgrades,endReason,type:run.custom?"custom":"normal"
+  });
+ }catch(error){
+  $(endReason==="quit"?"startRecordNotice":"gameOverRecordNotice").textContent=error.message;
+ }
+}
 function makeState(){return {p:{x:MAP/2,y:MAP/2,hp:100,maxHp:100,speed:500,level:1,xp:0,damageCd:0,upgradeProtectedUntil:0,regen:0,moveX:0,moveY:1,attackX:1,attackY:0,attackRelease:0},weapon:"pistol",weaponLevel:1,parts:{},ammo:12,reload:0,reloadDelay:0,cooldown:0,enemies:[],overloadStage:"normal",shots:[],gems:[],mapItems:MapItems.create(),drones:[],fields:[],particles:[],texts:[],stacks:{},choices:[],pending:0,elapsed:0,kills:0,spawnCredit:0,empCooldown:0,uid:0,seed:Math.random()*1e9|0};}
 function sound(id,bus,gap){soundEngine.play(id,bus,gap)}
 function toggleMute(){Settings.mutes.master=!Settings.mutes.master;saveSettings();applyGameSettings()}
@@ -209,14 +313,16 @@ function equippedPart(slot){let equipped=s.parts[slot];return equipped?PARTS[equ
 function barrelDamageBonus(part){return part?part.relative[part.level-1]*BARREL_RELATIVE_SCALE:0}
 function barrelPierceBonus(part){return part?part.pierce[part.level-1]:0}
 function barrelDamagePercent(part){return Number((barrelDamageBonus(part)*100).toFixed(3))}
+function damageLabel(damage){return String(Number(damage.toFixed(7)))}
 function weaponStats(weapon=s.weapon,level=s.weaponLevel,barrel=equippedPart("barrel")){
  const b=WEAPONS[weapon],scope=equippedPart("optic"),magazine=equippedPart("magazine");
- const damage=b.damage*(1+level*b.upgrade[0])*(1+barrelDamageBonus(barrel));
+ const damageBeforeBarrel=b.damage*(1+level*b.upgrade[0]);
+ const damage=damageBeforeBarrel*(1+barrelDamageBonus(barrel));
  const rate=b.rate*(1+level*b.upgrade[1]);
  const range=b.range+partIncrease(scope,b.range),mag=b.mag+partIncrease(magazine,b.mag,true);
  const gainsPierce=weapon==="sniper_rifle"||weapon==="shotgun";
  const pierce=b.pierce+(gainsPierce&&level>=3?1:0)+(gainsPierce&&level>=5?1:0)+barrelPierceBonus(barrel);
- return {damage,rate,range,speed:b.speed*(1+(s.stacks.projectile_speed||0)*.10),count:b.count,spread:b.spread,pierce,mag,reloadTime:b.reload};
+ return {damage,damageBeforeBarrel,rate,range,speed:b.speed*(1+(s.stacks.projectile_speed||0)*.10),count:b.count,spread:b.spread,pierce,mag,reloadTime:b.reload};
 }
 function movementSpeed(){let b=baseWeapon();return PLAYER_SPEED*b.movement*(1+(s.stacks.speed||0)*.05)}
 function magazineSize(){return Math.max(1,Math.round(weaponStats().mag))}
@@ -224,9 +330,15 @@ function weightedPick(entries){let total=entries.reduce((a,x)=>a+x[1],0),r=Math.
 function upgradeChoices(){
  if(s.choices.length||!s.pending)return;
  let chosen=[];
+ const eligibleParts=Object.keys(PARTS).filter(id=>{
+  const part=PARTS[id],equipped=s.parts[part.slot];
+  if(!equipped)return true;
+  if(equipped.id===id)return equipped.level<5;
+  return PART_RARITIES.indexOf(part.rarity)>=PART_RARITIES.indexOf(PARTS[equipped.id].rarity);
+ });
  const candidates=()=>{
   const upgrades=Object.keys(UP).filter(k=>(s.stacks[k]||0)<UP[k].max&&!chosen.includes(k));
-  const parts=Object.keys(PARTS).filter(id=>{const part=PARTS[id],equipped=s.parts[part.slot];return (!equipped||equipped.id!==id||equipped.level<5)&&!chosen.includes(`part:${id}`)});
+  const parts=eligibleParts.filter(id=>!chosen.includes(`part:${id}`));
   const changes=Object.keys(WEAPONS).filter(k=>k!==s.weapon&&!chosen.includes(`weapon:${k}`));
   return {upgrades,parts,changes};
  };
@@ -392,9 +504,20 @@ function chooseUpgrade(i){
  if(k==="familiar")syncDrones();
  let oldMax=s.p.maxHp;s.p.maxHp=Math.round(100*(1+(s.stacks.vitality||0)*.10));s.p.hp=Math.min(s.p.maxHp,s.p.hp+(s.p.maxHp-oldMax));
  s.p.speed=movementSpeed();s.p.regen=(s.stacks.regeneration||0)*.1;
+ finishUpgradeChoice();
+}
+function finishUpgradeChoice(){
  s.pending=Math.max(0,s.pending-1);
- s.choices=[];upgradeChoices();
- if(!s.pending)s.p.upgradeProtectedUntil=s.elapsed+UPGRADE_INVULNERABILITY_SECONDS;
+ s.choices=[];
+ if(s.pending){
+  upgradeChoices();
+  showChoices();
+ }else{
+  s.p.upgradeProtectedUntil=s.elapsed+UPGRADE_INVULNERABILITY_SECONDS;
+  $("overlay").hidden=true;
+  $("skipUpgrade").hidden=true;
+  menuSignature="";
+ }
 }
 function drawPlayer(ctx){const profiling=profiler.enabled;let angle=s.p.attackRelease>0?Math.atan2(s.p.attackY,s.p.attackX):Math.atan2(s.p.moveY,s.p.moveX);let sector=(Math.round(angle/(Math.PI/4))+8)%8;let map=[3,2,1,0,4,6,5,6],im=sprites[map[sector]],flip=sector===3||sector===7;if(im?.complete&&im.naturalWidth){ctx.save();const blend=Settings.motion?(s.p.motionBlend||0):0,phase=s.p.motionPhase||0;
  const walk=Math.sin(phase),bob=Math.abs(walk)*4*blend;
@@ -493,10 +616,11 @@ function rangeLabel(distance,decimals=2){
  return Settings.unit==="내부 단위"?`${distance.toFixed(decimals)} 단위`:`${(distance/10).toFixed(decimals)}m`;
 }
 function renderStats(){
- const ws=weaponStats(),b=baseWeapon();
+ const ws=weaponStats(),b=baseWeapon(),barrel=equippedPart("barrel");
+ const damageDetail=barrel?`강화 공격력 ${damageLabel(ws.damageBeforeBarrel)} · 배럴 +${damageLabel(ws.damage-ws.damageBeforeBarrel)}`:`기본 ${b.damage} · 레벨당 +${b.upgrade[0]*100}%`;
  const weapon=[
   ["무기",WEAPONS[s.weapon].name,`강화 Lv.${s.weaponLevel}`],
-  ["공격력",ws.damage.toFixed(1),`기본 ${b.damage} · 레벨당 +${b.upgrade[0]*100}%`],
+  ["공격력",damageLabel(ws.damage),damageDetail],
   ["공격 속도",`${ws.rate.toFixed(2)}/초`,`기본 ${b.rate}/초 · 레벨당 +5%`],
   ["사거리",rangeLabel(ws.range),`기본 ${rangeLabel(b.range,1)} · 관통 ${ws.pierce}`],
   ["탄창",`${magazineSize()}발`,`기본 ${b.mag}발`],
@@ -565,7 +689,7 @@ function showChoices(){
    lines.push(`${PART_SLOT_NAMES[part.slot]}: ${current} → ${part.name} Lv.${nextPart.level}`);
    if(part.slot==="barrel"){
     const before=weaponStats(),after=weaponStats(s.weapon,s.weaponLevel,nextPart);
-    lines.push(`공격력 ${before.damage.toFixed(1)} → ${after.damage.toFixed(1)}`);
+    lines.push(`공격력 ${damageLabel(before.damage)} → ${damageLabel(after.damage)}`);
     lines.push(`공격력 보너스 +${barrelDamagePercent(currentPart)}% → +${barrelDamagePercent(nextPart)}%`);
     lines.push(`관통 보너스 +${barrelPierceBonus(currentPart)} → +${barrelPierceBonus(nextPart)}`);
    }else{
@@ -576,13 +700,13 @@ function showChoices(){
   }else if(k==="weapon_upgrade"){
    const current=weaponStats(),nextLevel=s.weaponLevel+1,next=weaponStats(s.weapon,nextLevel);
    lines.push(`현재 Lv.${s.weaponLevel} → 변경 Lv.${nextLevel}`);
-   lines.push(`공격력 ${current.damage.toFixed(1)} → ${next.damage.toFixed(1)}`);
+   lines.push(`공격력 ${damageLabel(current.damage)} → ${damageLabel(next.damage)}`);
    lines.push(`공격 속도 ${current.rate.toFixed(2)} → ${next.rate.toFixed(2)}/초`);
    if(current.pierce!==next.pierce)lines.push(`관통 ${current.pierce} → ${next.pierce}`);
   }else if(weaponChange){
    const weapon=k.slice(7),current=weaponStats(),next=weaponStats(weapon,1);
    lines.push(`${WEAPONS[s.weapon].name} Lv.${s.weaponLevel} → ${WEAPONS[weapon].name} Lv.1`);
-   lines.push(`공격력 ${current.damage.toFixed(1)} → ${next.damage.toFixed(1)}`);
+   lines.push(`공격력 ${damageLabel(current.damage)} → ${damageLabel(next.damage)}`);
    lines.push(`공격 속도 ${current.rate.toFixed(2)} → ${next.rate.toFixed(2)}/초`);
    lines.push(`사거리 ${rangeLabel(current.range)} → ${rangeLabel(next.range)}`);
    lines.push(`탄창 ${current.mag}발 → ${next.mag}발`);
@@ -595,16 +719,41 @@ function showChoices(){
  });
  $("overlay").hidden=false;$("heading").textContent="레벨 업!";
  $("subtitle").textContent=`업그레이드를 선택하세요 · 남은 선택 ${s.pending}`;
+ $("skipUpgrade").hidden=false;
 }
 function render(){drawWorld();const profiling=profiler.enabled;let mark;if(profiling)mark=profiler.beginScope("render.ui");renderHud();
  const modalOpen=!!(!started||settingsOpen||s.choices.length||paused||autoPaused||statsOpen||s.p.hp<=0);
- document.body.classList.toggle("modal-open",modalOpen);if(s.choices.length)showChoices();else if(!paused){$("overlay").hidden=true;menuSignature="";}if(s.p.hp<=0){if(!s.gameOverSound){s.gameOverSound=true;sound("game_over","ui",0)}$("overlay").hidden=false;$("heading").textContent="게임 오버";$("subtitle").textContent=`생존 시간 ${$("clock").textContent} · 처치 ${s.kills}`;$("cards").innerHTML="";$("restartGame").hidden=false;}else{$("restartGame").hidden=true;}if(profiling)profiler.endScope("render.ui",mark);}
+ document.body.classList.toggle("modal-open",modalOpen);if(s.choices.length)showChoices();else if(!paused){$("overlay").hidden=true;menuSignature="";}if(s.p.hp<=0){if(!s.gameOverSound){s.gameOverSound=true;finishPlayRecord("game_over");sound("game_over","ui",0)}$("overlay").hidden=false;$("heading").textContent="게임 오버";$("subtitle").textContent=`생존 시간 ${$("clock").textContent} · 처치 ${s.kills}`;$("cards").innerHTML="";$("skipUpgrade").hidden=true;$("restartGame").hidden=false;}else{$("restartGame").hidden=true;}if(profiling)profiler.endScope("render.ui",mark);}
 let started=false,settingsOpen=false,countdownEnd=0,settingsCountdownRemaining=0,lastRender=0,fpsStart=0,fpsFrames=0;
+function isPlaying(now){
+ return started&&!settingsOpen&&now>=countdownEnd&&!paused&&!statsOpen&&!autoPaused&&!s.choices.length&&s.p.hp>0;
+}
+function renderHudActions(){
+ const pauseButton=$("quickPause"),stopped=paused||autoPaused;
+ const inGame=started&&!settingsOpen&&s.p.hp>0;
+ const obstructed=statsOpen||s.choices.length>0;
+ pauseButton.hidden=!inGame||(!stopped&&obstructed);
+ $("gameSettings").hidden=!inGame||stopped||obstructed;
+ const pauseKey=Settings.keys.pause;
+ if(stopped){
+  const title=$("pauseTitle"),text=autoPaused?"화면 비활성화 · 일시정지":"일시정지";
+  if(title.textContent!==text)title.textContent=text;
+ }
+ if(pauseButton.dataset.pauseKey!==pauseKey||pauseButton.hasAttribute("data-paused")!==stopped){
+  const label=stopped?"계속하기":"일시정지";
+  const key=keyLabel(pauseKey);
+  pauseButton.dataset.pauseKey=pauseKey;
+  pauseButton.dataset.tooltip=`${label} (${key})`;
+  pauseButton.setAttribute("aria-label",label);
+  pauseButton.toggleAttribute("data-paused",stopped);
+  $("pauseHelp").textContent=`${key} 또는 계속하기를 눌러 재개`;
+ }
+}
 function frame(now){
  const profiling=profiler.enabled,frameCpuStart=profiling?performance.now():0;
  if(profiling)profiler.beginFrame(now);
  const dt=clamp((now-last)/1000,0,MAX_FRAME_DELTA);last=now;
- if(started&&!settingsOpen&&now>=countdownEnd&&!paused&&!statsOpen&&!autoPaused&&!s.choices.length&&s.p.hp>0){
+ if(isPlaying(now)){
   acc+=dt;
   while(acc+1e-9>=DT){
    update(DT);
@@ -624,9 +773,7 @@ function frame(now){
   $("fpsCounter").textContent=lines.join('\n');fpsStart=now;fpsFrames=0;
  }
  $("countdownDisplay").hidden=!started||now>=countdownEnd||settingsOpen;$("countdownDisplay").textContent=Math.ceil((countdownEnd-now)/1000);
- const controlsHidden=!started||settingsOpen||paused||autoPaused||statsOpen||s.choices.length>0||s.p.hp<=0;
- $("quickPause").hidden=controlsHidden;
- $("gameSettings").hidden=controlsHidden;
+ renderHudActions();
  if(profiling){
   const stats=profiler.enemyMetrics;
   EnemySimulation.spawnProfile(spawnClock(),Settings,stats);
@@ -656,17 +803,29 @@ addEventListener("resize",resize);
 window.visualViewport?.addEventListener("resize",resize);
 resize();
 addEventListener("keydown",e=>{
- if(settingsOpen||document.querySelector(".gameConfirm"))return;if(!started){if(e.key.toLowerCase()===Settings.keys.fps&&!e.repeat){e.preventDefault();changeSetting("fps",!Settings.fps)}return;}let k=e.key.toLowerCase();keys.add(k);if(k===Settings.keys.fps&&!e.repeat){e.preventDefault();changeSetting("fps",!Settings.fps)}
- if(k===Settings.keys.stats&&!e.repeat){e.preventDefault();if(!paused&&!autoPaused&&!s.choices.length&&s.p.hp>0){statsOpen=!statsOpen;$("stats").hidden=!statsOpen;if(statsOpen)renderStats()}}
- if(k===Settings.keys.pause&&!e.repeat){
-  if(autoPaused){autoPaused=false;paused=false;statsOpen=false;$("stats").hidden=true;$("pause").hidden=true;acc=0;last=performance.now()}
-  else {paused=!paused;if(paused){statsOpen=false;$("stats").hidden=true} $("pause").hidden=!paused}
+ if(settingsOpen||$("recordsPanel").open||document.querySelector(".gameConfirm")||e.defaultPrevented||e.isComposing)return;
+ const target=e.target;
+ if(target instanceof HTMLElement&&(target.isContentEditable||target.matches("input,textarea,select")))return;
+ const k=e.key.toLowerCase();
+ if(e.ctrlKey||k==="control"){
+  if(isPlaying(performance.now()))e.preventDefault();
+  return;
+ }
+ if(!started){if(k===Settings.keys.fps&&!e.repeat){e.preventDefault();changeSetting("fps",!Settings.fps)}return;}keys.add(k);if(k===Settings.keys.fps&&!e.repeat){e.preventDefault();changeSetting("fps",!Settings.fps)}
+ if(k===Settings.keys.stats&&!e.repeat&&!(k==="tab"&&s.choices.length)){e.preventDefault();if(!paused&&!autoPaused&&!s.choices.length&&s.p.hp>0){statsOpen=!statsOpen;$("stats").hidden=!statsOpen;if(statsOpen)renderStats()}}
+ if(k===Settings.keys.pause){
+  if(target===$("quickPause"))e.preventDefault();
+  if(!e.repeat){
+   if(autoPaused){autoPaused=false;paused=false;statsOpen=false;$("stats").hidden=true;$("pause").hidden=true;acc=0;last=performance.now()}
+   else {paused=!paused;if(paused){statsOpen=false;$("stats").hidden=true} $("pause").hidden=!paused}
+  }
  }
  if(k===Settings.keys.reload&&!autoPaused&&!paused&&!statsOpen)reload(true);
  if(k===Settings.keys.mute&&!e.repeat)toggleMute();
  if((k==="1"||k==="2"||k==="3")&&!autoPaused&&!paused)chooseUpgrade(+k-1);
 });
 addEventListener("keyup",e=>keys.delete(e.key.toLowerCase()));
+addEventListener("blur",()=>keys.clear());
 function pauseForHiddenDocument(){
  applyGameSettings();if(!document.hidden)return;keys.clear();resetStick();if(!Settings.backgroundPause||!started||s.p.hp<=0)return;
  keys.clear();
@@ -675,7 +834,6 @@ function pauseForHiddenDocument(){
  autoPaused=true;
  paused=false;
  $("pause").hidden=false;
- $("pause").querySelector("h1").textContent="화면 비활성화 · 일시정지";
 }
 document.addEventListener("visibilitychange",pauseForHiddenDocument);
 $("resumePause").onclick=()=>{paused=false;autoPaused=false;keys.clear();acc=0;last=performance.now();$("pause").hidden=true};$("resume").onclick=()=>{paused=false;$("overlay").hidden=true};
@@ -718,13 +876,19 @@ bindTouchButton("touchPause",()=>{
 });
 bindTouchButton("touchMute",()=>{toggleMute();renderHud()});
 function restartGame(){soundEngine.stop();s=makeState();renderOverloadHud();if(profiler.enabled)profiler.resetEnemyWorld();keys.clear();acc=0;paused=false;statsOpen=false;autoPaused=false;$("stats").hidden=true;$("pause").hidden=true;$("overlay").hidden=true;$("restartGame").hidden=true;last=performance.now();countdownEnd=last+Number(Settings.countdown)*1000}
-$("restartGame").onclick=restartGame;
-$("quickPause").onclick=()=>{paused=true;keys.clear();resetStick();$("pause").querySelector("h1").textContent="일시정지";$("pause").hidden=false};
+$("restartGame").onclick=()=>{restartGame();beginPlayRecord()};
+$("skipUpgrade").onclick=()=>{
+ if(s.pending&&s.choices.length&&!paused&&!autoPaused&&!settingsOpen&&s.p.hp>0)finishUpgradeChoice();
+};
+$("quickPause").onclick=()=>{
+ if(paused||autoPaused){$("resumePause").click();return}
+ paused=true;keys.clear();resetStick();$("pause").hidden=false;
+};
 $("gameSettings").onclick=()=>openSettings();
 $("portraitSettings").onclick=()=>openSettings();
-$("quitGame").onclick=()=>gameConfirm("현재 게임을 포기하고 시작 화면으로 돌아갈까요?",()=>{restartGame();started=false;$("startScreen").hidden=false},"게임 포기");
+$("quitGame").onclick=()=>gameConfirm("현재 게임을 포기하고 시작 화면으로 돌아갈까요?",()=>{finishPlayRecord("quit");restartGame();started=false;$("startScreen").hidden=false},"게임 포기");
 s=makeState();
-window.applyGameSettings=function(){overloadLimits=overloadThresholds();GRAPHICS_SCALE=Settings.scale/100;muted=Settings.mutes.master;soundEngine.applySettings();$("fpsCounter").hidden=![Settings.fps,Settings.frameTime,Settings.objects,Settings.camera,Settings.audioDebug].some(Boolean);for(const id of ["hud","health","hint"]){$(id).style.scale=Settings.uiScale/100;$(id).style.opacity=Settings.opacity/100}stickBase.style.width=stickBase.style.height=132*Settings.stickSize/100+"px";stickBase.style.opacity=Settings.stickOpacity/100;stickKnob.style.width=stickKnob.style.height=50*Settings.stickSize/100+"px";stickKnob.style.left=stickKnob.style.top=39*Settings.stickSize/100+"px";stickBase.style.left="28px";stickBase.style.top="";for(const b of document.querySelectorAll(".touchBtn")){b.style.width=b.style.height=64*Settings.buttonSize/100+"px";let pos=Settings.layout[b.id];b.style.position=pos?"fixed":"relative";b.style.left=pos?`clamp(${32*Settings.buttonSize/100}px, ${pos.x*100}vw, calc(100vw - ${32*Settings.buttonSize/100}px))`:"";b.style.top=pos?`clamp(${32*Settings.buttonSize/100}px, ${pos.y*100}vh, calc(100vh - ${32*Settings.buttonSize/100}px))`:"";b.style.transform=pos?"translate(-50%,-50%)":""}$("touchButtons").style.gridTemplateColumns=`repeat(2,${64*Settings.buttonSize/100}px)`;resize();if(statsOpen)renderStats();};
+window.applyGameSettings=function(){if(playRecord&&!playRecord.custom&&hasCustomBalance())markPlayCustom();overloadLimits=overloadThresholds();GRAPHICS_SCALE=Settings.scale/100;muted=Settings.mutes.master;soundEngine.applySettings();$("fpsCounter").hidden=![Settings.fps,Settings.frameTime,Settings.objects,Settings.camera,Settings.audioDebug].some(Boolean);$("hud").style.setProperty("--hud-scale",Settings.uiScale/100);for(const id of ["hud","health","hint"]){$(id).style.scale=Settings.uiScale/100;$(id).style.opacity=Settings.opacity/100}stickBase.style.width=stickBase.style.height=132*Settings.stickSize/100+"px";stickBase.style.opacity=Settings.stickOpacity/100;stickKnob.style.width=stickKnob.style.height=50*Settings.stickSize/100+"px";stickKnob.style.left=stickKnob.style.top=39*Settings.stickSize/100+"px";stickBase.style.left="28px";stickBase.style.top="";for(const b of document.querySelectorAll(".touchBtn")){b.style.width=b.style.height=64*Settings.buttonSize/100+"px";let pos=Settings.layout[b.id];b.style.position=pos?"fixed":"relative";b.style.left=pos?`clamp(${32*Settings.buttonSize/100}px, ${pos.x*100}vw, calc(100vw - ${32*Settings.buttonSize/100}px))`:"";b.style.top=pos?`clamp(${32*Settings.buttonSize/100}px, ${pos.y*100}vh, calc(100vh - ${32*Settings.buttonSize/100}px))`:"";b.style.transform=pos?"translate(-50%,-50%)":""}$("touchButtons").style.gridTemplateColumns=`repeat(2,${64*Settings.buttonSize/100}px)`;resize();if(statsOpen)renderStats();};
 window.onSettingsOpen=()=>{
  settingsOpen=true;
  settingsCountdownRemaining=started?Math.max(0,countdownEnd-performance.now()):0;
@@ -737,11 +901,14 @@ window.onSettingsClose=()=>{
  settingsCountdownRemaining=0;
  keys.clear();resetStick();acc=0;
 };
-$("startPlay").onclick=()=>{started=true;$("startScreen").hidden=true;countdownEnd=performance.now()+Number(Settings.countdown)*1000;keys.clear()};
+$("startPlay").onclick=()=>{beginPlayRecord();started=true;$("startScreen").hidden=true;countdownEnd=performance.now()+Number(Settings.countdown)*1000;keys.clear()};
+const recordsView=PlayRecordsUI.create(VERSION);
+$("startRecords").onclick=()=>recordsView.open();
 applyGameSettings();
 render();
 window.removeEventListener("error",showStartupError,true);
 $("startPlay").disabled=false;
+$("startRecords").disabled=false;
 $("startSettings").disabled=false;
 $("portraitSettings").disabled=false;
 last=performance.now();

@@ -3,7 +3,7 @@ const SettingGroups=[
 ['사운드',[['master','전체 볼륨',45,0,100,1],['combat','무기 사운드 볼륨',100,0,100,1],['effects','효과음 볼륨',100,0,100,1],['ui','UI 사운드 볼륨',100,0,100,1],['music','배경 음악 볼륨',50,0,100,1,'pending']], [['voices','최대 동시 재생 수','32',['8','16','32','64']],['backgroundMute','백그라운드 음소거',true]]],
 ['인터페이스',[['uiScale','UI 크기',100,75,150,5],['hp','플레이어 체력 바',true],['ammo','탄창 표시',true],['language','언어 설정','한국어',['한국어','English'],'pending']], [['opacity','UI 투명도',100,25,100,5],['damage','피해량 표시',false],['xp','경험치 획득량 표시',false],['allStats','미획득 스탯 표시',false],['unit','거리 단위 표시','m',['m','내부 단위']]]],
 ['조작',[['bindings','단축키 변경','action'],['autoReload','자동 재장전',true],['stickSize','모바일 조이스틱 크기',100,50,200,5],['buttonSize','모바일 버튼 크기',100,50,200,5],['vibration','모바일 진동',false]], [['stickOpacity','모바일 조이스틱 투명도',70,10,100,5],['stickMode','모바일 조이스틱 위치','고정형',['고정형','터치 위치 기반']],['layout','모바일 버튼 위치','action']]],
-['시스템',[['countdown','게임 시작 전 카운트다운','3',['0','3','5']],['reset','설정 초기화','action']], [['backgroundPause','백그라운드 자동 일시정지',true],['autosave','설정 자동 저장',true],['records','플레이 기록 초기화','action','pending']]]];
+['시스템',[['countdown','게임 시작 전 카운트다운','3',['0','3','5']],['reset','설정 초기화','action']], [['backgroundPause','백그라운드 자동 일시정지',true],['autosave','설정 자동 저장',true],['records','플레이 기록 초기화','action']]]];
 const oldGroups=SettingGroups.splice(0), rowsByKey=Object.fromEntries(oldGroups.flatMap(g=>[...g[1],...g[2]]).map(r=>[r[0],r]));
 rowsByKey.motion[1]='애니메이션'; rowsByKey.resolution[1]='렌더링 배율';
 rowsByKey.allStats.push('pending');
@@ -45,6 +45,8 @@ const enemySettingGroups=[
 ];
 const enemyNumericSettings=new Map(enemySettingGroups.flatMap(([, ,rows])=>rows)
  .filter(([, ,value])=>typeof value==='number').map(row=>[row[0],row]));
+const recordBalanceSettings=enemySettingGroups.flatMap(([, ,rows])=>rows.map(([key])=>key))
+ .filter(key=>!["hashMode","hashCellSize","hashGrid","overloadCautionPercent","overloadDangerPercent"].includes(key));
 const settingNumberSuffix={
  spawnInitial:'마리/초',spawnRateLimit:'마리/초',spawnStep:'마리/초',
  spawnPeriod:'초',enemyLimit:'마리',hashCellSize:'단위',
@@ -74,6 +76,7 @@ SettingGroups.push(
 );
 SettingGroups.push(...enemySettingGroups);
 const SettingRows=SettingGroups.flatMap(g=>[...g[1],...g[2]]), DefaultKeys={up:'w',down:'s',left:'a',right:'d',reload:'r',stats:'tab',fps:'f2',mute:'m',pause:'escape'};
+const keyLabel=key=>({escape:"Esc",tab:"Tab"," ":"Space"}[key]||key.toUpperCase());
 const Defaults=Object.fromEntries(SettingRows.filter(r=>r[2]!=='action').map(r=>[r[0],r[2]]));Object.assign(Defaults,{mutes:{master:false,combat:false,effects:false,ui:false,music:false},keys:DefaultKeys,layout:{},developerUnlocked:false});
 const cloneSettings=x=>JSON.parse(JSON.stringify(x));
 const Settings=cloneSettings(Defaults);

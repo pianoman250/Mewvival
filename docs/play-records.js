@@ -1,0 +1,130 @@
+"use strict";
+
+const PlayRecords = (() => {
+  const storageKey = "surmowval.playRecords";
+  const schemaVersion = 1;
+  const slots = ["optic", "magazine", "barrel"];
+  const recordTypes = ["normal", "custom"];
+  const endReasons = ["game_over", "quit"];
+
+  const isObject = value => value !== null && typeof value === "object" && !Array.isArray(value);
+  const isText = (value, max) => typeof value === "string" && value.trim().length > 0 && value.length <= max;
+  const isCount = (value, minimum) => Number.isSafeInteger(value) && value >= minimum;
+
+  function isDate(value) {
+    if (typeof value !== "string") return false;
+    const time = Date.parse(value);
+    return Number.isFinite(time) && new Date(time).toISOString() === value;
+  }
+
+  function isEquipment(value) {
+    return isObject(value) && isText(value.id, 128) && isText(value.name, 160) && isCount(value.level, 1);
+  }
+
+  function isRecord(record) {
+    return isObject(record) && isText(record.id, 128) &&
+      isText(record.version, 64) && /^\d+\.\d+\.\d+(?:[-+][\w.+-]+)?$/.test(record.version) &&
+      isDate(record.startedAt) && isDate(record.endedAt) && Date.parse(record.startedAt) <= Date.parse(record.endedAt) &&
+      Number.isFinite(record.survivalSeconds) && record.survivalSeconds >= 0 && record.survivalSeconds <= Number.MAX_SAFE_INTEGER &&
+      isCount(record.kills, 0) && isCount(record.playerLevel, 1) &&
+      isEquipment(record.weapon) && isObject(record.parts) &&
+      slots.every(slot => record.parts[slot] === null || isEquipment(record.parts[slot])) &&
+      Array.isArray(record.upgrades) && record.upgrades.every(isEquipment) &&
+      new Set(record.upgrades.map(upgrade => upgrade.id)).size === record.upgrades.length &&
+      recordTypes.includes(record.type) && endReasons.includes(record.endReason);
+  }
+
+  function parse(text) {
+    let data;
+    try {
+      data = JSON.parse(text);
+    } catch {
+      throw new Error("올바른 JSON 형식이 아니에요.");
+    }
+    if (!isObject(data) || !Array.isArray(data.records)) throw new Error("플레이 기록 파일 형식이 아니에요.");
+    if (data.schemaVersion !== schemaVersion) throw new Error("지원하지 않는 기록 데이터 버전이에요.");
+    const unique = new Map();
+    for (const [index, record] of data.records.entries()) {
+      if (!isRecord(record)) throw new Error(`${index + 1}번째 기록의 필수 데이터가 올바르지 않아요.`);
+      if (!unique.has(record.id)) unique.set(record.id, record);
+    }
+    return [...unique.values()];
+  }
+
+  function read() {
+    let text;
+    try {
+      text = localStorage.getItem(storageKey);
+    } catch {
+      throw new Error("브라우저에서 플레이 기록 저장소를 열 수 없어요.");
+    }
+    if (text === null) return [];
+    try {
+      return parse(text);
+    } catch (error) {
+      throw new Error(`저장된 플레이 기록을 읽을 수 없어요. ${error.message}`);
+    }
+  }
+
+  function serialize(records, indent = 0) {
+    return JSON.stringify({ schemaVersion, records }, null, indent);
+  }
+
+  function write(records) {
+    try {
+      localStorage.setItem(storageKey, serialize(records));
+    } catch {
+      throw new Error("플레이 기록을 저장하지 못했어요. 브라우저의 저장 공간이나 권한을 확인해 주세요.");
+    }
+  }
+
+  function merge(incoming) {
+    const records = read();
+    const ids = new Set(records.map(record => record.id));
+    const added = incoming.filter(record => !ids.has(record.id));
+    if (added.length) write(records.concat(added));
+    return added.length;
+  }
+
+  function add(record) {
+    if (!isRecord(record)) throw new Error("현재 플레이 기록의 데이터가 올바르지 않아요.");
+    return merge([record]);
+  }
+
+  function importJson(text) {
+    return merge(parse(text));
+  }
+
+  function remove(id) {
+    const records = read();
+    const kept = records.filter(record => record.id !== id);
+    if (kept.length !== records.length) write(kept);
+  }
+
+  function clear() {
+    try {
+      localStorage.removeItem(storageKey);
+    } catch {
+      throw new Error("플레이 기록을 삭제하지 못했어요. 브라우저의 저장 권한을 확인해 주세요.");
+    }
+  }
+
+  function createId() {
+    const bytes = crypto.getRandomValues(new Uint8Array(16));
+    return Array.from(bytes, byte => byte.toString(16).padStart(2, "0")).join("");
+  }
+
+  function personalBests(records) {
+    let best = null;
+    for (const record of records) {
+      if (record.type !== "normal") continue;
+      if (!best) best = { survivalSeconds: 0, kills: 0, playerLevel: 0 };
+      best.survivalSeconds = Math.max(best.survivalSeconds, record.survivalSeconds);
+      best.kills = Math.max(best.kills, record.kills);
+      best.playerLevel = Math.max(best.playerLevel, record.playerLevel);
+    }
+    return best;
+  }
+
+  return { storageKey, createId, read, add, remove, clear, serialize, importJson, personalBests };
+})();
