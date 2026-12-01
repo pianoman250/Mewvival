@@ -135,9 +135,10 @@
       this.touchPointer.addEventListener("change", layout);
       this.touchControls = document.getElementById("touchControls");
       this.fpsCounter = document.getElementById("fpsCounter");
+      this.runHud = document.getElementById("runHud");
       this.touchTargets = Array.from(this.touchControls.querySelectorAll("#stickBase, .touchBtn"));
       this.layoutObserver = new ResizeObserver(layout);
-      for (const target of [this.fpsCounter, this.touchControls, ...this.touchTargets]) this.layoutObserver.observe(target);
+      for (const target of [this.fpsCounter, this.runHud, this.touchControls, ...this.touchTargets]) this.layoutObserver.observe(target);
     }
 
     layoutPanel() {
@@ -145,7 +146,7 @@
       const margin = 12, gap = 8;
       const width = window.innerWidth, height = window.innerHeight;
       const fpsBottom = this.fpsCounter.getBoundingClientRect().bottom;
-      const top = Math.max(margin, fpsBottom ? fpsBottom + gap : 0);
+      const top = Math.max(margin, fpsBottom ? fpsBottom + gap : 0, this.runHud.getBoundingClientRect().bottom + gap);
       const maxHeight = Math.min(720, height * .72);
       const bounds = { left: margin, right: width - margin, top, bottom: height - margin };
       let placement = { left: bounds.left, bottom: bounds.bottom,

@@ -2,13 +2,15 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Surmowval v0.10.0</title>
+<title>Surmowval v0.10.1</title>
 <style>
 *{box-sizing:border-box;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}input,textarea,[contenteditable="true"]{user-select:text;-webkit-user-select:text}html,body{margin:0;width:100%;height:100%;min-height:100%;overflow:hidden;background:#0f1419;color:#dce6f0;font:15px system-ui,"Malgun Gothic",sans-serif}
 canvas{display:block;width:100%;height:100%}
 #hud{position:fixed;top:14px;left:50%;translate:-50% 0;transform-origin:center top;width:min(420px,70vw,max(100px,calc((100vw - 2 * (var(--hud-action-right) + var(--hud-actions-width) + 8px)) / var(--hud-scale,1))));text-align:center;pointer-events:none;text-shadow:0 1px 3px #000}
 .bar{height:23px;background:#14191e;border:1px solid #dce6f0;position:relative;overflow:hidden}.fill{height:100%;background:#55bf8b}.bar span{position:absolute;inset:0;display:grid;place-items:center;font-size:13px}
-#clock{margin:5px;font-weight:600;font-size:18px}#weaponHud{font-size:13px}
+#runHud{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:2px clamp(4px,1.1vw,12px);margin:4px 0;font-size:12px;font-variant-numeric:tabular-nums}
+#clock{font-weight:650;font-size:18px}#weaponHud{font-size:13px}
+#scoreHud{color:#a5dcbd;font-weight:650}
 #overloadHud{margin:6px auto 0;padding:5px 8px;width:min(100%,340px);color:#ffdb77;background:#211b15e8;border:1px solid currentColor;border-radius:6px;font-size:clamp(10px,2.5vw,13px);line-height:1.4}
 #overloadHud[data-stage=danger],#overloadHud[data-stage=overload]{color:#ff9ba4;background:#2c1520ea}
 #overloadHud strong{margin-right:5px}
@@ -54,7 +56,8 @@ h1{font-size:34px;margin:0 0 8px}#subtitle{margin:0 0 20px;color:#b8c5d2;text-al
 #upgradeDetailContent h3{margin:12px 0 4px;font-size:14px}
 .upgrade-detail-effects{font-size:13px;overflow-wrap:anywhere}
 .upgrade-detail-effects li+li{margin-top:3px}
-.common{border-color:#9299a3}.uncommon{border-color:#50b77a}.rare{border-color:#438ed5}.epic{border-color:#a77ae0}.legendary{border-color:#d6a348}.weapon-card{border-color:#788999}
+.common{--rarity:#9299a3}.uncommon{--rarity:#50b77a}.rare{--rarity:#438ed5}.epic{--rarity:#a77ae0}.legendary{--rarity:#d6a348}
+.card{border-color:var(--rarity,#788999)}
 .effect-buff,.statcard small.effect-buff{color:#9fdbb8}
 .effect-debuff,.statcard small.effect-debuff{color:#ffadba}
 .effect-inactive,.statcard small.effect-inactive{color:#ffd389}
@@ -108,17 +111,44 @@ body.modal-open #touchControls{display:none!important}
 #portraitNotice{display:none;position:fixed;inset:0;z-index:50;background:#0f1419;color:#fff;align-items:center;justify-content:center;flex-direction:column;gap:14px;text-align:center;padding:30px;font-size:20px}
 @media(orientation:portrait) and (pointer:coarse){#portraitNotice{display:flex}#touchControls{display:none}}
 #statsBody{display:grid;gap:14px}.stats-section h3{margin:0 0 8px;color:#9fc9e8;font-size:16px;border-bottom:1px solid #405264;padding-bottom:6px}.stats-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.statcard{display:flex;flex-direction:column;gap:4px;padding:10px;background:#222e3a;border:1px solid #344656;border-radius:8px;min-width:0}.statname{font-size:12px;color:#aebdca}.statvalue{font-size:15px;color:#f0f5fa;font-variant-numeric:tabular-nums}.statcard small{font-size:11px;color:#8fc7a7}.stats-empty{color:#aab7c4}@media(max-width:650px){.stats-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.statcard[data-rarity]{--stat-accent:var(--rarity);border-color:var(--stat-accent);background:color-mix(in srgb,var(--rarity) 8%,#222e3a)}
+.statcard[data-rarity][data-inactive]{--stat-accent:color-mix(in srgb,var(--rarity) 72%,#a6b0bd);background:color-mix(in srgb,var(--rarity) 5%,#222e3a)}
+.statcard[data-rarity] .statname,.statcard[data-rarity] .statgrade{color:var(--stat-accent)}
+#overlay[data-game-over]{justify-content:safe center;z-index:46;background:#0b1016e8;gap:8px}
+#overlay[data-game-over]>#heading,#overlay[data-game-over]>#subtitle{margin:0}
+#overlay[data-game-over]>#subtitle:empty{display:none}
+#overlay[data-game-over]>#heading{font-size:clamp(22px,6vh,34px)}
+#overlay[data-game-over] #cards{display:none}
+#gameOverResults{width:min(450px,100%);flex:none;text-align:center;font-variant-numeric:tabular-nums}
+#finalScore{display:block;color:#a5dcbd;font-size:clamp(24px,7vh,38px);line-height:1.15}
+#finalRunSummary{margin:5px 0 10px;color:#c4d2df;font-size:13px}
+#gameOverResults details{padding:7px 10px;border:1px solid #405264;border-radius:8px;background:#202a35;text-align:left;font-size:13px}
+#gameOverResults summary{cursor:pointer}
+#gameOverResults details,#restartGame{-webkit-tap-highlight-color:transparent}
+.run-breakdown{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:8px 0 2px}
+.run-breakdown div{min-width:0;overflow-wrap:anywhere}
+.run-breakdown dt{color:#b8c7d6;font-size:12px}
+.run-breakdown dd{margin:2px 0 0;font-weight:650}
+#restartGame{flex:none;min-height:44px}
 </style><link rel="stylesheet" href="settings.css"></head>
 <body class="modal-open">
 <canvas id="game"></canvas>
-<div id="hud"><div class="bar"><div id="xpFill" class="fill"></div><span id="xpText"></span></div><div id="clock">00:00</div><div id="weaponHud"></div>
+<div id="hud"><div class="bar"><div id="xpFill" class="fill"></div><span id="xpText"></span></div><div id="runHud"><span id="clock">00:00</span><span id="killsHud">무력화 0</span><span id="scoreHud">점수 0</span></div><div id="weaponHud"></div>
  <div id="overloadHud" hidden><strong id="overloadTitle" role="status"></strong><span id="overloadCount"></span><span id="overloadHint"></span><progress id="overloadMeter" aria-label="현재 몹 수" hidden></progress></div>
 </div>
 <div id="overloadBorder" aria-hidden="true" hidden></div>
 <div id="health" class="bar"><div id="hpFill" class="fill"></div><span id="hpText"></span></div>
 <div id="hint">WASD / 방향키 이동 · R 재장전 · TAB 플레이어 스탯 · ESC 일시정지 · M 음소거 전환 · F2 FPS</div>
 <div id="touchControls"><div id="stickBase"><div id="stickKnob"></div></div><div id="touchButtons"><button class="touchBtn" id="touchReload">장전</button><button class="touchBtn" id="touchStats">스탯</button><button class="touchBtn" id="touchPause">정지</button><button class="touchBtn" id="touchMute">음소거</button></div></div><div id="portraitNotice"><div>Surmowval은 가로 화면만 지원합니다.<br>기기를 가로로 돌려주세요.</div><button class="ui-button" id="portraitSettings" type="button" disabled>환경설정</button></div>
-<div id="overlay" hidden><h1 id="heading"></h1><p id="subtitle"></p><p class="record-save-notice" id="gameOverRecordNotice" role="status"></p><div id="cards"></div><button id="skipUpgrade" type="button" hidden>선택 안 함</button><button id="resume" hidden>계속하기</button><button id="restartGame" hidden>다시 시작</button></div>
+<div id="overlay" hidden>
+ <h1 id="heading"></h1><p id="subtitle"></p>
+ <section id="gameOverResults" aria-label="최종 결과" hidden>
+  <strong id="finalScore"></strong><p id="finalRunSummary"></p>
+  <details id="finalScoreDetails"><summary>점수 세부 정보</summary><div id="finalScoreBreakdown"></div></details>
+ </section>
+ <p class="record-save-notice" id="gameOverRecordNotice" role="status"></p><div id="cards"></div>
+ <button id="skipUpgrade" type="button" hidden>선택 안 함</button><button id="resume" hidden>계속하기</button><button id="restartGame" class="ui-button" type="button" hidden>다시 시작</button>
+</div>
 <section id="upgradeDetail" role="dialog" aria-labelledby="upgradeDetailTitle" hidden>
  <header class="upgrade-detail-header"><h2 id="upgradeDetailTitle"></h2><button class="ui-button" id="closeUpgradeDetail" type="button">닫기</button></header>
  <div id="upgradeDetailContent" tabindex="0"></div>
@@ -182,13 +212,14 @@ body.modal-open #touchControls{display:none!important}
   <div class="records-filters">
    <label>버전 <select id="recordsVersion"></select></label>
    <label>기록 유형 <select id="recordsType"><option value="all">전체 기록</option><option value="normal">일반</option><option value="custom">커스텀</option></select></label>
-   <label>정렬 <select id="recordsSort"><option value="recent">최근 플레이</option><option value="survivalSeconds">생존 시간</option><option value="kills">처치 수</option><option value="playerLevel">최종 레벨</option></select></label>
+   <label>정렬 <select id="recordsSort"><option value="recent">최근 플레이</option><option value="survivalSeconds">생존 시간</option><option value="score">점수</option><option value="kills">무력화 수</option><option value="playerLevel">최종 레벨</option></select></label>
   </div>
   <section aria-labelledby="recordsBestTitle">
    <h3 id="recordsBestTitle">개인 최고 기록 <small>일반 플레이 기준</small></h3>
    <dl class="records-bests">
     <div><dt>최장 생존</dt><dd id="bestSurvival">—</dd></div>
-    <div><dt>최다 처치</dt><dd id="bestKills">—</dd></div>
+    <div><dt>최고 점수</dt><dd id="bestScore">—</dd></div>
+    <div><dt>최다 무력화</dt><dd id="bestKills">—</dd></div>
     <div><dt>최고 레벨</dt><dd id="bestLevel">—</dd></div>
    </dl>
   </section>
@@ -238,7 +269,7 @@ window.addEventListener("error",showStartupError,true);
 <script src="upgrade-ui.js"></script>
 <script>
 "use strict";
-const VERSION="0.10.0";
+const VERSION="0.10.1";
 const MAP=7500, DT=1/60, PLAYER_SPEED=500, MAX_HP=100, TPS=60;
 const UPGRADE_INVULNERABILITY_SECONDS=1;
 const VIEW_HEIGHT=1080, MAX_FRAME_DELTA=.25;
@@ -356,7 +387,7 @@ function beginPlayRecord(){
  $("gameOverRecordNotice").textContent="";
  $("startRecordNotice").textContent="";
 }
-function finishPlayRecord(endReason){
+function finishPlayRecord(endReason,score=scoreSnapshot()){
  if(!playRecord)return;
  const run=playRecord;
  playRecord=null;
@@ -370,14 +401,14 @@ function finishPlayRecord(endReason){
   const upgrades=Object.entries(s.stacks).map(([id,level])=>({id,name:UP[id].name,level}));
   PlayRecords.add({
    id:run.id,version:VERSION,startedAt:run.startedAt,endedAt:new Date(Math.max(Date.now(),Date.parse(run.startedAt))).toISOString(),
-   survivalSeconds:Math.round(s.elapsed*TPS)/TPS,kills:s.kills,playerLevel:s.p.level,
+   survivalSeconds:spawnClock(),kills:s.kills,playerLevel:s.p.level,score,
    weapon:{id:s.weapon,name:WEAPONS[s.weapon].name,level:s.weaponLevel,effects:[[pierceLabel(stats)]]},parts,upgrades,endReason,type:run.custom?"custom":"normal"
   });
  }catch(error){
   $(endReason==="quit"?"startRecordNotice":"gameOverRecordNotice").textContent=error.message;
  }
 }
-function makeState(){return {p:{x:MAP/2,y:MAP/2,hp:100,maxHp:100,speed:500,level:1,xp:0,damageCd:0,upgradeProtectedUntil:0,regen:0,moveX:0,moveY:1,attackX:1,attackY:0,attackRelease:0},weapon:"pistol",weaponLevel:1,parts:{},ammo:12,reload:0,reloadDelay:0,cooldown:0,aimSince:null,aimReady:false,enemies:[],overloadStage:"normal",shots:[],gems:[],mapItems:MapItems.create(),drones:[],fields:[],particles:[],texts:[],stacks:{},choices:[],pending:0,elapsed:0,kills:0,spawnCredits:EnemyTypes.ids.map(()=>0),spawnReady:EnemyTypes.ids.map(()=>0),spawnCursor:0,empCooldown:0,uid:0,seed:Math.random()*1e9|0};}
+function makeState(){return {p:{x:MAP/2,y:MAP/2,hp:100,maxHp:100,speed:500,level:1,xp:0,damageCd:0,upgradeProtectedUntil:0,regen:0,moveX:0,moveY:1,attackX:1,attackY:0,attackRelease:0},weapon:"pistol",weaponLevel:1,parts:{},ammo:12,reload:0,reloadDelay:0,cooldown:0,aimSince:null,aimReady:false,enemies:[],overloadStage:"normal",shots:[],gems:[],mapItems:MapItems.create(),drones:[],fields:[],particles:[],texts:[],stacks:{},choices:[],pending:0,elapsed:0,kills:0,killsByType:Object.fromEntries(EnemyTypes.ids.map(id=>[id,0])),spawnCredits:EnemyTypes.ids.map(()=>0),spawnReady:EnemyTypes.ids.map(()=>0),spawnCursor:0,empCooldown:0,uid:0,seed:Math.random()*1e9|0};}
 function sound(id,bus,gap){soundEngine.play(id,bus,gap)}
 function toggleMute(){Settings.mutes.master=!Settings.mutes.master;saveSettings();applyGameSettings()}
 addEventListener('pointerdown',()=>soundEngine.unlock(),true);
@@ -513,7 +544,7 @@ function spawnOutside({x:cx,y:cy,width:viewW,height:h},config){
  let [l,t,r,b]=valid[idx];spawnEnemy(rand(l,r),rand(t,b),config);return true;
 }
 function shoot(origin,angle,damage,range,speed,pierce,color){s.shots.push({x:origin.x,y:origin.y,vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed,remaining:range,damage,pierce,hit:new Set(),color})}
-function damageEnemy(e,damage){if(e.hp<=0)return;let v=damage;e.hp-=v;if(Settings.damage)addFloat(e.x,e.y,Math.round(v),"#f1d7a0");if(e.hp<=0){s.kills++;const xp=EnemyTypes.rollXp(e.type);
+function damageEnemy(e,damage){if(e.hp<=0)return;let v=damage;e.hp-=v;if(Settings.damage)addFloat(e.x,e.y,Math.round(v),"#f1d7a0");if(e.hp<=0){s.kills++;s.killsByType[e.type]++;const xp=EnemyTypes.rollXp(e.type);
 s.gems.push({x:e.x,y:e.y,xp,attract:false});
 for(let i=0;Settings.particles&&i<Math.round(16*Settings.density/100)&&s.particles.length<1200;i++){const a=rand(0,Math.PI*2),v=rand(65,230),life=rand(.6,.9);s.particles.push({x:e.x,y:e.y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,life,maxLife:life,size:rand(5,9),color:["#dce8f5","#69c9a1","#8ba5bd"][i%3]})}s.p.hp=Math.min(s.p.maxHp,s.p.hp+(s.stacks.kill_heal||0)*UP.kill_heal.v);sound("enemy_death","effects",.05)}}
 function reload(manual=false){let cap=magazineSize();if(s.reload>0||s.ammo>=cap||(!manual&&s.ammo>0))return false;s.reload=weaponStats().reloadTime;s.reloadVisualDuration=s.reload;s.cooldown=0;sound("reload","combat");return true}
@@ -574,6 +605,13 @@ function addFloat(x,y,text,color){if(s.texts.length<200)s.texts.push({x,y,text,c
 function updateParticles(dt){for(const t of s.texts){t.life-=dt;t.y-=35*dt}s.texts=s.texts.filter(t=>t.life>0);for(const p of s.particles){p.life-=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.vx*=Math.exp(-3*dt);p.vy*=Math.exp(-3*dt)}s.particles=s.particles.filter(p=>p.life>0)}
 function spawnClock(){
  return Math.round(s.elapsed*TPS)/TPS;
+}
+function defeatScore(){
+ return EnemyTypes.ids.reduce((sum,id)=>sum+s.killsByType[id]*EnemyTypes.definitions[id].points,0);
+}
+function scoreSnapshot(){
+ const defeatPoints=defeatScore(),survivalPoints=Math.floor(spawnClock());
+ return {total:defeatPoints+survivalPoints,defeatPoints,survivalPoints,killsByType:{...s.killsByType}};
 }
 function update(dt){
  const profiling=profiler.enabled;let mark;
@@ -792,20 +830,25 @@ function renderStats(){
   const part=equippedPart(slot);
   if(!part)return [slot==="magazine"?"탄창 파츠":PART_SLOT_NAMES[slot],"미장착",""];
   const level=`${RNAME[part.rarity]} · Lv.${part.level}`;
-  return [part.name,level,"",partEffectLines(slot,ws)];
+  return [part.name,level,"",partEffectLines(slot,ws),part.rarity,!weaponSupportsPart(s.weapon,slot)];
  });
  const player=Object.keys(UP).filter(key=>!["familiar","emp","slow_field"].includes(key)&&(s.stacks[key]||0)>0).map(key=>{
   const item=UP[key],level=s.stacks[key];
   let value=item.kind==="pct"?`+${(item.v*level*100).toFixed(0)}%`:key==="regeneration"?`+${(item.v*level).toFixed(1)} HP/초`:key==="kill_heal"?`+${(item.v*level).toFixed(1)} HP/처치`:key==="slow_field"?`감속 +${item.v*level*100}%p`:key==="emp"?`피해 ${item.v*level}/틱`:`+${item.v*level}`;
   if(key==="slow_field")value=`감속 +${Math.min(50,item.v*level*100)}%p`;
-  return [item.name,value,`${RNAME[item.rarity]} · Lv.${level}`];
+  return [item.name,value,`${RNAME[item.rarity]} · Lv.${level}`,[],item.rarity];
  });
  const support=Object.keys(UP).filter(key=>key==="familiar"||key==="emp"||key==="slow_field").filter(key=>(s.stacks[key]||0)>0).map(key=>{
   const item=UP[key],level=s.stacks[key],value=key==="familiar"?`${s.drones.length}대`:key==="emp"?`${level*item.v} 피해/틱`:`감속 ${Math.min(50,level*item.v*100)}%`;
-  return [item.name,value,`${RNAME[item.rarity]} · Lv.${level}`];
+  return [item.name,value,`${RNAME[item.rarity]} · Lv.${level}`,[],item.rarity];
  });
  const groups=[["주무기",weapon],["파츠",parts],["플레이어 업그레이드",player],["보조 장비",support]];
- $("statsBody").innerHTML=groups.map(([title,items])=>`<section class="stats-section"><h3>${title}</h3>${items.length?`<div class="stats-grid">${items.map(([name,value,detail,effects=[]])=>`<div class="statcard"><span class="statname">${name}</span><strong class="statvalue">${value}</strong>${detail?`<small>${detail}</small>`:""}${effects.map(([text,kind])=>`<small class="effect-${kind}">${text}</small>`).join("")}</div>`).join("")}</div>`:`<div class="stats-empty">없음</div>`}</section>`).join("");
+ const itemHtml=([name,value,detail,effects=[],rarity,inactive])=>`<div class="statcard${rarity?" "+rarity:""}"${rarity?` data-rarity="${rarity}"`:""}${inactive?" data-inactive":""}>
+  <span class="statname">${name}</span><strong class="statvalue${rarity&&!detail?" statgrade":""}">${value}</strong>
+  ${detail?`<small${rarity?' class="statgrade"':""}>${detail}</small>`:""}
+  ${effects.map(([text,kind])=>`<small class="effect-${kind}">${text}</small>`).join("")}
+ </div>`;
+ $("statsBody").innerHTML=groups.map(([title,items])=>`<section class="stats-section"><h3>${title}</h3>${items.length?`<div class="stats-grid">${items.map(itemHtml).join("")}</div>`:`<div class="stats-empty">없음</div>`}</section>`).join("");
 }
 const OVERLOAD_HUD_LABELS={caution:"과밀 주의",danger:"과밀 위험",overload:"과밀 이벤트 발동"};
 function renderOverloadHud(){
@@ -830,7 +873,18 @@ function renderOverloadHud(){
  meter.max=capacity;
  meter.value=count;
 }
-function renderHud(){let p=s.p;$("xpFill").style.width=`${p.xp/xpRequired(p.level)*100}%`;$("xpText").textContent=`레벨 ${p.level} · 경험치 ${Math.floor(p.xp)} / ${xpRequired(p.level)}`;$("clock").textContent=`${String(Math.floor(s.elapsed/60)).padStart(2,"0")}:${String(Math.floor(s.elapsed%60)).padStart(2,"0")}`;$("hpFill").style.width=`${p.hp/p.maxHp*100}%`;$("hpText").textContent=`체력 ${Math.ceil(p.hp)} / ${p.maxHp}`;$("weaponHud").textContent=`${WEAPONS[s.weapon].name} Lv.${s.weaponLevel} · 탄약 ${s.ammo}/${magazineSize()}${s.reload>0?" · 재장전 중":""} · 사운드 ${muted?"OFF":"ON"}`;renderOverloadHud()}
+function clockLabel(seconds){
+ return `${String(Math.floor(seconds/60)).padStart(2,"0")}:${String(seconds%60).padStart(2,"0")}`;
+}
+let hudSeconds=0,hudKills=0;
+function renderRunHud(){
+ const seconds=Math.floor(spawnClock());
+ const newSecond=seconds!==hudSeconds,killsChanged=s.kills!==hudKills;
+ if(newSecond){hudSeconds=seconds;$("clock").textContent=clockLabel(seconds)}
+ if(killsChanged){hudKills=s.kills;$("killsHud").textContent=`무력화 ${PlayRecordsUI.formatCount(s.kills)}`}
+ if(newSecond||killsChanged)$("scoreHud").textContent=`점수 ${PlayRecordsUI.formatCount(defeatScore()+seconds)}`;
+}
+function renderHud(){let p=s.p;$("xpFill").style.width=`${p.xp/xpRequired(p.level)*100}%`;$("xpText").textContent=`레벨 ${p.level} · 경험치 ${Math.floor(p.xp)} / ${xpRequired(p.level)}`;renderRunHud();$("hpFill").style.width=`${p.hp/p.maxHp*100}%`;$("hpText").textContent=`체력 ${Math.ceil(p.hp)} / ${p.maxHp}`;$("weaponHud").textContent=`${WEAPONS[s.weapon].name} Lv.${s.weaponLevel} · 탄약 ${s.ammo}/${magazineSize()}${s.reload>0?" · 재장전 중":""} · 사운드 ${muted?"OFF":"ON"}`;renderOverloadHud()}
 function showChoices(){
  let signature=s.choices.join("|")+":"+s.pending+":"+s.weapon+":"+s.weaponLevel+":"+JSON.stringify(s.stacks)+":"+JSON.stringify(s.parts)+":"+Settings.unit;
  if(signature===menuSignature)return;
@@ -840,9 +894,39 @@ function showChoices(){
  $("subtitle").textContent=`업그레이드를 선택하세요 · 남은 선택 ${s.pending}`;
  $("skipUpgrade").hidden=false;
 }
-function render(){drawWorld();const profiling=profiler.enabled;let mark;if(profiling)mark=profiler.beginScope("render.ui");renderHud();
- const modalOpen=!!(!started||settingsOpen||s.choices.length||paused||autoPaused||statsOpen||s.p.hp<=0);
- document.body.classList.toggle("modal-open",modalOpen);if(s.choices.length)showChoices();else if(!paused){$("overlay").hidden=true;menuSignature="";}if(s.p.hp<=0){if(!s.gameOverSound){UpgradeUI.close();s.gameOverSound=true;finishPlayRecord("game_over");sound("game_over","ui",0)}$("overlay").hidden=false;$("heading").textContent="게임 오버";$("subtitle").textContent=`생존 시간 ${$("clock").textContent} · 처치 ${s.kills}`;$("cards").innerHTML="";$("skipUpgrade").hidden=true;$("restartGame").hidden=false;}else{$("restartGame").hidden=true;}if(profiling)profiler.endScope("render.ui",mark);}
+function showGameOver(){
+ UpgradeUI.close();
+ const score=scoreSnapshot();
+ s.gameOverSound=true;
+ finishPlayRecord("game_over",score);
+ sound("game_over","ui",0);
+ const overlay=$("overlay");
+ overlay.hidden=false;
+ overlay.setAttribute("data-game-over","");
+ overlay.scrollTop=0;
+ $("heading").textContent="게임 오버";
+ $("subtitle").textContent="";
+ $("finalScore").textContent=`${PlayRecordsUI.formatCount(score.total)}점`;
+ $("finalRunSummary").textContent=`생존 ${clockLabel(score.survivalPoints)} · 무력화 ${PlayRecordsUI.formatCount(s.kills)} · 최종 Lv.${s.p.level}`;
+ $("finalScoreBreakdown").replaceChildren(PlayRecordsUI.createScoreBreakdown(score));
+ $("finalScoreDetails").open=false;
+ $("gameOverResults").hidden=false;
+ $("cards").replaceChildren();
+ $("skipUpgrade").hidden=true;
+ $("restartGame").hidden=false;
+}
+function render(){
+ drawWorld();
+ const profiling=profiler.enabled,mark=profiling?profiler.beginScope("render.ui"):0;
+ renderHud();
+ const gameOver=s.p.hp<=0;
+ document.body.classList.toggle("modal-open",!!(!started||settingsOpen||s.choices.length||paused||autoPaused||statsOpen||gameOver));
+ if(gameOver){
+  if(!s.gameOverSound)showGameOver();
+ }else if(s.choices.length)showChoices();
+ else if(!paused){$("overlay").hidden=true;menuSignature=""}
+ if(profiling)profiler.endScope("render.ui",mark);
+}
 let started=false,settingsOpen=false,countdownEnd=0,settingsCountdownRemaining=0,lastRender=0,fpsStart=0,fpsFrames=0;
 function isPlaying(now){
  return started&&!settingsOpen&&now>=countdownEnd&&!paused&&!statsOpen&&!autoPaused&&!s.choices.length&&s.p.hp>0;
@@ -1002,7 +1086,7 @@ bindTouchButton("touchPause",()=>{
  $("pause").hidden=!paused;
 });
 bindTouchButton("touchMute",()=>{toggleMute();renderHud()});
-function restartGame(){UpgradeUI.close();soundEngine.stop();s=makeState();renderOverloadHud();if(profiler.enabled)profiler.resetEnemyWorld();keys.clear();acc=0;paused=false;statsOpen=false;autoPaused=false;$("stats").hidden=true;$("pause").hidden=true;$("overlay").hidden=true;$("restartGame").hidden=true;last=performance.now();countdownEnd=last+Number(Settings.countdown)*1000}
+function restartGame(){UpgradeUI.close();soundEngine.stop();s=makeState();renderOverloadHud();if(profiler.enabled)profiler.resetEnemyWorld();keys.clear();acc=0;paused=false;statsOpen=false;autoPaused=false;$("stats").hidden=true;$("pause").hidden=true;$("overlay").hidden=true;$("overlay").removeAttribute("data-game-over");$("gameOverResults").hidden=true;$("restartGame").hidden=true;menuSignature="";renderRunHud();last=performance.now();countdownEnd=last+Number(Settings.countdown)*1000}
 $("restartGame").onclick=()=>{restartGame();beginPlayRecord()};
 $("skipUpgrade").onclick=()=>{
  if(s.pending&&s.choices.length&&!paused&&!autoPaused&&!settingsOpen&&s.p.hp>0)finishUpgradeChoice();

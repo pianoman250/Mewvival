@@ -27,12 +27,24 @@ const PlayRecords = (() => {
           (effect.length === 1 || ["buff", "debuff", "inactive"].includes(effect[1])))));
   }
 
+  function isScore(score, record) {
+    if (!isObject(score) || !isCount(score.total, 0) || !isCount(score.defeatPoints, 0) ||
+        !isCount(score.survivalPoints, 0) || !isObject(score.killsByType)) return false;
+    const counts = Object.entries(score.killsByType);
+    return ["normal", "fast", "heavy"].every(id => Object.hasOwn(score.killsByType, id)) &&
+      counts.every(([id, count]) => /^[a-z0-9_]{1,32}$/.test(id) && isCount(count, 0)) &&
+      counts.reduce((sum, [, count]) => sum + count, 0) === record.kills &&
+      score.survivalPoints === Math.floor(record.survivalSeconds) &&
+      score.total === score.defeatPoints + score.survivalPoints;
+  }
+
   function isRecord(record) {
     return isObject(record) && isText(record.id, 128) &&
       isText(record.version, 64) && /^\d+\.\d+\.\d+(?:[-+][\w.+-]+)?$/.test(record.version) &&
       isDate(record.startedAt) && isDate(record.endedAt) && Date.parse(record.startedAt) <= Date.parse(record.endedAt) &&
       Number.isFinite(record.survivalSeconds) && record.survivalSeconds >= 0 && record.survivalSeconds <= Number.MAX_SAFE_INTEGER &&
       isCount(record.kills, 0) && isCount(record.playerLevel, 1) &&
+      (record.score === undefined || isScore(record.score, record)) &&
       isEquipment(record.weapon) && isObject(record.parts) &&
       slots.every(slot => record.parts[slot] === null || isEquipment(record.parts[slot])) &&
       optionalSlots.every(slot => record.parts[slot] == null || isEquipment(record.parts[slot])) &&
@@ -125,10 +137,11 @@ const PlayRecords = (() => {
     let best = null;
     for (const record of records) {
       if (record.type !== "normal") continue;
-      if (!best) best = { survivalSeconds: 0, kills: 0, playerLevel: 0 };
+      if (!best) best = { survivalSeconds: 0, kills: 0, playerLevel: 0, score: null };
       best.survivalSeconds = Math.max(best.survivalSeconds, record.survivalSeconds);
       best.kills = Math.max(best.kills, record.kills);
       best.playerLevel = Math.max(best.playerLevel, record.playerLevel);
+      if (record.score !== undefined) best.score = Math.max(best.score ?? 0, record.score.total);
     }
     return best;
   }

@@ -23,7 +23,7 @@ const enemyTypeGroups=EnemyTypes.ids.map(id=>{
  const {name,hp,speed,damage,spawn}=EnemyTypes.definitions[id];
  const defaults=[hp,speed,damage,spawn.start,spawn.initial,spawn.step,spawn.period,spawn.cap];
  return [name+" 몹",[],enemyFields.map(([field,label,min,max,step],i)=>
-  [EnemyTypes.settingKey(id,field),name+" "+label,defaults[i],min,max,step])];
+  [EnemyTypes.settingKey(id,field),name+" "+label,defaults[i],min,max,id==="fast"&&field==="spawnStep"?.025:step])];
 });
 const enemySettingGroups=[
  ['몹 생성',[],[
@@ -93,7 +93,7 @@ const Defaults=Object.fromEntries(SettingRows.filter(r=>r[2]!=='action').map(r=>
 const cloneSettings=x=>JSON.parse(JSON.stringify(x));
 const Settings=cloneSettings(Defaults);
 const SETTINGS_STORAGE_KEY='surmowval.settings';
-const SETTINGS_SCHEMA_VERSION=5;
+const SETTINGS_SCHEMA_VERSION=6;
 const TOUCH_LAYOUT_IDS=['touchReload','touchStats','touchPause','touchMute'];
 
 function loadSettings(){
@@ -124,6 +124,10 @@ function loadSettings(){
   if((saved.schemaVersion??0)<5){
    if(saved.schemaVersion===4&&saved.heavySpawnInitial===.25)Settings.heavySpawnInitial=Defaults.heavySpawnInitial;
    if(saved.heavySpawnPeriod===30)Settings.heavySpawnPeriod=Defaults.heavySpawnPeriod;
+  }
+  if((saved.schemaVersion??0)<6){
+   if(saved.spawnStep===.2)Settings.spawnStep=Defaults.spawnStep;
+   if(saved.fastSpawnStep===.25)Settings.fastSpawnStep=Defaults.fastSpawnStep;
   }
   Settings.developerUnlocked=saved.developerUnlocked===true;
   for(const key of Object.keys(Defaults.mutes)){

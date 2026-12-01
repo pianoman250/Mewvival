@@ -30,6 +30,24 @@ const PlayRecordsUI = (() => {
     list.append(element("dt", label), detail);
   }
 
+  function createScoreBreakdown(score) {
+    const list = element("dl", undefined, "run-breakdown");
+    const rows = [
+      ["무력화 점수", formatCount(score.defeatPoints)],
+      ["생존 점수", formatCount(score.survivalPoints)],
+      ["합계 점수", formatCount(score.total)],
+      ...Object.entries(score.killsByType).map(([id, count]) => [
+        (Object.hasOwn(EnemyTypes.definitions, id) ? EnemyTypes.definitions[id].name : id) + " 무력화", formatCount(count) + "마리"
+      ])
+    ];
+    for (const [label, value] of rows) {
+      const cell = element("div");
+      addDetail(cell, label, value);
+      list.append(cell);
+    }
+    return list;
+  }
+
   function confirmClear(report) {
     gameConfirm("이 브라우저에 저장된 모든 버전의 플레이 기록을 삭제할까요?", () => {
       try {
@@ -64,7 +82,8 @@ const PlayRecordsUI = (() => {
       summary.append(date);
       for (const [label, value] of [
         ["생존", formatDuration(record.survivalSeconds)],
-        ["처치", formatCount(record.kills)],
+        ["점수", record.score === undefined ? "미기록" : formatCount(record.score.total)],
+        ["무력화", formatCount(record.kills)],
         ["레벨", formatCount(record.playerLevel)]
       ]) {
         const metric = element("span", undefined, "record-metric");
@@ -79,6 +98,8 @@ const PlayRecordsUI = (() => {
       details.addEventListener("toggle", () => {
         if (!details.open || details.children.length > 1) return;
         const content = element("div", undefined, "record-detail");
+        content.append(element("h4", "점수 내역"), record.score === undefined
+          ? element("p", "점수 미기록") : createScoreBreakdown(record.score));
         const equipment = element("dl");
         addDetail(equipment, "종료 일시", formatDate(record.endedAt));
         addDetail(equipment, "주무기", formatEquipment(record.weapon), record.weapon.effects);
@@ -129,10 +150,12 @@ const PlayRecordsUI = (() => {
       const inVersion = records.filter(record => chosenVersion === "all" || record.version === chosenVersion);
       const best = PlayRecords.personalBests(inVersion);
       byId("bestSurvival").textContent = best ? formatDuration(best.survivalSeconds) : "—";
+      byId("bestScore").textContent = best ? best.score === null ? "미기록" : formatCount(best.score) : "—";
       byId("bestKills").textContent = best ? formatCount(best.kills) : "—";
       byId("bestLevel").textContent = best ? formatCount(best.playerLevel) : "—";
       visible = inVersion.filter(record => chosenType === "all" || record.type === chosenType);
-      visible.sort((a, b) => (sortBy === "recent" ? 0 : b[sortBy] - a[sortBy]) ||
+      const sortValue = record => sortBy === "score" ? record.score?.total ?? -1 : record[sortBy];
+      visible.sort((a, b) => (sortBy === "recent" ? 0 : sortValue(b) - sortValue(a)) ||
         b.startedAt.localeCompare(a.startedAt) || b.endedAt.localeCompare(a.endedAt));
       byId("recordsCount").textContent = `${formatCount(visible.length)}건`;
       const empty = byId("recordsEmpty");
@@ -237,5 +260,5 @@ const PlayRecordsUI = (() => {
     };
   }
 
-  return { create, confirmClear };
+  return { create, confirmClear, formatCount, createScoreBreakdown };
 })();
