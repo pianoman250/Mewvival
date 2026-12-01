@@ -128,6 +128,61 @@
       this.elements.profilerExportCsv.addEventListener("click", () => this.export("csv"));
     }
 
+    observeLayout() {
+      if (this.layoutObserver) return;
+      const layout = () => this.layoutPanel();
+      this.touchPointer = matchMedia("(pointer: coarse)");
+      this.touchPointer.addEventListener("change", layout);
+      this.touchControls = document.getElementById("touchControls");
+      this.fpsCounter = document.getElementById("fpsCounter");
+      this.touchTargets = Array.from(this.touchControls.querySelectorAll("#stickBase, .touchBtn"));
+      this.layoutObserver = new ResizeObserver(layout);
+      for (const target of [this.fpsCounter, this.touchControls, ...this.touchTargets]) this.layoutObserver.observe(target);
+    }
+
+    layoutPanel() {
+      if (this.panel.hidden) return;
+      const margin = 12, gap = 8;
+      const width = window.innerWidth, height = window.innerHeight;
+      const fpsBottom = this.fpsCounter.getBoundingClientRect().bottom;
+      const top = Math.max(margin, fpsBottom ? fpsBottom + gap : 0);
+      const maxHeight = Math.min(720, height * .72);
+      const bounds = { left: margin, right: width - margin, top, bottom: height - margin };
+      let placement = { left: bounds.left, bottom: bounds.bottom,
+        width: Math.min(520, bounds.right - bounds.left), height: Math.min(maxHeight, bounds.bottom - bounds.top) };
+      if (this.touchPointer.matches && this.touchControls.getClientRects().length) {
+        const obstacles = this.touchTargets.map(target => target.getBoundingClientRect()).filter(rect => rect.width && rect.height)
+          .map(rect => ({ left: rect.left - gap, right: rect.right + gap, top: rect.top - gap, bottom: rect.bottom + gap }));
+        const tops = [bounds.top, ...obstacles.map(rect => rect.bottom)];
+        const bottoms = [bounds.bottom, ...obstacles.map(rect => rect.top)];
+        const lefts = [bounds.left, ...obstacles.map(rect => rect.right)];
+        placement = null;
+        // Fit between real touch targets, including controls moved in Settings.
+        for (const rawTop of tops) for (const rawBottom of bottoms) {
+          const top = Math.max(bounds.top, rawTop), bottom = Math.min(bounds.bottom, rawBottom);
+          const height = Math.min(maxHeight, bottom - top);
+          if (height < 52) continue;
+          const row = obstacles.filter(rect => rect.top < bottom && rect.bottom > bottom - height);
+          for (const rawLeft of lefts) {
+            const left = Math.max(bounds.left, rawLeft);
+            let right = bounds.right;
+            for (const rect of row) if (rect.right > left) right = Math.min(right, rect.left);
+            const width = Math.min(520, right - left);
+            if (width < 132) continue;
+            if (!placement || width * height > placement.width * placement.height ||
+                (width * height === placement.width * placement.height && left < placement.left)) {
+              placement = { left, bottom, width, height };
+            }
+          }
+        }
+      }
+      this.panel.toggleAttribute("data-no-space", !placement);
+      if (!placement) return;
+      for (const [key, value] of Object.entries({
+        left: placement.left, bottom: height - placement.bottom, width: placement.width, height: placement.height
+      })) this.panel.style.setProperty("--profiler-" + key, value + "px");
+    }
+
     setMetadataProvider(provider) {
       if (typeof provider !== "function") throw new TypeError("Metadata provider must be a function.");
       this.metadataProvider = provider;
@@ -183,6 +238,8 @@
       this.metadata = this.metadataProvider();
       this.enabled = true;
       this.panel.hidden = false;
+      this.observeLayout();
+      this.layoutPanel();
       this.panel.dataset.running = "true";
       this.elements.profilerStatus.textContent = "측정 중";
       this.elements.profilerMessage.textContent = "최근 30초 표본을 기록합니다.";

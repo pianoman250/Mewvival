@@ -18,7 +18,10 @@ const PlayRecords = (() => {
   }
 
   function isEquipment(value) {
-    return isObject(value) && isText(value.id, 128) && isText(value.name, 160) && isCount(value.level, 1);
+    return isObject(value) && isText(value.id, 128) && isText(value.name, 160) && isCount(value.level, 1) &&
+      (value.effects === undefined || (Array.isArray(value.effects) && value.effects.length <= 8 &&
+        value.effects.every(effect => Array.isArray(effect) && effect.length <= 2 && isText(effect[0], 240) &&
+          (effect.length === 1 || ["buff", "debuff", "inactive"].includes(effect[1])))));
   }
 
   function isRecord(record) {

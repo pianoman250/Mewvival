@@ -7,7 +7,7 @@ const EnemyTypes = (() => {
   const definitions = {
     normal: { name: "일반형", scale: 1, hp: 50, speed: 300, damage: 10, xp: standardXp,
       spawn: { start: 0, initial: .2, step: .2, period: 30, cap: 5 } },
-    fast: { name: "신속형", scale: .7, hp: 25, speed: 450, damage: 10, xp: standardXp.map(entry => [...entry]),
+    fast: { name: "신속형", scale: .7, hp: 25, speed: 450, damage: 5, xp: standardXp.map(entry => [...entry]),
       spawn: { start: 60, initial: .25, step: .25, period: 30, cap: 2.5 } },
     heavy: { name: "중장형", scale: 1.5, hp: 200, speed: 150, damage: 20,
       xp: [[3, 60], [5, 20], [10, 15], [20, 5]],

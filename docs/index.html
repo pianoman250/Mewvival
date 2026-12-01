@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Surmowval v0.9.3</title>
+<title>Surmowval v0.9.4</title>
 <style>
 *{box-sizing:border-box;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}input,textarea,[contenteditable="true"]{user-select:text;-webkit-user-select:text}html,body{margin:0;width:100%;height:100%;min-height:100%;overflow:hidden;background:#0f1419;color:#dce6f0;font:15px system-ui,"Malgun Gothic",sans-serif}
 canvas{display:block;width:100%;height:100%}
@@ -26,9 +26,13 @@ h1{font-size:34px;margin:0 0 8px}#subtitle{margin:0 0 20px;color:#b8c5d2;text-al
 #cards{display:flex;gap:14px;width:min(1050px,96vw);min-height:0;justify-content:center}
 #skipUpgrade{flex-shrink:0;min-width:136px;min-height:44px;margin-top:12px;padding:0 16px;background:#273544;color:#dce6f0;border:1px solid #627386;border-radius:8px;font:inherit;cursor:pointer}
 #skipUpgrade:hover,#skipUpgrade:focus-visible{background:#36485a}
-.card{display:flex;flex:1;flex-direction:column;align-items:center;justify-content:center;min-width:0;min-height:210px;max-width:330px;background:#202a35;border:2px solid #8f98a3;border-radius:9px;color:#dce6f0;padding:17px 12px;text-align:center;white-space:pre-line;word-break:keep-all;overflow-wrap:normal;line-height:1.65;font:inherit;cursor:pointer}
+.card{display:flex;flex:1;flex-direction:column;align-items:center;justify-content:safe center;min-width:0;min-height:min(210px,calc(100dvh - 137px));max-width:330px;background:#202a35;border:2px solid #8f98a3;border-radius:9px;color:#dce6f0;padding:17px 12px;text-align:center;white-space:pre-line;word-break:keep-all;overflow-wrap:anywhere;line-height:1.65;font:inherit;cursor:pointer;overflow:auto}
+.card span{flex:none;max-width:100%}
 .card:hover,.card:focus-visible{filter:brightness(1.22);transform:translateY(-3px)}
 .common{border-color:#9299a3}.uncommon{border-color:#50b77a}.rare{border-color:#438ed5}.epic{border-color:#a77ae0}.legendary{border-color:#d6a348}.weapon-card{border-color:#788999}
+.effect-buff,.statcard small.effect-buff{color:#9fdbb8}
+.effect-debuff,.statcard small.effect-debuff{color:#ffadba}
+.effect-inactive,.statcard small.effect-inactive{color:#ffd389}
 #stats{position:fixed;z-index:30;z-index:30;left:50%;top:50%;transform:translate(-50%,-50%);width:min(820px,94vw);max-height:88vh;overflow:auto;background:#1b222b;border:2px solid #6e96be;border-radius:10px;padding:22px;box-shadow:0 16px 60px #000b}
 #stats h2{text-align:center;margin:0 0 18px;font-size:30px}
 #statsHeader{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px;margin-bottom:18px}
@@ -65,6 +69,13 @@ body.modal-open #touchControls{display:none!important}
  #cards{flex-direction:row;justify-content:center;align-items:stretch;width:min(900px,96vw);max-height:calc(100dvh - 137px);gap:9px}
  .card{flex:1;justify-content:safe center;min-height:0;max-height:calc(100dvh - 137px);padding:10px 8px;font-size:clamp(12px,2.2vh,15px);line-height:1.45;overflow:auto}
  #skipUpgrade{margin-top:0}
+}
+@media(pointer:coarse) and (orientation:landscape) and (max-height:330px){
+ #overlay{gap:4px;padding-block:max(6px,env(safe-area-inset-top)) max(6px,env(safe-area-inset-bottom))}
+ #heading{font-size:20px}
+ #subtitle{margin:0}
+ #cards,.card{max-height:calc(100dvh - 103px)}
+ .card{padding:6px 5px;font-size:11.5px;line-height:1.3}
 }
 
 #portraitNotice{display:none;position:fixed;inset:0;z-index:50;background:#0f1419;color:#fff;align-items:center;justify-content:center;flex-direction:column;gap:14px;text-align:center;padding:30px;font-size:20px}
@@ -195,7 +206,7 @@ window.addEventListener("error",showStartupError,true);
 <script src="play-records-ui.js"></script>
 <script>
 "use strict";
-const VERSION="0.9.3";
+const VERSION="0.9.4";
 const MAP=7500, DT=1/60, PLAYER_SPEED=500, MAX_HP=100, TPS=60;
 const UPGRADE_INVULNERABILITY_SECONDS=1;
 const VIEW_HEIGHT=1080, MAX_FRAME_DELTA=.25;
@@ -218,9 +229,9 @@ const mapItemSprites=Object.fromEntries(Object.entries(mapItemSpriteURLs).map(([
 const WEAPONS={
 pistol:{name:"권총",damage:40,rate:2,range:200,speed:1000,count:1,spread:0,pierce:0,movement:1,mag:12,reload:1.1,upgrade:[.15,.05]},
 assault_rifle:{name:"돌격소총",damage:20,rate:5,range:300,speed:1150,count:1,spread:0,pierce:0,movement:.90,mag:30,reload:1.55,upgrade:[.10,.05]},
-sniper_rifle:{name:"저격소총",damage:145,rate:.7,range:500,speed:1750,count:1,spread:0,pierce:0,movement:.85,mag:5,reload:2.15,upgrade:[.15,.05]},
-shotgun:{name:"샷건",damage:25,rate:1.15,range:150,speed:850,count:6,spread:38,pierce:0,movement:.90,mag:6,reload:1.85,upgrade:[.10,.05]},
-minigun:{name:"미니건",damage:12,rate:12,range:250,speed:1250,count:1,spread:0,pierce:0,movement:.80,mag:100,reload:3.4,upgrade:[.05,.05]}
+sniper_rifle:{name:"저격소총",damage:145,rate:.7,range:500,speed:1750,count:1,spread:0,pierce:2,pierceLevels:[3,5],movement:.85,mag:5,reload:2.15,upgrade:[.15,.05]},
+shotgun:{name:"샷건",damage:25,rate:1.15,range:150,speed:850,count:6,spread:38,pierce:0,pierceLevels:[3,5],movement:.90,mag:6,reload:1.85,upgrade:[.10,.05]},
+minigun:{name:"미니건",damage:12,rate:12,range:250,speed:1250,count:1,spread:0,pierce:0,movement:.80,mag:100,reload:3.4,upgrade:[.05,.05],disabledParts:["barrel"]}
 };
 const UP={
 magnet:{name:"경험치 흡수 범위",desc:"흡수 범위 +10%",rarity:"common",v:.10,max:5,kind:"pct"},
@@ -248,6 +259,9 @@ const PART_NAMES={
  barrel:["강화 배럴","고급 강화 배럴","관통 배럴","고성능 관통 배럴","특수 관통 배럴"]
 };
 const BARREL_RELATIVE_SCALE=.5;
+const MAGAZINE_MOVE_PENALTY=.002,MAGAZINE_RELOAD_PENALTY=.01;
+const OPTIC_AIM_DELAY_MS=[50,75,100,150,200];
+const BARREL_SPEED_PENALTY=[.05,.10,.15,.20,.25];
 const BARREL_PIERCE={
  common:[0,0,0,0,0],
  uncommon:[0,0,0,0,0],
@@ -258,7 +272,8 @@ const BARREL_PIERCE={
 const PART_RARITIES=["common","uncommon","rare","epic","legendary"];
 const PARTS=Object.fromEntries(PART_RARITIES.flatMap((rarity,i)=>Object.keys(PART_SLOT_NAMES).map(slot=>{
  const growth=PART_GROWTH[rarity];
- const effect=slot==="barrel"?{pierce:BARREL_PIERCE[rarity]}:{absolute:growth[slot]};
+ const effect=slot==="barrel"?{pierce:BARREL_PIERCE[rarity],speedPenalty:BARREL_SPEED_PENALTY[i]}:{absolute:growth[slot]};
+ if(slot==="optic")effect.aimDelayMs=OPTIC_AIM_DELAY_MS[i];
  return [`${slot}_${rarity}`,{slot,name:PART_NAMES[slot][i],rarity,relative:growth.relative,...effect}];
 })));
 const RARITY={common:50,uncommon:30,rare:15,epic:4,legendary:1}, CATEGORY={upgrade:45,part:30,weapon_upgrade:15,weapon_change:10};
@@ -296,21 +311,22 @@ function finishPlayRecord(endReason){
  const run=playRecord;
  playRecord=null;
  try{
+  const stats=weaponStats();
   const parts=Object.fromEntries(Object.keys(PART_SLOT_NAMES).map(slot=>{
    const equipped=s.parts[slot];
-   return [slot,equipped?{...equipped,name:PARTS[equipped.id].name}:null];
+   return [slot,equipped?{...equipped,name:PARTS[equipped.id].name,effects:partEffectLines(slot,stats)}:null];
   }));
   const upgrades=Object.entries(s.stacks).map(([id,level])=>({id,name:UP[id].name,level}));
   PlayRecords.add({
    id:run.id,version:VERSION,startedAt:run.startedAt,endedAt:new Date(Math.max(Date.now(),Date.parse(run.startedAt))).toISOString(),
    survivalSeconds:Math.round(s.elapsed*TPS)/TPS,kills:s.kills,playerLevel:s.p.level,
-   weapon:{id:s.weapon,name:WEAPONS[s.weapon].name,level:s.weaponLevel},parts,upgrades,endReason,type:run.custom?"custom":"normal"
+   weapon:{id:s.weapon,name:WEAPONS[s.weapon].name,level:s.weaponLevel,effects:[[pierceLabel(stats)]]},parts,upgrades,endReason,type:run.custom?"custom":"normal"
   });
  }catch(error){
   $(endReason==="quit"?"startRecordNotice":"gameOverRecordNotice").textContent=error.message;
  }
 }
-function makeState(){return {p:{x:MAP/2,y:MAP/2,hp:100,maxHp:100,speed:500,level:1,xp:0,damageCd:0,upgradeProtectedUntil:0,regen:0,moveX:0,moveY:1,attackX:1,attackY:0,attackRelease:0},weapon:"pistol",weaponLevel:1,parts:{},ammo:12,reload:0,reloadDelay:0,cooldown:0,enemies:[],overloadStage:"normal",shots:[],gems:[],mapItems:MapItems.create(),drones:[],fields:[],particles:[],texts:[],stacks:{},choices:[],pending:0,elapsed:0,kills:0,spawnCredits:EnemyTypes.ids.map(()=>0),spawnReady:EnemyTypes.ids.map(()=>0),spawnCursor:0,empCooldown:0,uid:0,seed:Math.random()*1e9|0};}
+function makeState(){return {p:{x:MAP/2,y:MAP/2,hp:100,maxHp:100,speed:500,level:1,xp:0,damageCd:0,upgradeProtectedUntil:0,regen:0,moveX:0,moveY:1,attackX:1,attackY:0,attackRelease:0},weapon:"pistol",weaponLevel:1,parts:{},ammo:12,reload:0,reloadDelay:0,cooldown:0,aimSince:null,aimReady:false,enemies:[],overloadStage:"normal",shots:[],gems:[],mapItems:MapItems.create(),drones:[],fields:[],particles:[],texts:[],stacks:{},choices:[],pending:0,elapsed:0,kills:0,spawnCredits:EnemyTypes.ids.map(()=>0),spawnReady:EnemyTypes.ids.map(()=>0),spawnCursor:0,empCooldown:0,uid:0,seed:Math.random()*1e9|0};}
 function sound(id,bus,gap){soundEngine.play(id,bus,gap)}
 function toggleMute(){Settings.mutes.master=!Settings.mutes.master;saveSettings();applyGameSettings()}
 addEventListener('pointerdown',()=>soundEngine.unlock(),true);
@@ -322,17 +338,24 @@ function barrelDamageBonus(part){return part?part.relative[part.level-1]*BARREL_
 function barrelPierceBonus(part){return part?part.pierce[part.level-1]:0}
 function barrelDamagePercent(part){return Number((barrelDamageBonus(part)*100).toFixed(3))}
 function damageLabel(damage){return String(Number(damage.toFixed(7)))}
-function weaponStats(weapon=s.weapon,level=s.weaponLevel,barrel=equippedPart("barrel")){
- const b=WEAPONS[weapon],scope=equippedPart("optic"),magazine=equippedPart("magazine");
+function weaponStats(weapon=s.weapon,level=s.weaponLevel,previewPart){
+ const b=WEAPONS[weapon];
+ const part=slot=>b.disabledParts?.includes(slot)?null:previewPart?.slot===slot?previewPart:equippedPart(slot);
+ const scope=part("optic"),magazine=part("magazine"),barrel=part("barrel");
  const damageBeforeBarrel=b.damage*(1+level*b.upgrade[0]);
  const damage=damageBeforeBarrel*(1+barrelDamageBonus(barrel));
  const rate=b.rate*(1+level*b.upgrade[1]);
- const range=b.range+partIncrease(scope,b.range),mag=b.mag+partIncrease(magazine,b.mag,true);
- const gainsPierce=weapon==="sniper_rifle"||weapon==="shotgun";
- const pierce=b.pierce+(gainsPierce&&level>=3?1:0)+(gainsPierce&&level>=5?1:0)+barrelPierceBonus(barrel);
- return {damage,damageBeforeBarrel,rate,range,speed:b.speed*(1+(s.stacks.projectile_speed||0)*.10),count:b.count,spread:b.spread,pierce,mag,reloadTime:b.reload};
+ const rangeBonus=partIncrease(scope,b.range),magBonus=partIncrease(magazine,b.mag,true);
+ const movePenalty=magBonus*MAGAZINE_MOVE_PENALTY,reloadPenalty=magBonus*MAGAZINE_RELOAD_PENALTY;
+ const pierceLevel=b.pierceLevels?.reduce((bonus,rank)=>bonus+Number(level>=rank),0)??0;
+ const piercePart=barrelPierceBonus(barrel),pierce=b.pierce+pierceLevel+piercePart;
+ const speedPenalty=barrel?.speedPenalty??0;
+ return {damage,damageBeforeBarrel,rate,range:b.range+rangeBonus,rangeBonus,
+  speed:b.speed*(1+(s.stacks.projectile_speed||0)*.10)*(1-speedPenalty),speedPenalty,count:b.count,spread:b.spread,
+  pierce,pierceBase:b.pierce,pierceLevel,piercePart,mag:b.mag+magBonus,magBonus,movePenalty,reloadPenalty,
+  movement:PLAYER_SPEED*b.movement*(1+(s.stacks.speed||0)*.05)*Math.max(0,1-movePenalty),
+  reloadTime:b.reload*(1+reloadPenalty),aimDelayMs:scope?.aimDelayMs??0,barrel};
 }
-function movementSpeed(){let b=baseWeapon();return PLAYER_SPEED*b.movement*(1+(s.stacks.speed||0)*.05)}
 function magazineSize(){return Math.max(1,Math.round(weaponStats().mag))}
 function weightedPick(entries){let total=entries.reduce((a,x)=>a+x[1],0),r=Math.random()*total;for(let [k,w] of entries){r-=w;if(r<0)return k}return entries.at(-1)[0]}
 function upgradeChoices(){
@@ -442,11 +465,20 @@ function updatePlayer(dt){let dx=(keys.has(Settings.keys.right)||keys.has("arrow
 function updateCombat(dt){
  let ws=weaponStats(),nearest=null,best=ws.range*ws.range;
  for(let e of s.enemies){let d=d2(e,s.p);if(e.hp>0&&d<best){best=d;nearest=e}}
- if(nearest){let dx=nearest.x-s.p.x,dy=nearest.y-s.p.y,l=Math.hypot(dx,dy);if(l>0){s.p.attackX=dx/l;s.p.attackY=dy/l;}s.p.attackRelease=.5}else s.p.attackRelease=Math.max(0,s.p.attackRelease-dt);
+ if(nearest){
+  const dx=nearest.x-s.p.x,dy=nearest.y-s.p.y,l=Math.hypot(dx,dy);
+  if(l>0){s.p.attackX=dx/l;s.p.attackY=dy/l}
+  s.p.attackRelease=.5;
+  s.aimSince??=s.elapsed;
+  if(s.elapsed-s.aimSince+1e-9>=ws.aimDelayMs/1000)s.aimReady=true;
+ }else{
+  s.p.attackRelease=Math.max(0,s.p.attackRelease-dt);
+  s.aimSince=null;s.aimReady=false;
+ }
  if(s.reload>0){s.reload=Math.max(0,s.reload-dt);if(!s.reload){s.ammo=magazineSize();s.reloadDelay=.1;s.reloadFlashUntil=s.elapsed+.25;sound("reload_complete","combat")}return}
  if(s.reloadDelay>0){s.reloadDelay=Math.max(0,s.reloadDelay-dt);return}
  s.cooldown=Math.max(0,s.cooldown-dt);if(s.ammo<=0){if(Settings.autoReload)reload();return}
- if(nearest&&s.cooldown<=0){let a=Math.atan2(nearest.y-s.p.y,nearest.x-s.p.x);for(let i=0;i<ws.count;i++){let off=ws.count>1?(i/(ws.count-1)-.5)*ws.spread*Math.PI/180:0;shoot(s.p,a+off,ws.damage,ws.range,ws.speed,ws.pierce, "#f1d7a0")}s.ammo--;s.cooldown=1/ws.rate;sound(s.weapon,"combat",.025);if(s.ammo===0)sound("empty_magazine","combat");}
+ if(nearest&&s.aimReady&&s.cooldown<=0){let a=Math.atan2(nearest.y-s.p.y,nearest.x-s.p.x);for(let i=0;i<ws.count;i++){let off=ws.count>1?(i/(ws.count-1)-.5)*ws.spread*Math.PI/180:0;shoot(s.p,a+off,ws.damage,ws.range,ws.speed,ws.pierce, "#f1d7a0")}s.ammo--;s.cooldown=1/ws.rate;sound(s.weapon,"combat",.025);if(s.ammo===0)sound("empty_magazine","combat");}
 }
 function updateDrones(dt){syncDrones();s.drones.forEach((d,i)=>{let angle=s.elapsed*.8+Math.PI+i*.8,tx=s.p.x+Math.cos(angle)*52,ty=s.p.y+Math.sin(angle)*52,l=Math.hypot(tx-d.x,ty-d.y);if(l){d.x+=(tx-d.x)/l*Math.min(l,650*dt);d.y+=(ty-d.y)/l*Math.min(l,650*dt)}d.cool=Math.max(0,d.cool-dt);if(d.cool<=0){let t=s.enemies.filter(e=>e.hp>0&&d2(e,d)<350**2).sort((a,b)=>d2(a,d)-d2(b,d))[0];if(t){shoot(d,Math.atan2(t.y-d.y,t.x-d.x),10,350,800,0,"#55bf8b");d.cool=1;sound("familiar","combat",.08)}}})}
 function updateFields(dt){if(!s.stacks.emp){s.fields=[];return}let f=s.fields[0];if(!f){f={x:s.p.x,y:s.p.y,tick:0};s.fields=[f]}f.x=s.p.x;f.y=s.p.y;f.tick-=dt;if(f.tick<=0){f.tick+=.25;let hit=false;for(const e of s.enemies)if(e.hp>0&&d2(e,f)<=(180+e.radius-EnemyTypes.baseRadius)**2){hit=true;damageEnemy(e,4*s.stacks.emp)}if(hit)sound("emp","effects",.25)}}
@@ -476,7 +508,7 @@ function updateShots(dt){let alive=[];for(let b of s.shots){let dx=b.vx*dt,dy=b.
 function updateGems(dt,range=MapItems.pullRange(s.stacks.magnet)){
  let xp=0,kept=0;
  for(const gem of s.gems){
-  if(MapItems.pull(gem,s.p,dt,range))xp+=gem.xp;
+  if(MapItems.pullGem(gem,s.p,dt,range))xp+=gem.xp;
   else s.gems[kept++]=gem;
  }
  s.gems.length=kept;
@@ -527,7 +559,12 @@ function chooseUpgrade(i){
  else{s.stacks[k]=(s.stacks[k]||0)+1}
  if(k==="familiar")syncDrones();
  let oldMax=s.p.maxHp;s.p.maxHp=Math.round(100*(1+(s.stacks.vitality||0)*.10));s.p.hp=Math.min(s.p.maxHp,s.p.hp+(s.p.maxHp-oldMax));
- s.p.speed=movementSpeed();s.p.regen=(s.stacks.regeneration||0)*.1;
+ const stats=weaponStats();
+ s.p.speed=stats.movement;s.p.regen=(s.stacks.regeneration||0)*.1;
+ if(s.reload>0&&s.reloadVisualDuration>0&&s.reloadVisualDuration!==stats.reloadTime){
+  s.reload*=stats.reloadTime/s.reloadVisualDuration;
+  s.reloadVisualDuration=stats.reloadTime;
+ }
  finishUpgradeChoice();
 }
 function finishUpgradeChoice(){
@@ -648,25 +685,44 @@ function drawWorld(){
 function rangeLabel(distance,decimals=2){
  return Settings.unit==="내부 단위"?`${distance.toFixed(decimals)} 단위`:`${(distance/10).toFixed(decimals)}m`;
 }
+function penaltyPercent(penalty){return Number((penalty*100).toFixed(3))}
+function pierceBreakdown(stats){return `기본 ${stats.pierceBase} · 강화 +${stats.pierceLevel} · 배럴 +${stats.piercePart}`}
+function pierceLabel(stats){return `관통 ${stats.pierce} (${pierceBreakdown(stats)})`}
+const BARREL_INACTIVE_TEXT="비활성화 — 현재 장비에서는 배럴 효과가 적용되지 않습니다.";
+const BARREL_REACTIVATE_TEXT="다른 호환 장비로 교체하면 효과가 다시 활성화됩니다.";
+function partEffectLines(slot,stats){
+ if(slot==="optic")return [[`사거리 +${rangeLabel(stats.rangeBonus)}`,"buff"],[`최초 조준 지연 +${stats.aimDelayMs}ms`,"debuff"]];
+ if(slot==="magazine")return [
+  [`장탄수 +${stats.magBonus}발`,"buff"],
+  [`이동속도 -${penaltyPercent(stats.movePenalty)}%`,"debuff"],
+  [`재장전 시간 +${penaltyPercent(stats.reloadPenalty)}%`,"debuff"]
+ ];
+ if(!stats.barrel)return [[BARREL_INACTIVE_TEXT,"inactive"],[BARREL_REACTIVATE_TEXT,"inactive"]];
+ return [
+  [`공격력 +${barrelDamagePercent(stats.barrel)}%`,"buff"],
+  [`관통 +${stats.piercePart}`,"buff"],
+  [`투사체 속도 -${penaltyPercent(stats.speedPenalty)}%`,"debuff"]
+ ];
+}
 function renderStats(){
- const ws=weaponStats(),b=baseWeapon(),barrel=equippedPart("barrel");
- const damageDetail=barrel?`강화 공격력 ${damageLabel(ws.damageBeforeBarrel)} · 배럴 +${damageLabel(ws.damage-ws.damageBeforeBarrel)}`:`기본 ${b.damage} · 레벨당 +${b.upgrade[0]*100}%`;
+ const ws=weaponStats(),b=baseWeapon();
+ const damageDetail=ws.barrel?`강화 공격력 ${damageLabel(ws.damageBeforeBarrel)} · 배럴 +${damageLabel(ws.damage-ws.damageBeforeBarrel)}`:`기본 ${b.damage} · 레벨당 +${b.upgrade[0]*100}%`;
  const weapon=[
   ["무기",WEAPONS[s.weapon].name,`강화 Lv.${s.weaponLevel}`],
   ["공격력",damageLabel(ws.damage),damageDetail],
   ["공격 속도",`${ws.rate.toFixed(2)}/초`,`기본 ${b.rate}/초 · 레벨당 +5%`],
-  ["사거리",rangeLabel(ws.range),`기본 ${rangeLabel(b.range,1)} · 관통 ${ws.pierce}`],
+  ["사거리",rangeLabel(ws.range),`기본 ${rangeLabel(b.range,1)}`],
+  ["관통",String(ws.pierce),pierceBreakdown(ws)],
+  ["투사체 속도",damageLabel(ws.speed),`기본 ${b.speed}`],
   ["탄창",`${magazineSize()}발`,`기본 ${b.mag}발`],
-  ["재장전",`${ws.reloadTime.toFixed(2)}초`,"무기 고유 능력치"],
+  ["재장전",`${ws.reloadTime.toFixed(2)}초`,`기본 ${b.reload}초`],
   ["이동속도",String(Math.round(s.p.speed)),`무기 ${Math.round(b.movement*100)}% · 강화 Lv.${s.stacks.speed||0}`]
  ];
  const parts=Object.keys(PART_SLOT_NAMES).map(slot=>{
   const part=equippedPart(slot);
   if(!part)return [slot==="magazine"?"탄창 파츠":PART_SLOT_NAMES[slot],"미장착",""];
   const level=`${RNAME[part.rarity]} · Lv.${part.level}`;
-  if(slot==="barrel")return [part.name,level,`공격력 +${barrelDamagePercent(part)}% · 관통 +${barrelPierceBonus(part)}`];
-  const increase=partIncrease(part,slot==="optic"?b.range:b.mag,slot==="magazine");
-  return [part.name,level,slot==="optic"?`사거리 +${rangeLabel(increase)}`:`용량 +${increase}발`];
+  return [part.name,level,"",partEffectLines(slot,ws)];
  });
  const player=Object.keys(UP).filter(key=>!["familiar","emp","slow_field"].includes(key)&&(s.stacks[key]||0)>0).map(key=>{
   const item=UP[key],level=s.stacks[key];
@@ -679,7 +735,7 @@ function renderStats(){
   return [item.name,value,`${RNAME[item.rarity]} · Lv.${level}`];
  });
  const groups=[["주무기",weapon],["파츠",parts],["플레이어 업그레이드",player],["보조 장비",support]];
- $("statsBody").innerHTML=groups.map(([title,items])=>`<section class="stats-section"><h3>${title}</h3>${items.length?`<div class="stats-grid">${items.map(r=>`<div class="statcard"><span class="statname">${r[0]}</span><strong class="statvalue">${r[1]}</strong><small>${r[2]}</small></div>`).join("")}</div>`:`<div class="stats-empty">없음</div>`}</section>`).join("");
+ $("statsBody").innerHTML=groups.map(([title,items])=>`<section class="stats-section"><h3>${title}</h3>${items.length?`<div class="stats-grid">${items.map(([name,value,detail,effects=[]])=>`<div class="statcard"><span class="statname">${name}</span><strong class="statvalue">${value}</strong>${detail?`<small>${detail}</small>`:""}${effects.map(([text,kind])=>`<small class="effect-${kind}">${text}</small>`).join("")}</div>`).join("")}</div>`:`<div class="stats-empty">없음</div>`}</section>`).join("");
 }
 const OVERLOAD_HUD_LABELS={caution:"과밀 주의",danger:"과밀 위험",overload:"과밀 이벤트 발동"};
 function renderOverloadHud(){
@@ -707,7 +763,7 @@ function renderOverloadHud(){
 function renderHud(){let p=s.p;$("xpFill").style.width=`${p.xp/xpRequired(p.level)*100}%`;$("xpText").textContent=`레벨 ${p.level} · 경험치 ${Math.floor(p.xp)} / ${xpRequired(p.level)}`;$("clock").textContent=`${String(Math.floor(s.elapsed/60)).padStart(2,"0")}:${String(Math.floor(s.elapsed%60)).padStart(2,"0")}`;$("hpFill").style.width=`${p.hp/p.maxHp*100}%`;$("hpText").textContent=`체력 ${Math.ceil(p.hp)} / ${p.maxHp}`;$("weaponHud").textContent=`${WEAPONS[s.weapon].name} Lv.${s.weaponLevel} · 탄약 ${s.ammo}/${magazineSize()}${s.reload>0?" · 재장전 중":""} · 사운드 ${muted?"OFF":"ON"}`;renderOverloadHud()}
 function keyEffect(key,current,next){if(key==="regeneration")return `재생 ${current.toFixed(1)} → ${next.toFixed(1)} HP/초`;if(key==="kill_heal")return `처치 회복 ${current.toFixed(1)} → ${next.toFixed(1)} HP`;if(key==="emp")return `피해 ${current} → ${next}/틱`;if(key==="slow_field")return `감속 ${(current*100).toFixed(0)}%p → ${(next*100).toFixed(0)}%p`;if(key==="familiar")return `드론 ${current} → ${next}대`;return `효과 +${current} → +${next}`}
 function showChoices(){
- let signature=s.choices.join("|")+":"+s.pending+":"+s.weaponLevel+":"+JSON.stringify(s.stacks)+":"+JSON.stringify(s.parts)+":"+Settings.unit;
+ let signature=s.choices.join("|")+":"+s.pending+":"+s.weapon+":"+s.weaponLevel+":"+JSON.stringify(s.stacks)+":"+JSON.stringify(s.parts)+":"+Settings.unit;
  if(signature===menuSignature)return;
  menuSignature=signature;
  let cards=$("cards");cards.innerHTML="";
@@ -719,35 +775,40 @@ function showChoices(){
    const equipped=s.parts[part.slot],currentPart=equippedPart(part.slot);
    const current=currentPart?`${currentPart.name} Lv.${currentPart.level}`:"미장착";
    const nextPart={...part,level:equipped?.id===k.slice(5)?equipped.level+1:1};
-   lines.push(`${PART_SLOT_NAMES[part.slot]}: ${current} → ${part.name} Lv.${nextPart.level}`);
-   if(part.slot==="barrel"){
-    const before=weaponStats(),after=weaponStats(s.weapon,s.weaponLevel,nextPart);
+   lines.push(equipped?.id===k.slice(5)?`강화 Lv.${equipped.level} → Lv.${nextPart.level}`:`${current} → Lv.${nextPart.level}`);
+   const before=weaponStats(),after=weaponStats(s.weapon,s.weaponLevel,nextPart);
+   if(part.slot==="barrel"&&after.barrel){
     lines.push(`공격력 ${damageLabel(before.damage)} → ${damageLabel(after.damage)}`);
-    lines.push(`공격력 보너스 +${barrelDamagePercent(currentPart)}% → +${barrelDamagePercent(nextPart)}%`);
-    lines.push(`관통 보너스 +${barrelPierceBonus(currentPart)} → +${barrelPierceBonus(nextPart)}`);
-   }else{
-    const optic=part.slot==="optic",base=optic?baseWeapon().range:baseWeapon().mag;
-    const before=base+partIncrease(currentPart,base,!optic),after=base+partIncrease(nextPart,base,!optic);
-    lines.push(optic?`사거리 ${rangeLabel(before)} → ${rangeLabel(after)}`:`탄창 ${Math.round(before)}발 → ${Math.round(after)}발`);
+    lines.push(`관통 ${before.pierce} → ${after.pierce}`);
    }
+   if(part.slot==="optic")lines.push(`사거리 ${rangeLabel(before.range)} → ${rangeLabel(after.range)}`);
+   if(part.slot==="magazine")lines.push(`장탄수 ${before.mag}발 → ${after.mag}발`);
+   lines.push(...partEffectLines(part.slot,after));
   }else if(k==="weapon_upgrade"){
    const current=weaponStats(),nextLevel=s.weaponLevel+1,next=weaponStats(s.weapon,nextLevel);
    lines.push(`현재 Lv.${s.weaponLevel} → 변경 Lv.${nextLevel}`);
    lines.push(`공격력 ${damageLabel(current.damage)} → ${damageLabel(next.damage)}`);
    lines.push(`공격 속도 ${current.rate.toFixed(2)} → ${next.rate.toFixed(2)}/초`);
-   if(current.pierce!==next.pierce)lines.push(`관통 ${current.pierce} → ${next.pierce}`);
+   if(current.pierce!==next.pierce)lines.push(`관통 ${current.pierce} → ${next.pierce}`,pierceBreakdown(next));
   }else if(weaponChange){
    const weapon=k.slice(7),current=weaponStats(),next=weaponStats(weapon,1);
-   lines.push(`${WEAPONS[s.weapon].name} Lv.${s.weaponLevel} → ${WEAPONS[weapon].name} Lv.1`);
+   lines.push(`${WEAPONS[s.weapon].name} Lv.${s.weaponLevel} → Lv.1`);
    lines.push(`공격력 ${damageLabel(current.damage)} → ${damageLabel(next.damage)}`);
    lines.push(`공격 속도 ${current.rate.toFixed(2)} → ${next.rate.toFixed(2)}/초`);
    lines.push(`사거리 ${rangeLabel(current.range)} → ${rangeLabel(next.range)}`);
    lines.push(`탄창 ${current.mag}발 → ${next.mag}발`);
-   if(current.pierce!==next.pierce)lines.push(`관통 ${current.pierce} → ${next.pierce}`);
+   lines.push(`관통 ${current.pierce} → ${next.pierce}`,pierceBreakdown(next));
+   if(current.barrel&&!next.barrel)lines.push([BARREL_INACTIVE_TEXT,"inactive"]);
+   if(!current.barrel&&next.barrel)lines.push(["장착한 배럴 효과 활성화","buff"]);
   }
   let b=document.createElement("button");b.className=`card ${rarity||"weapon-card"}`;
   const rank=rarity?`${RNAME[rarity]}${part?` · ${PART_SLOT_NAMES[part.slot]} 파츠`:" · 플레이어 업그레이드"}`:weaponChange?"주무기 교체":"주무기 강화";
-  b.innerText=`${i+1}. ${name}\n${rank}\n${lines.join("\n")}`;
+  for(const line of [`${i+1}. ${name}`,rank,...lines]){
+   const [text,kind]=Array.isArray(line)?line:[line];
+   const label=document.createElement("span");label.textContent=text;
+   if(kind)label.className="effect-"+kind;
+   b.append(label);
+  }
   b.onclick=()=>chooseUpgrade(i);cards.appendChild(b);
  });
  $("overlay").hidden=false;$("heading").textContent="레벨 업!";
@@ -836,6 +897,7 @@ function resize(){
  const scale=Math.min(factor*Settings.resolution/100,4096/Math.max(vw,vh));
  const w=Math.max(1,Math.round(vw*scale)),hgt=Math.max(1,Math.round(vh*scale));
  if(canvas.width!==w||canvas.height!==hgt){canvas.width=w;canvas.height=hgt}ctx.imageSmoothingEnabled=Settings.smoothing;window.updateResolutionLabel?.();
+ profiler.layoutPanel();
 }
 window.updateResolutionLabel=()=>{const el=$("actualResolution");if(el)el.textContent=`실제 ${canvas.width} × ${canvas.height}`};
 addEventListener("resize",resize);
@@ -879,7 +941,7 @@ $("resumePause").onclick=()=>{paused=false;autoPaused=false;keys.clear();acc=0;l
 let stickPointer=null,stickVector={x:0,y:0};
 const stickBase=$("stickBase"),stickKnob=$("stickKnob");
 function moveStick(e){let r=stickBase.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2,dx=e.clientX-cx,dy=e.clientY-cy,max=r.width*.34,len=Math.hypot(dx,dy),k=len>max?max/len:1;stickVector={x:dx*k/max,y:dy*k/max};stickKnob.style.transform=`translate(${stickVector.x*max}px,${stickVector.y*max}px)`}
-$("touchControls").addEventListener("pointerdown",e=>{if(settingsOpen||Settings.stickMode!=="터치 위치 기반"||e.target.closest("button")||e.target.closest("#stickBase")||e.clientX>innerWidth*.55)return;stickBase.style.left=e.clientX-stickBase.offsetWidth/2+"px";stickBase.style.top=e.clientY-stickBase.offsetHeight/2+"px";stickPointer=e.pointerId;stickBase.setPointerCapture(e.pointerId);moveStick(e)});
+$("touchControls").addEventListener("pointerdown",e=>{if(settingsOpen||Settings.stickMode!=="터치 위치 기반"||e.target.closest("button")||e.target.closest("#stickBase")||e.clientX>innerWidth*.55)return;stickBase.style.left=e.clientX-stickBase.offsetWidth/2+"px";stickBase.style.top=e.clientY-stickBase.offsetHeight/2+"px";stickPointer=e.pointerId;stickBase.setPointerCapture(e.pointerId);moveStick(e);profiler.layoutPanel()});
 stickBase.addEventListener("pointerdown",e=>{if(settingsOpen)return;stickPointer=e.pointerId;stickBase.setPointerCapture(stickPointer);moveStick(e)});
 stickBase.addEventListener("pointermove",e=>{if(e.pointerId===stickPointer)moveStick(e)});
 function resetStick(){stickPointer=null;stickVector={x:0,y:0};stickKnob.style.transform="translate(0,0)"}

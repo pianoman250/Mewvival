@@ -93,7 +93,7 @@ const Defaults=Object.fromEntries(SettingRows.filter(r=>r[2]!=='action').map(r=>
 const cloneSettings=x=>JSON.parse(JSON.stringify(x));
 const Settings=cloneSettings(Defaults);
 const SETTINGS_STORAGE_KEY='surmowval.settings';
-const SETTINGS_SCHEMA_VERSION=2;
+const SETTINGS_SCHEMA_VERSION=3;
 const TOUCH_LAYOUT_IDS=['touchReload','touchStats','touchPause','touchMute'];
 
 function loadSettings(){
@@ -116,6 +116,7 @@ function loadSettings(){
      ((saved.spawnInitial===.1&&saved.spawnRateLimit===10)||(saved.spawnInitial===1&&saved.spawnRateLimit===20))){
    Settings.spawnInitial=Defaults.spawnInitial;
   }
+  if((saved.schemaVersion??0)<3&&saved.fastDamage===10)Settings.fastDamage=Defaults.fastDamage;
   Settings.developerUnlocked=saved.developerUnlocked===true;
   for(const key of Object.keys(Defaults.mutes)){
    if(typeof saved.mutes?.[key]==='boolean')Settings.mutes[key]=saved.mutes[key];

@@ -9,6 +9,7 @@ const MapItems = (() => {
   const SPAWN_ATTEMPTS = 96;
   const PICKUP_DISTANCE = 20;
   const PULL_SPEED = 1000;
+  const MAGNET_PULL_SPEED = 10000;
   const BASE_PULL_RANGE = 150;
 
   function nextDelay(config, random) {
@@ -42,16 +43,22 @@ const MapItems = (() => {
     return BASE_PULL_RANGE * (1 + level * .10);
   }
 
-  function pull(item, player, dt, range) {
+  function pull(item, player, dt, range, magnet = false) {
     const dx = player.x - item.x, dy = player.y - item.y;
     const distance = Math.hypot(dx, dy);
     if (distance < range) item.attract = true;
     if (item.attract && distance > 0) {
-      const fraction = Math.min(1, PULL_SPEED * dt / distance);
+      const speed = magnet ? MAGNET_PULL_SPEED : PULL_SPEED;
+      const fraction = Math.min(1, speed * dt / distance);
       item.x += dx * fraction;
       item.y += dy * fraction;
+      if (magnet && fraction === 1) return true;
     }
     return distance < PICKUP_DISTANCE;
+  }
+
+  function pullGem(gem, player, dt, range) {
+    return pull(gem, player, dt, range, gem.magnetPull === true);
   }
 
   function update(state, player, gems, getView, mapSize, elapsed, dt, range, random = Math.random) {
@@ -67,7 +74,10 @@ const MapItems = (() => {
             continue;
           }
         } else {
-          for (const gem of gems) gem.attract = true;
+          for (const gem of gems) {
+            gem.attract = true;
+            gem.magnetPull = true;
+          }
           continue;
         }
       }
@@ -147,5 +157,5 @@ const MapItems = (() => {
     }
   }
 
-  return { create, update, draw, pullRange, pull };
+  return { create, update, draw, pullRange, pullGem };
 })();

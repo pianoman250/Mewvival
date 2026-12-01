@@ -25,8 +25,10 @@ const PlayRecordsUI = (() => {
     return node;
   }
 
-  function addDetail(list, label, value) {
-    list.append(element("dt", label), element("dd", value));
+  function addDetail(list, label, value, effects = []) {
+    const detail = element("dd", value);
+    for (const [text, kind] of effects) detail.append(element("small", text, kind ? "effect-"+kind : undefined));
+    list.append(element("dt", label), detail);
   }
 
   function confirmClear(report) {
@@ -80,8 +82,11 @@ const PlayRecordsUI = (() => {
         const content = element("div", undefined, "record-detail");
         const equipment = element("dl");
         addDetail(equipment, "종료 일시", formatDate(record.endedAt));
-        addDetail(equipment, "주무기", formatEquipment(record.weapon));
-        for (const [slot, label] of Object.entries(slotName)) addDetail(equipment, label, formatEquipment(record.parts[slot]));
+        addDetail(equipment, "주무기", formatEquipment(record.weapon), record.weapon.effects);
+        for (const [slot, label] of Object.entries(slotName)) {
+          const part = record.parts[slot];
+          addDetail(equipment, label, formatEquipment(part), part?.effects);
+        }
         content.append(equipment, element("h4", "획득 업그레이드"));
         if (record.upgrades.length) {
           const upgrades = element("ul");
