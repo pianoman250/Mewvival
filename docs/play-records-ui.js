@@ -4,7 +4,6 @@ const PlayRecordsUI = (() => {
   const pageSize = 40;
   const typeName = { normal: "일반", custom: "커스텀" };
   const reasonName = { game_over: "게임 오버", quit: "게임 포기" };
-  const slotName = { optic: "조준경", magazine: "탄창", barrel: "배럴" };
   const dateFormat = new Intl.DateTimeFormat("ko-KR", { dateStyle: "medium", timeStyle: "medium" });
   const byId = id => document.getElementById(id);
   const formatCount = value => value.toLocaleString("ko-KR");
@@ -83,9 +82,11 @@ const PlayRecordsUI = (() => {
         const equipment = element("dl");
         addDetail(equipment, "종료 일시", formatDate(record.endedAt));
         addDetail(equipment, "주무기", formatEquipment(record.weapon), record.weapon.effects);
-        for (const [slot, label] of Object.entries(slotName)) {
+        for (const [slot, label] of Object.entries(PART_SLOT_NAMES)) {
+          if (!Object.hasOwn(record.parts, slot)) continue;
           const part = record.parts[slot];
-          addDetail(equipment, label, formatEquipment(part), part?.effects);
+          const rarity = part?.rarity ? ` · ${RNAME[part.rarity]}` : "";
+          addDetail(equipment, label, formatEquipment(part) + rarity, part?.effects);
         }
         content.append(equipment, element("h4", "획득 업그레이드"));
         if (record.upgrades.length) {

@@ -4,6 +4,7 @@ const PlayRecords = (() => {
   const storageKey = "surmowval.playRecords";
   const schemaVersion = 1;
   const slots = ["optic", "magazine", "barrel"];
+  const optionalSlots = ["stock", "frame"];
   const recordTypes = ["normal", "custom"];
   const endReasons = ["game_over", "quit"];
 
@@ -19,6 +20,8 @@ const PlayRecords = (() => {
 
   function isEquipment(value) {
     return isObject(value) && isText(value.id, 128) && isText(value.name, 160) && isCount(value.level, 1) &&
+      (value.rarity === undefined || ["common", "uncommon", "rare", "epic", "legendary"].includes(value.rarity)) &&
+      (value.active === undefined || typeof value.active === "boolean") &&
       (value.effects === undefined || (Array.isArray(value.effects) && value.effects.length <= 8 &&
         value.effects.every(effect => Array.isArray(effect) && effect.length <= 2 && isText(effect[0], 240) &&
           (effect.length === 1 || ["buff", "debuff", "inactive"].includes(effect[1])))));
@@ -32,6 +35,7 @@ const PlayRecords = (() => {
       isCount(record.kills, 0) && isCount(record.playerLevel, 1) &&
       isEquipment(record.weapon) && isObject(record.parts) &&
       slots.every(slot => record.parts[slot] === null || isEquipment(record.parts[slot])) &&
+      optionalSlots.every(slot => record.parts[slot] == null || isEquipment(record.parts[slot])) &&
       Array.isArray(record.upgrades) && record.upgrades.every(isEquipment) &&
       new Set(record.upgrades.map(upgrade => upgrade.id)).size === record.upgrades.length &&
       recordTypes.includes(record.type) && endReasons.includes(record.endReason);

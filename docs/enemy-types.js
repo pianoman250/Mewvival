@@ -11,7 +11,7 @@ const EnemyTypes = (() => {
       spawn: { start: 60, initial: .25, step: .25, period: 30, cap: 2.5 } },
     heavy: { name: "중장형", scale: 1.5, hp: 200, speed: 150, damage: 20,
       xp: [[3, 60], [5, 20], [10, 15], [20, 5]],
-      spawn: { start: 120, initial: .5, step: .25, period: 30, cap: 2 } }
+      spawn: { start: 120, initial: .25, step: .1, period: 30, cap: 1 } }
   };
   const ids = Object.keys(definitions);
   for (const type of Object.values(definitions)) {
