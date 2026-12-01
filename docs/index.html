@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Surmowval v0.9.5</title>
+<title>Surmowval v0.10.0</title>
 <style>
 *{box-sizing:border-box;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}input,textarea,[contenteditable="true"]{user-select:text;-webkit-user-select:text}html,body{margin:0;width:100%;height:100%;min-height:100%;overflow:hidden;background:#0f1419;color:#dce6f0;font:15px system-ui,"Malgun Gothic",sans-serif}
 canvas{display:block;width:100%;height:100%}
@@ -26,9 +26,34 @@ h1{font-size:34px;margin:0 0 8px}#subtitle{margin:0 0 20px;color:#b8c5d2;text-al
 #cards{display:flex;gap:14px;width:min(1050px,96vw);min-height:0;justify-content:center}
 #skipUpgrade{flex-shrink:0;min-width:136px;min-height:44px;margin-top:12px;padding:0 16px;background:#273544;color:#dce6f0;border:1px solid #627386;border-radius:8px;font:inherit;cursor:pointer}
 #skipUpgrade:hover,#skipUpgrade:focus-visible{background:#36485a}
-.card{display:flex;flex:1;flex-direction:column;align-items:center;justify-content:safe center;min-width:0;min-height:min(210px,calc(100dvh - 137px));max-width:330px;background:#202a35;border:2px solid #8f98a3;border-radius:9px;color:#dce6f0;padding:17px 12px;text-align:center;white-space:pre-line;word-break:keep-all;overflow-wrap:anywhere;line-height:1.65;font:inherit;cursor:pointer;overflow:auto}
-.card span{flex:none;max-width:100%}
-.card:hover,.card:focus-visible{filter:brightness(1.22);transform:translateY(-3px)}
+.card{display:grid;grid-template-rows:minmax(0,1fr) auto;flex:1;min-width:0;min-height:0;max-width:330px;background:#202a35;border:2px solid #8f98a3;border-radius:9px;color:#dce6f0;overflow:hidden}
+.upgrade-pick,.upgrade-info{border:0;color:inherit;font:inherit;cursor:pointer;text-align:left;-webkit-tap-highlight-color:transparent}
+.upgrade-pick{display:flex;flex-direction:column;align-items:flex-start;gap:6px;min-width:0;min-height:0;padding:14px 16px;background:transparent;overflow:auto;overscroll-behavior:contain;overflow-wrap:anywhere;word-break:keep-all}
+.upgrade-pick:hover,.upgrade-pick:focus-visible{background:#2a3746}
+.upgrade-pick:focus-visible,.upgrade-info:focus-visible{outline:2px solid #9acbff;outline-offset:-3px}
+.upgrade-category,.upgrade-levels{font-size:12px;color:#b8c7d6}
+.upgrade-name{font-size:clamp(16px,2.2vw,21px);line-height:1.2}
+.upgrade-effects,.upgrade-detail-effects{padding:0;margin:0;list-style:none;line-height:1.35}
+.upgrade-effects{display:grid;gap:3px;font-size:14px}
+.upgrade-info{min-height:44px;padding:6px 16px;border-top:1px solid #405264;background:#26394d;color:#dce6f0;font-size:13px;font-weight:650}
+.upgrade-info:hover,.upgrade-info[aria-expanded=true]{background:#334b65}
+#upgradeDetail{position:fixed;z-index:46;display:grid;grid-template-rows:auto minmax(0,1fr);width:min(440px,calc(100vw - 24px));max-height:calc(100dvh - 24px);border:1px solid #6e96be;border-radius:12px;background:#182431;color:#e1eaf4;box-shadow:0 14px 44px #000b;overflow:hidden}
+#upgradeDetail[hidden]{display:none}
+.upgrade-detail-header{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 12px;background:#233446;border-bottom:1px solid #405264}
+.upgrade-detail-header h2{margin:0;font-size:18px;overflow-wrap:anywhere}
+#closeUpgradeDetail{min-width:56px;min-height:44px}
+#upgradeDetailContent{padding:12px;min-height:0;overflow:auto;overscroll-behavior:contain;touch-action:pan-y}
+.upgrade-detail-context{margin:0 0 8px;color:#b8c7d6;font-size:13px}
+.upgrade-compare{width:100%;border-collapse:collapse;table-layout:fixed;font-size:13px;font-variant-numeric:tabular-nums}
+.upgrade-compare th,.upgrade-compare td{padding:5px 6px;border-bottom:1px solid #344656;overflow-wrap:anywhere}
+.upgrade-compare th:first-child{width:38%;text-align:left}
+.upgrade-compare th:not(:first-child),.upgrade-compare td{text-align:right}
+.upgrade-compare thead{background:#26394d}
+.upgrade-compare tbody th{font-weight:500}
+.upgrade-compare td.effect-buff,.upgrade-compare td.effect-debuff{font-weight:700}
+#upgradeDetailContent h3{margin:12px 0 4px;font-size:14px}
+.upgrade-detail-effects{font-size:13px;overflow-wrap:anywhere}
+.upgrade-detail-effects li+li{margin-top:3px}
 .common{border-color:#9299a3}.uncommon{border-color:#50b77a}.rare{border-color:#438ed5}.epic{border-color:#a77ae0}.legendary{border-color:#d6a348}.weapon-card{border-color:#788999}
 .effect-buff,.statcard small.effect-buff{color:#9fdbb8}
 .effect-debuff,.statcard small.effect-debuff{color:#ffadba}
@@ -50,7 +75,7 @@ h1{font-size:34px;margin:0 0 8px}#subtitle{margin:0 0 20px;color:#b8c5d2;text-al
 #pause[hidden]{display:none}
 #pauseTitle{margin:0;font-size:clamp(22px,6vh,34px)}
 #pauseHelp{margin:4px 0 14px}
-@media(max-width:650px){#cards{flex-direction:column;justify-content:flex-start;align-items:center;overflow:auto}.card{flex:none;width:100%;min-height:100px}.statrow{grid-template-columns:1fr 1fr}.statrow span:last-child{grid-column:1/-1}}
+@media(max-width:650px){#cards{flex-direction:column;justify-content:flex-start;align-items:center;overflow:auto}.card{flex:none;width:100%;min-height:128px}.statrow{grid-template-columns:1fr 1fr}.statrow span:last-child{grid-column:1/-1}}
 #touchControls{display:none;position:fixed;inset:0;pointer-events:auto;z-index:15;touch-action:none}
 #stickBase{position:absolute;left:28px;bottom:28px;width:132px;height:132px;border-radius:50%;background:#71869a44;border:2px solid #a9c1d866;pointer-events:auto;touch-action:none}
 #stickKnob{position:absolute;left:39px;top:39px;width:50px;height:50px;border-radius:50%;background:#b8d2eb99;border:2px solid #d9eafa}
@@ -61,21 +86,23 @@ body.modal-open #touchControls{display:none!important}
 #startupError{position:fixed;inset:0;z-index:60;background:#0f1419;padding:24px;text-align:center;align-content:center}
 #startupError p{max-width:38em;margin:12px auto;line-height:1.55}
 #overlay{height:100vh;height:100dvh;padding:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));overflow:auto;overscroll-behavior:contain}
-#cards{max-height:calc(100dvh - 170px)}
+#cards{height:min(270px,calc(100dvh - 150px))}
 @media(pointer:coarse) and (orientation:landscape){
  #overlay{justify-content:center;gap:8px}
  #heading{font-size:clamp(22px,4.2vh,34px);margin:0}
  #subtitle{font-size:clamp(12px,2.1vh,15px);margin:0 0 4px}
- #cards{flex-direction:row;justify-content:center;align-items:stretch;width:min(900px,96vw);max-height:calc(100dvh - 137px);gap:9px}
- .card{flex:1;justify-content:safe center;min-height:0;max-height:calc(100dvh - 137px);padding:10px 8px;font-size:clamp(12px,2.2vh,15px);line-height:1.45;overflow:auto}
+ #cards{flex-direction:row;justify-content:center;align-items:stretch;width:min(900px,96vw);height:min(240px,calc(100dvh - 118px));gap:9px}
+ .card{flex:1;min-height:0}
+ .upgrade-pick{padding:8px;gap:4px}
+ .upgrade-info{padding-inline:8px}
  #skipUpgrade{margin-top:0}
 }
 @media(pointer:coarse) and (orientation:landscape) and (max-height:330px){
  #overlay{gap:4px;padding-block:max(6px,env(safe-area-inset-top)) max(6px,env(safe-area-inset-bottom))}
  #heading{font-size:20px}
  #subtitle{margin:0}
- #cards,.card{max-height:calc(100dvh - 103px)}
- .card{padding:6px 5px;font-size:11.5px;line-height:1.3}
+ #cards{height:calc(100dvh - 101px)}
+ .upgrade-pick{padding:6px 7px;gap:3px}
 }
 
 #portraitNotice{display:none;position:fixed;inset:0;z-index:50;background:#0f1419;color:#fff;align-items:center;justify-content:center;flex-direction:column;gap:14px;text-align:center;padding:30px;font-size:20px}
@@ -92,6 +119,10 @@ body.modal-open #touchControls{display:none!important}
 <div id="hint">WASD / 방향키 이동 · R 재장전 · TAB 플레이어 스탯 · ESC 일시정지 · M 음소거 전환 · F2 FPS</div>
 <div id="touchControls"><div id="stickBase"><div id="stickKnob"></div></div><div id="touchButtons"><button class="touchBtn" id="touchReload">장전</button><button class="touchBtn" id="touchStats">스탯</button><button class="touchBtn" id="touchPause">정지</button><button class="touchBtn" id="touchMute">음소거</button></div></div><div id="portraitNotice"><div>Surmowval은 가로 화면만 지원합니다.<br>기기를 가로로 돌려주세요.</div><button class="ui-button" id="portraitSettings" type="button" disabled>환경설정</button></div>
 <div id="overlay" hidden><h1 id="heading"></h1><p id="subtitle"></p><p class="record-save-notice" id="gameOverRecordNotice" role="status"></p><div id="cards"></div><button id="skipUpgrade" type="button" hidden>선택 안 함</button><button id="resume" hidden>계속하기</button><button id="restartGame" hidden>다시 시작</button></div>
+<section id="upgradeDetail" role="dialog" aria-labelledby="upgradeDetailTitle" hidden>
+ <header class="upgrade-detail-header"><h2 id="upgradeDetailTitle"></h2><button class="ui-button" id="closeUpgradeDetail" type="button">닫기</button></header>
+ <div id="upgradeDetailContent" tabindex="0"></div>
+</section>
 <div id="stats" hidden><header id="statsHeader"><h2>플레이어 스탯</h2><button id="closeStats" type="button">닫기</button></header><div id="statsBody"></div><p style="text-align:right;color:#aab7c4">TAB: 닫기</p></div>
 <div id="pause" hidden>
  <h1 id="pauseTitle">일시정지</h1>
@@ -204,9 +235,10 @@ window.addEventListener("error",showStartupError,true);
 <script src="map-items.js"></script>
 <script src="play-records.js"></script>
 <script src="play-records-ui.js"></script>
+<script src="upgrade-ui.js"></script>
 <script>
 "use strict";
-const VERSION="0.9.5";
+const VERSION="0.10.0";
 const MAP=7500, DT=1/60, PLAYER_SPEED=500, MAX_HP=100, TPS=60;
 const UPGRADE_INVULNERABILITY_SECONDS=1;
 const VIEW_HEIGHT=1080, MAX_FRAME_DELTA=.25;
@@ -357,7 +389,7 @@ function weaponSupportsPart(weapon,slot){return !WEAPONS[weapon].disabledParts?.
 function barrelDamageBonus(part){return part?part.relative[part.level-1]*BARREL_RELATIVE_SCALE:0}
 function barrelPierceBonus(part){return part?part.pierce[part.level-1]:0}
 function damageLabel(damage){return String(Number(damage.toFixed(7)))}
-function weaponStats(weapon=s.weapon,level=s.weaponLevel,previewPart){
+function weaponStats(weapon=s.weapon,level=s.weaponLevel,previewPart,stacks=s.stacks){
  const b=WEAPONS[weapon];
  const part=slot=>weaponSupportsPart(weapon,slot)?previewPart?.slot===slot?previewPart:equippedPart(slot):null;
  const scope=part("optic"),magazine=part("magazine"),barrel=part("barrel");
@@ -373,13 +405,14 @@ function weaponStats(weapon=s.weapon,level=s.weaponLevel,previewPart){
  const piercePart=barrelPierceBonus(barrel),pierce=b.pierce+pierceLevel+piercePart;
  const speedPenalty=barrel?.speedPenalty??0;
  return {weapon,damage,damageBeforeBarrel,rate,range:b.range+rangeBonus,rangeBonus,
-  speed:b.speed*(1+(s.stacks.projectile_speed||0)*.10)*(1-speedPenalty),speedPenalty,count:b.count,spread:b.spread,
+  speed:b.speed*(1+(stacks.projectile_speed||0)*.10)*(1-speedPenalty),speedPenalty,count:b.count,spread:b.spread,
   pierce,pierceBase:b.pierce,pierceLevel,piercePart,mag:b.mag+magBonus,magBonus,movePenalty,reloadPenalty,
-  movement:PLAYER_SPEED*b.movement*(1+(s.stacks.speed||0)*.05)*Math.max(0,1-movePenalty)*(1-stockMovePenalty)*(1+frameMoveBonus),
+  movement:PLAYER_SPEED*b.movement*(1+(stacks.speed||0)*.05)*Math.max(0,1-movePenalty)*(1-stockMovePenalty)*(1+frameMoveBonus),
   reloadTime:b.reload*(1+reloadPenalty),aimDelayMs:scope?.aimDelayMs??0,barrel,
   stockRateBonus,stockMovePenalty,frameMoveBonus,frameRatePenalty};
 }
 function magazineSize(){return Math.max(1,Math.round(weaponStats().mag))}
+function playerMaxHp(level=s.stacks.vitality||0){return Math.round(MAX_HP*(1+level*UP.vitality.v))}
 function weightedPick(entries){let total=entries.reduce((a,x)=>a+x[1],0),r=Math.random()*total;for(let [k,w] of entries){r-=w;if(r<0)return k}return entries.at(-1)[0]}
 function upgradeChoices(){
  if(s.choices.length||!s.pending)return;
@@ -582,7 +615,7 @@ function chooseUpgrade(i){
  else if(k.startsWith("part:")){const id=k.slice(5),part=PARTS[id],equipped=s.parts[part.slot];s.parts[part.slot]=equipped?.id===id?{id,level:equipped.level+1}:{id,level:1};s.ammo=Math.min(s.ammo,magazineSize())}
  else{s.stacks[k]=(s.stacks[k]||0)+1}
  if(k==="familiar")syncDrones();
- let oldMax=s.p.maxHp;s.p.maxHp=Math.round(100*(1+(s.stacks.vitality||0)*.10));s.p.hp=Math.min(s.p.maxHp,s.p.hp+(s.p.maxHp-oldMax));
+ let oldMax=s.p.maxHp;s.p.maxHp=playerMaxHp();s.p.hp=Math.min(s.p.maxHp,s.p.hp+(s.p.maxHp-oldMax));
  const stats=weaponStats();
  if(oldRate&&oldRate!==stats.rate)s.cooldown*=oldRate/stats.rate;
  s.p.speed=stats.movement;s.p.regen=(s.stacks.regeneration||0)*.1;
@@ -593,6 +626,7 @@ function chooseUpgrade(i){
  finishUpgradeChoice();
 }
 function finishUpgradeChoice(){
+ UpgradeUI.close();
  s.pending=Math.max(0,s.pending-1);
  s.choices=[];
  if(s.pending){
@@ -797,75 +831,18 @@ function renderOverloadHud(){
  meter.value=count;
 }
 function renderHud(){let p=s.p;$("xpFill").style.width=`${p.xp/xpRequired(p.level)*100}%`;$("xpText").textContent=`레벨 ${p.level} · 경험치 ${Math.floor(p.xp)} / ${xpRequired(p.level)}`;$("clock").textContent=`${String(Math.floor(s.elapsed/60)).padStart(2,"0")}:${String(Math.floor(s.elapsed%60)).padStart(2,"0")}`;$("hpFill").style.width=`${p.hp/p.maxHp*100}%`;$("hpText").textContent=`체력 ${Math.ceil(p.hp)} / ${p.maxHp}`;$("weaponHud").textContent=`${WEAPONS[s.weapon].name} Lv.${s.weaponLevel} · 탄약 ${s.ammo}/${magazineSize()}${s.reload>0?" · 재장전 중":""} · 사운드 ${muted?"OFF":"ON"}`;renderOverloadHud()}
-function keyEffect(key,current,next){if(key==="regeneration")return `재생 ${current.toFixed(1)} → ${next.toFixed(1)} HP/초`;if(key==="kill_heal")return `처치 회복 ${current.toFixed(1)} → ${next.toFixed(1)} HP`;if(key==="emp")return `피해 ${current} → ${next}/틱`;if(key==="slow_field")return `감속 ${(current*100).toFixed(0)}%p → ${(next*100).toFixed(0)}%p`;if(key==="familiar")return `드론 ${current} → ${next}대`;return `효과 +${current} → +${next}`}
 function showChoices(){
  let signature=s.choices.join("|")+":"+s.pending+":"+s.weapon+":"+s.weaponLevel+":"+JSON.stringify(s.stacks)+":"+JSON.stringify(s.parts)+":"+Settings.unit;
  if(signature===menuSignature)return;
  menuSignature=signature;
- let cards=$("cards");cards.innerHTML="";
- s.choices.forEach((k,i)=>{
-  const u=UP[k],part=k.startsWith("part:")?PARTS[k.slice(5)]:null,weaponChange=k.startsWith("weapon:"),rarity=u?.rarity||part?.rarity||null;
-  let name=u?.name||part?.name||(k==="weapon_upgrade"?"주무기 강화":weaponChange?`주무기 교체: ${WEAPONS[k.slice(7)].name}`:k),lines=[];
-  if(u){const level=s.stacks[k]||0,next=level+1,currentEffect=level*u.v,nextEffect=next*u.v;lines.push(`현재 Lv.${level} → 변경 Lv.${next}`);lines.push(u.kind==="pct"?`효과 ${(currentEffect*100).toFixed(0)}% → ${(nextEffect*100).toFixed(0)}%`:keyEffect(k,currentEffect,nextEffect));}
-  else if(part){
-   const equipped=s.parts[part.slot],currentPart=equippedPart(part.slot);
-   const current=currentPart?`${currentPart.name} Lv.${currentPart.level}`:"미장착";
-   const nextPart={...part,level:equipped?.id===k.slice(5)?equipped.level+1:1};
-   lines.push(equipped?.id===k.slice(5)?`강화 Lv.${equipped.level} → Lv.${nextPart.level}`:`${current} → Lv.${nextPart.level}`);
-   const before=weaponStats(),after=weaponStats(s.weapon,s.weaponLevel,nextPart);
-   if(part.slot==="barrel"&&after.barrel){
-    lines.push(`공격력 ${damageLabel(before.damage)} → ${damageLabel(after.damage)}`);
-    lines.push(`관통 ${before.pierce} → ${after.pierce}`);
-   }
-   if(part.slot==="optic")lines.push(`사거리 ${rangeLabel(before.range)} → ${rangeLabel(after.range)}`);
-   if(part.slot==="magazine")lines.push(`장탄수 ${before.mag}발 → ${after.mag}발`);
-   if((part.slot==="stock"||part.slot==="frame")&&weaponSupportsPart(s.weapon,part.slot)){
-    lines.push(`공격속도 ${before.rate.toFixed(2)} → ${after.rate.toFixed(2)}/초`);
-    lines.push(`이동속도 ${movementLabel(before.movement)} → ${movementLabel(after.movement)}`);
-   }
-   lines.push(...partEffectLines(part.slot,after));
-  }else if(k==="weapon_upgrade"){
-   const current=weaponStats(),nextLevel=s.weaponLevel+1,next=weaponStats(s.weapon,nextLevel);
-   lines.push(`현재 Lv.${s.weaponLevel} → 변경 Lv.${nextLevel}`);
-   lines.push(`공격력 ${damageLabel(current.damage)} → ${damageLabel(next.damage)}`);
-   lines.push(`공격 속도 ${current.rate.toFixed(2)} → ${next.rate.toFixed(2)}/초`);
-   if(current.pierce!==next.pierce)lines.push(`관통 ${current.pierce} → ${next.pierce}`,pierceBreakdown(next));
-  }else if(weaponChange){
-   const weapon=k.slice(7),current=weaponStats(),next=weaponStats(weapon,1);
-   lines.push(`${WEAPONS[s.weapon].name} Lv.${s.weaponLevel} → Lv.1`);
-   const disabled=[],enabled=[];
-   for(const slot of Object.keys(PART_SLOT_NAMES)){
-    if(!s.parts[slot])continue;
-    const before=weaponSupportsPart(s.weapon,slot),after=weaponSupportsPart(weapon,slot);
-    if(before&&!after)disabled.push(PART_SLOT_NAMES[slot]);
-    if(!before&&after)enabled.push(PART_SLOT_NAMES[slot]);
-   }
-   if(disabled.length)lines.push([`${disabled.join(" · ")} 비활성화`,"inactive"]);
-   if(enabled.length)lines.push([`${enabled.join(" · ")} 효과 활성화`,"buff"]);
-   lines.push(`공격력 ${damageLabel(current.damage)} → ${damageLabel(next.damage)}`);
-   lines.push(`공격 속도 ${current.rate.toFixed(2)} → ${next.rate.toFixed(2)}/초`);
-   lines.push(`이동속도 ${movementLabel(current.movement)} → ${movementLabel(next.movement)}`);
-   lines.push(`사거리 ${rangeLabel(current.range)} → ${rangeLabel(next.range)}`);
-   lines.push(`탄창 ${current.mag}발 → ${next.mag}발`);
-   lines.push(`관통 ${current.pierce} → ${next.pierce}`,pierceBreakdown(next));
-  }
-  let b=document.createElement("button");b.className=`card ${rarity||"weapon-card"}`;
-  const rank=rarity?`${RNAME[rarity]}${part?` · ${PART_SLOT_NAMES[part.slot]} 파츠`:" · 플레이어 업그레이드"}`:weaponChange?"주무기 교체":"주무기 강화";
-  for(const line of [`${i+1}. ${name}`,rank,...lines]){
-   const [text,kind]=Array.isArray(line)?line:[line];
-   const label=document.createElement("span");label.textContent=text;
-   if(kind)label.className="effect-"+kind;
-   b.append(label);
-  }
-  b.onclick=()=>chooseUpgrade(i);cards.appendChild(b);
- });
+ UpgradeUI.render(s.choices,chooseUpgrade);
  $("overlay").hidden=false;$("heading").textContent="레벨 업!";
  $("subtitle").textContent=`업그레이드를 선택하세요 · 남은 선택 ${s.pending}`;
  $("skipUpgrade").hidden=false;
 }
 function render(){drawWorld();const profiling=profiler.enabled;let mark;if(profiling)mark=profiler.beginScope("render.ui");renderHud();
  const modalOpen=!!(!started||settingsOpen||s.choices.length||paused||autoPaused||statsOpen||s.p.hp<=0);
- document.body.classList.toggle("modal-open",modalOpen);if(s.choices.length)showChoices();else if(!paused){$("overlay").hidden=true;menuSignature="";}if(s.p.hp<=0){if(!s.gameOverSound){s.gameOverSound=true;finishPlayRecord("game_over");sound("game_over","ui",0)}$("overlay").hidden=false;$("heading").textContent="게임 오버";$("subtitle").textContent=`생존 시간 ${$("clock").textContent} · 처치 ${s.kills}`;$("cards").innerHTML="";$("skipUpgrade").hidden=true;$("restartGame").hidden=false;}else{$("restartGame").hidden=true;}if(profiling)profiler.endScope("render.ui",mark);}
+ document.body.classList.toggle("modal-open",modalOpen);if(s.choices.length)showChoices();else if(!paused){$("overlay").hidden=true;menuSignature="";}if(s.p.hp<=0){if(!s.gameOverSound){UpgradeUI.close();s.gameOverSound=true;finishPlayRecord("game_over");sound("game_over","ui",0)}$("overlay").hidden=false;$("heading").textContent="게임 오버";$("subtitle").textContent=`생존 시간 ${$("clock").textContent} · 처치 ${s.kills}`;$("cards").innerHTML="";$("skipUpgrade").hidden=true;$("restartGame").hidden=false;}else{$("restartGame").hidden=true;}if(profiling)profiler.endScope("render.ui",mark);}
 let started=false,settingsOpen=false,countdownEnd=0,settingsCountdownRemaining=0,lastRender=0,fpsStart=0,fpsFrames=0;
 function isPlaying(now){
  return started&&!settingsOpen&&now>=countdownEnd&&!paused&&!statsOpen&&!autoPaused&&!s.choices.length&&s.p.hp>0;
@@ -952,6 +929,7 @@ addEventListener("resize",resize);
 window.visualViewport?.addEventListener("resize",resize);
 resize();
 addEventListener("keydown",e=>{
+ if(e.key==="Escape"&&UpgradeUI.close(true)){e.preventDefault();return}
  if(settingsOpen||$("recordsPanel").open||document.querySelector(".gameConfirm")||e.defaultPrevented||e.isComposing)return;
  const target=e.target;
  if(target instanceof HTMLElement&&(target.isContentEditable||target.matches("input,textarea,select")))return;
@@ -1024,7 +1002,7 @@ bindTouchButton("touchPause",()=>{
  $("pause").hidden=!paused;
 });
 bindTouchButton("touchMute",()=>{toggleMute();renderHud()});
-function restartGame(){soundEngine.stop();s=makeState();renderOverloadHud();if(profiler.enabled)profiler.resetEnemyWorld();keys.clear();acc=0;paused=false;statsOpen=false;autoPaused=false;$("stats").hidden=true;$("pause").hidden=true;$("overlay").hidden=true;$("restartGame").hidden=true;last=performance.now();countdownEnd=last+Number(Settings.countdown)*1000}
+function restartGame(){UpgradeUI.close();soundEngine.stop();s=makeState();renderOverloadHud();if(profiler.enabled)profiler.resetEnemyWorld();keys.clear();acc=0;paused=false;statsOpen=false;autoPaused=false;$("stats").hidden=true;$("pause").hidden=true;$("overlay").hidden=true;$("restartGame").hidden=true;last=performance.now();countdownEnd=last+Number(Settings.countdown)*1000}
 $("restartGame").onclick=()=>{restartGame();beginPlayRecord()};
 $("skipUpgrade").onclick=()=>{
  if(s.pending&&s.choices.length&&!paused&&!autoPaused&&!settingsOpen&&s.p.hp>0)finishUpgradeChoice();
