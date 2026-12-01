@@ -164,6 +164,15 @@
 #recordsEmpty,#recordsStorageError{margin:0;padding:12px;border:1px solid #344656;border-radius:8px;color:#bfd0df}
 .records-footer{border-top:1px solid #34475c}
 .records-actions{width:min(100%,500px);margin:auto}
+.record-share-actions{display:flex;flex-wrap:wrap;gap:8px}
+#recordShare{width:min(780px,calc(100% - 24px));height:min(800px,calc(100dvh - 24px));max-width:none;max-height:none;margin:auto;padding:0;border:1px solid #3f5671;border-radius:14px;background:#151e28;color:#e3edf7;color-scheme:dark;box-shadow:0 20px 70px #000a;overflow:hidden}
+#recordShare[open]{display:grid;grid-template-rows:auto minmax(0,1fr) auto}
+#recordShare::backdrop{background:#080d15e6}
+#recordSharePreview{overflow:auto;overscroll-behavior:contain;padding:10px}
+#recordShareImage:not([hidden]){display:block;width:min(100%,620px);height:auto;margin:auto;border:1px solid #3d5268}
+#recordShare button{min-height:44px}
+#recordShareStatus{margin:0 0 6px;color:#b7d9f9;font-size:13px}
+#recordShareStatus:empty{display:none}
 #recordsNotice{margin:0 auto 8px;width:min(100%,500px);color:#b7d9f9;font-size:12px;overflow-wrap:anywhere}
 #recordsNotice:empty{display:none}
 #recordsNotice[data-error],#recordsStorageError{color:#ffadb6}

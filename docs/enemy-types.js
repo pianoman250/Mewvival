@@ -6,12 +6,12 @@ const EnemyTypes = (() => {
   const standardXp = [[1, 60], [2, 20], [3, 15], [5, 5]];
   const definitions = {
     normal: { name: "일반형", scale: 1, hp: 50, speed: 300, damage: 10, points: 10, xp: standardXp,
-      spawn: { start: 0, initial: .2, step: .15, period: 30, cap: 5 } },
+      spawn: { start: 0, initial: .2, step: .075, period: 30, cap: 5 } },
     fast: { name: "신속형", scale: .7, hp: 25, speed: 450, damage: 5, points: 10, xp: standardXp.map(entry => [...entry]),
-      spawn: { start: 60, initial: .25, step: .125, period: 30, cap: 2.5 } },
+      spawn: { start: 60, initial: .25, step: .0625, period: 30, cap: 2.5 } },
     heavy: { name: "중장형", scale: 1.5, hp: 200, speed: 150, damage: 20, points: 30,
       xp: [[3, 60], [5, 20], [10, 15], [20, 5]],
-      spawn: { start: 120, initial: .1, step: .1, period: 60, cap: 1 } }
+      spawn: { start: 120, initial: .1, step: .05, period: 60, cap: 1 } }
   };
   const ids = Object.keys(definitions);
   for (const type of Object.values(definitions)) {

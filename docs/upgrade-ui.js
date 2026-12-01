@@ -155,21 +155,28 @@ const UpgradeUI = (() => {
   function renderDetails(model) {
     title.textContent = model.name;
     content.replaceChildren();
-    content.append(node("p", "upgrade-detail-context", model.levels));
-    const table = node("table", "upgrade-compare");
-    const header = table.createTHead().insertRow();
-    for (const text of ["능력치", "현재", model.nextLabel ?? "변경 후"]) {
-      const cell = node("th", "", text);
-      cell.scope = "col";
-      header.append(cell);
+    content.append(node("p", "upgrade-detail-context", model.context ?? model.levels));
+    if (model.values) {
+      const list = node("dl", "stat-detail-values");
+      for (const [label, value] of model.values) list.append(node("dt", "", label), node("dd", "", value));
+      content.append(list);
     }
-    const body = table.createTBody();
-    for (const item of model.rows) {
-      const tr = body.insertRow(), label = node("th", "", item.label);
-      label.scope = "row";
-      tr.append(label, node("td", "", item.before), node("td", item.change ? "effect-" + item.change : "", item.after));
+    if (model.rows?.length) {
+      const table = node("table", "upgrade-compare");
+      const header = table.createTHead().insertRow();
+      for (const text of ["능력치", "현재", model.nextLabel ?? "변경 후"]) {
+        const cell = node("th", "", text);
+        cell.scope = "col";
+        header.append(cell);
+      }
+      const body = table.createTBody();
+      for (const item of model.rows) {
+        const tr = body.insertRow(), label = node("th", "", item.label);
+        label.scope = "row";
+        tr.append(label, node("td", "", item.before), node("td", item.change ? "effect-" + item.change : "", item.after));
+      }
+      content.append(table);
     }
-    content.append(table);
     for (const [heading, lines] of model.sections) {
       const list = node("ul", "upgrade-detail-effects");
       list.append(...lines.map(line => effect(line)));
@@ -192,10 +199,10 @@ const UpgradeUI = (() => {
       } else {
         x = rect.left + (rect.width - panelWidth) / 2;
         if (rect.top >= height - rect.bottom) {
-          panel.style.maxHeight = Math.max(0, rect.top - gap - margin) + "px";
+          panel.style.maxHeight = Math.max(76, rect.top - gap - margin) + "px";
           y = rect.top - gap - panel.offsetHeight;
         } else {
-          panel.style.maxHeight = Math.max(0, height - rect.bottom - gap - margin) + "px";
+          panel.style.maxHeight = Math.max(76, height - rect.bottom - gap - margin) + "px";
           y = rect.bottom + gap;
         }
       }
@@ -245,11 +252,84 @@ const UpgradeUI = (() => {
     position();
   });
   document.addEventListener("click", event => {
-    if (!anchor || panel.contains(event.target) || event.target.closest?.(".upgrade-info")) return;
+    if (!anchor || panel.contains(event.target) || event.target.closest?.("[data-detail-trigger]")) return;
+    if (event.target.closest?.("#closeStats")) { close(); return; }
     event.preventDefault();
     event.stopImmediatePropagation();
     close();
   }, true);
+  document.getElementById("stats").addEventListener("scroll", () => {
+    if (!anchor?.closest("#stats")) return;
+    const rect = anchor.getBoundingClientRect(), bounds = anchor.closest("#stats").getBoundingClientRect();
+    if (rect.bottom <= bounds.top || rect.top >= bounds.bottom) close();
+    else {
+      panel.style.maxHeight = "";
+      position();
+    }
+  });
+
+  function bindInfo(info, name, getModel) {
+    info.type = "button";
+    info.dataset.detailTrigger = "";
+    info.setAttribute("aria-label", name + " 상세 정보");
+    info.setAttribute("aria-controls", panel.id);
+    info.setAttribute("aria-expanded", "false");
+    info.setAttribute("aria-haspopup", "dialog");
+    info.addEventListener("pointerenter", event => {
+      if (hover.matches && event.pointerType === "mouse" && !pinned) open(info, getModel(), false);
+    });
+    info.addEventListener("pointerleave", scheduleClose);
+    info.onclick = event => {
+      if (anchor === info && pinned) close(true);
+      else {
+        open(info, getModel(), true);
+        if (event.detail === 0) closeButton.focus({ preventScroll: true });
+      }
+    };
+  }
+
+  function statDetails(key) {
+    const current = weaponStats();
+    if (key === "weapon") {
+      const base = WEAPONS[s.weapon];
+      const equipment = Object.keys(PART_SLOT_NAMES).flatMap(slot => {
+        const part = equippedPart(slot);
+        return part ? partEffectLines(slot, current).map(([text, kind]) => [part.name + " · " + text, kind]) : [];
+      });
+      return {
+        name: base.name, context: `주무기 · Lv.${s.weaponLevel}`,
+        values: Object.entries(stats).map(([field, [label, format]]) => [label, format(current[field])]),
+        sections: [
+          ["무기 고유 효과", [
+            [`레벨당 기본 공격력 +${partPercent(base.upgrade[0])}% · 공격속도 +${partPercent(base.upgrade[1])}%`],
+            [`관통 구성 · ${pierceBreakdown(current)}`],
+            ...(base.pierceLevels ? [[`Lv.${base.pierceLevels.join("·")}에서 관통 +1씩`]] : []),
+            ...(base.disabledParts?.length ? [[base.disabledParts.map(slot => PART_SLOT_NAMES[slot]).join(" · ") + " 효과 비활성화", "inactive"]] : [])
+          ]],
+          ...(equipment.length ? [["장착 파츠", equipment]] : [])
+        ]
+      };
+    }
+    if (key.startsWith("part:")) {
+      const slot = key.slice(5), part = equippedPart(slot);
+      if (!part) return { name: PART_SLOT_NAMES[slot], context: "파츠 · 미장착", sections: [] };
+      const active = weaponSupportsPart(s.weapon, slot);
+      return {
+        name: part.name, context: `${PART_SLOT_NAMES[slot]} 파츠 · ${RNAME[part.rarity]} · Lv.${part.level}${part.level === 5 ? " (최대)" : ""}`,
+        values: partStats[slot].map(field => [stats[field][0], stats[field][1](current[field])]),
+        sections: [
+          [active ? "현재 적용 효과" : "장비 호환성", partEffectLines(slot, current)],
+          ...(!active ? [["호환 장비 사용 시 파츠 효과",
+            partEffectLines(slot, weaponStats(s.weapon, s.weaponLevel, undefined, s.stacks, slot), true)]] : [])
+        ]
+      };
+    }
+    const upgrade = UP[key], level = s.stacks[key];
+    const [label, value, format] = generalStats[key];
+    return { name: upgrade.name, context: `플레이어 업그레이드 · ${RNAME[upgrade.rarity]} · Lv.${level}${level === upgrade.max ? " (최대)" : ""}`,
+      values: [[label, format(value(level))]],
+      sections: [["효과 설명", [[generalNotes[key]], [`레벨당 효과 · ${upgrade.desc}`]]]] };
+  }
 
   function render(choices, select) {
     close();
@@ -271,26 +351,11 @@ const UpgradeUI = (() => {
         summary.append(effects);
       }
       const info = node("button", "upgrade-info", model.nextLabel === "교체 후" ? "상세 능력치 비교" : "상세 정보");
-      info.type = "button";
-      info.setAttribute("aria-label", model.name + " " + info.textContent);
-      info.setAttribute("aria-controls", panel.id);
-      info.setAttribute("aria-expanded", "false");
-      info.setAttribute("aria-haspopup", "dialog");
-      info.addEventListener("pointerenter", event => {
-        if (hover.matches && event.pointerType === "mouse" && !pinned) open(info, model, false);
-      });
-      info.addEventListener("pointerleave", scheduleClose);
-      info.onclick = event => {
-        if (anchor === info && pinned) close(true);
-        else {
-          open(info, model, true);
-          if (event.detail === 0) closeButton.focus({ preventScroll: true });
-        }
-      };
+      bindInfo(info, model.name, () => model);
       card.append(summary, info);
       cards.append(card);
     }
   }
 
-  return { render, close };
+  return { render, close, bindStatInfo: (button, key, name) => bindInfo(button, name, () => statDetails(key)) };
 })();

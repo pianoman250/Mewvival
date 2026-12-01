@@ -117,6 +117,9 @@ const PlayRecordsUI = (() => {
         } else content.append(element("p", "획득한 업그레이드가 없어요."));
 
         const remove = element("button", "이 기록 삭제", "ui-button");
+        const share = element("button", "이미지 공유", "ui-button");
+        share.type = "button";
+        share.onclick = () => RecordImage.open(record);
         remove.type = "button";
         remove.onclick = () => gameConfirm("선택한 플레이 기록을 삭제할까요?", () => {
           try {
@@ -128,7 +131,9 @@ const PlayRecordsUI = (() => {
             report(error.message, true);
           }
         }, "기록 삭제");
-        content.append(remove);
+        const actions = element("div", undefined, "record-share-actions");
+        actions.append(share, remove);
+        content.append(actions);
         details.append(content);
       });
       return details;
@@ -260,5 +265,5 @@ const PlayRecordsUI = (() => {
     };
   }
 
-  return { create, confirmClear, formatCount, createScoreBreakdown };
+  return { create, confirmClear, formatCount, formatDate, formatDuration, createScoreBreakdown };
 })();

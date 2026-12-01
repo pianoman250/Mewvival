@@ -15,7 +15,7 @@ const enemyFields=[
  ['damage','접촉 피해',0,1000,1,'HP'],
  ['spawnStart','등장 시작 시간',0,3600,1,'초'],
  ['spawnInitial','초기 초당 생성량',0,5,.05,'마리/초'],
- ['spawnStep','구간별 생성량 증가량',0,5,.05,'마리/초'],
+ ['spawnStep','구간별 생성량 증가량',0,5,.0001,'마리/초'],
  ['spawnPeriod','생성량 증가 주기',1,600,.5,'초'],
  ['spawnRateLimit','최대 초당 생성량',0,5,.05,'마리/초']
 ];
@@ -23,7 +23,7 @@ const enemyTypeGroups=EnemyTypes.ids.map(id=>{
  const {name,hp,speed,damage,spawn}=EnemyTypes.definitions[id];
  const defaults=[hp,speed,damage,spawn.start,spawn.initial,spawn.step,spawn.period,spawn.cap];
  return [name+" 몹",[],enemyFields.map(([field,label,min,max,step],i)=>
-  [EnemyTypes.settingKey(id,field),name+" "+label,defaults[i],min,max,id==="fast"&&field==="spawnStep"?.025:step])];
+  [EnemyTypes.settingKey(id,field),name+" "+label,defaults[i],min,max,step])];
 });
 const enemySettingGroups=[
  ['몹 생성',[],[
@@ -70,7 +70,7 @@ function validEnemyNumber(key,value){
  if(!Number.isFinite(value))return fallback;
  const bounded=Math.max(min,Math.min(max,value));
  if(key==='enemyLimit'||key==='hashCellSize'||key==='collisionIterations')return Math.round(bounded);
- return Number((min+Math.round((bounded-min)/step)*step).toFixed(3));
+ return Number((min+Math.round((bounded-min)/step)*step).toFixed(4));
 }
 const pick=(...keys)=>keys.map(k=>rowsByKey[k]);
 rowsByKey.controlEnvironment=['controlEnvironment','조작 환경','auto',['auto','pc','mobile','all']];
@@ -93,7 +93,7 @@ const Defaults=Object.fromEntries(SettingRows.filter(r=>r[2]!=='action').map(r=>
 const cloneSettings=x=>JSON.parse(JSON.stringify(x));
 const Settings=cloneSettings(Defaults);
 const SETTINGS_STORAGE_KEY='surmowval.settings';
-const SETTINGS_SCHEMA_VERSION=6;
+const SETTINGS_SCHEMA_VERSION=7;
 const TOUCH_LAYOUT_IDS=['touchReload','touchStats','touchPause','touchMute'];
 
 function loadSettings(){
@@ -125,9 +125,14 @@ function loadSettings(){
    if(saved.schemaVersion===4&&saved.heavySpawnInitial===.25)Settings.heavySpawnInitial=Defaults.heavySpawnInitial;
    if(saved.heavySpawnPeriod===30)Settings.heavySpawnPeriod=Defaults.heavySpawnPeriod;
   }
-  if((saved.schemaVersion??0)<6){
-   if(saved.spawnStep===.2)Settings.spawnStep=Defaults.spawnStep;
-   if(saved.fastSpawnStep===.25)Settings.fastSpawnStep=Defaults.fastSpawnStep;
+  const previousSchema=saved.schemaVersion??0;
+  if(previousSchema<7){
+   const oldSteps={
+    spawnStep:previousSchema<6?.2:.15,
+    fastSpawnStep:previousSchema<6?.25:.125,
+    heavySpawnStep:previousSchema<4?.25:.1
+   };
+   for(const [key,value] of Object.entries(oldSteps))if(saved[key]===value)Settings[key]=Defaults[key];
   }
   Settings.developerUnlocked=saved.developerUnlocked===true;
   for(const key of Object.keys(Defaults.mutes)){
