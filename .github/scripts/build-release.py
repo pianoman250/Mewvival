@@ -88,11 +88,12 @@ def bundle(docs):
         lambda _: f"  const urls = {json.dumps(player)};",
     )
 
-    def inline_items(match):
-        items = {key: png(path) for key, path in json.loads(match[1]).items()}
-        return f"const mapItemSpriteURLs={json.dumps(items)};"
+    def inline_sprite_set(match):
+        images = {key: png(path) for key, path in json.loads(match[2]).items()}
+        return f"const {match[1]}={json.dumps(images)};"
 
-    markup = replace_declaration(markup, r"^const mapItemSpriteURLs=(\{[^\n]*\});$", inline_items)
+    for kind in ("mapItem", "xp", "projectile", "support"):
+        markup = replace_declaration(markup, rf"^const ({kind}SpriteURLs)=(\{{[^\n]*\}});$", inline_sprite_set)
     if re.search(r"<script\b[^>]*\bsrc=|<link\b[^>]*\bhref=|\./assets/", markup):
         raise ValueError("The generated HTML still references an external asset.")
     return version, markup.encode("utf-8")

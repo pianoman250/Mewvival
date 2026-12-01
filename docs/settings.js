@@ -73,11 +73,12 @@ function validEnemyNumber(key,value){
 }
 const pick=(...keys)=>keys.map(k=>rowsByKey[k]);
 rowsByKey.controlEnvironment=['controlEnvironment','조작 환경','auto',['auto','pc','mobile','all']];
+rowsByKey.attackRange=['attackRange','사거리 표시',true];
 SettingGroups.push(
  ['일반',pick('language','fullscreen','cap'),[]],
  ['그래픽',pick('scale','motion','particles','grid','expression'),[]],
  ['오디오',pick('master','combat','effects','ui','music'),[]],
- ['인터페이스',pick('uiScale','opacity','hp','ammo','damage','xp','unit','allStats'),[]],
+ ['인터페이스',pick('uiScale','opacity','hp','ammo','attackRange','damage','xp','unit','allStats'),[]],
  ['조작',pick('autoReload','controlEnvironment','bindings','stickSize','stickOpacity','stickMode','buttonSize','layout','vibration'),[]],
  ['시스템',pick('countdown','backgroundPause','backgroundMute','reset'),[]],
  ['렌더링',[],pick('baseResolution','customW','customH','resolution','density','smoothing')],

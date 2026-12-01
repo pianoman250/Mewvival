@@ -341,6 +341,8 @@ const MESSAGES_EN = {
   "경험치 획득량 표시": "Show XP gained",
   "미획득 스탯 표시": "Show unacquired upgrades",
   "거리 단위 표시": "Range reference units",
+  "사거리 표시": "Attack Range Indicator",
+  "현재 주무기의 사거리를 플레이어 주변에 점선으로 표시합니다.": "Shows the current weapon’s attack range as a dashed circle around the player.",
   "조작": "Controls",
   "단축키 변경": "Change key bindings",
   "자동 재장전": "Auto-reload",

@@ -1,11 +1,11 @@
-Surmowval v0.10.4 — 웹 버전
+Surmowval v0.10.5 — 웹 버전
 
 게임 소개
 다양한 업그레이드를 조합해 살아남는 2D 서바이벌 게임입니다.
 
 실행 방법
 웹 소스로 실행할 때는 이 폴더의 파일들을 함께 두고 index.html을 브라우저에서 엽니다.
-오프라인 또는 모바일에서는 저장소 옆 Release 폴더의 Surmowval-v0.10.4.html을 엽니다. 저장소 루트에서 python .github/scripts/build-release.py로 만들 수 있습니다.
+오프라인 또는 모바일에서는 저장소 옆 Release 폴더의 Surmowval-v0.10.5.html을 엽니다. 저장소 루트에서 python .github/scripts/build-release.py로 만들 수 있습니다.
 
 PC 조작
 WASD / 방향키: 이동
@@ -19,7 +19,8 @@ M: 음소거
 가로 화면에서 왼쪽 조이스틱으로 이동하고 오른쪽 버튼으로 재장전, 스탯, 일시정지, 음소거를 조작합니다.
 
 개발 정보
-웹 v0.10.4 / HTML, CSS, JavaScript, Canvas 2D, Web Audio API
+웹 v0.10.5 / HTML, CSS, JavaScript, Canvas 2D, Web Audio API
+경험치 보석과 장비별 투사체, 드론 본체는 PNG 스프라이트를 사용합니다. 환경설정의 인터페이스에서 현재 주무기의 사거리 점선을 켜거나 끌 수 있습니다.
 
 개인 플레이 기록
 게임 오버 및 게임 포기 확정 시 생존 시간, 처치 수, 최종 레벨, 무기·파츠·업그레이드 내역이 브라우저에 저장됩니다. 생존 시간에는 일시정지, 환경설정, 업그레이드 선택 시간이 포함되지 않습니다.

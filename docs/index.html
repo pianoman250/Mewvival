@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Surmowval v0.10.4</title>
+<title>Surmowval v0.10.5</title>
 <style>
 *{box-sizing:border-box;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}input,textarea,[contenteditable="true"]{user-select:text;-webkit-user-select:text}html,body{margin:0;width:100%;height:100%;min-height:100%;overflow:hidden;background:#0f1419;color:#dce6f0;font:15px system-ui,"Malgun Gothic",sans-serif}
 canvas{display:block;width:100%;height:100%}
@@ -302,7 +302,7 @@ window.addEventListener("error",showStartupError,true);
 <script src="upgrade-ui.js"></script>
 <script>
 "use strict";
-const VERSION="0.10.4";
+const VERSION="0.10.5";
 const MAP=7500, DT=1/60, PLAYER_SPEED=500, MAX_HP=100, TPS=60;
 const UPGRADE_INVULNERABILITY_SECONDS=1;
 const VIEW_HEIGHT=1080, MAX_FRAME_DELTA=.25;
@@ -310,15 +310,23 @@ const GEM_STYLES={
  1:{radius:6,color:"#55bf8b"},2:{radius:8,color:"#62d6b0"},3:{radius:10,color:"#6e9fff"},
  5:{radius:12,color:"#c18aff"},10:{radius:14,color:"#f2be65"},20:{radius:16,color:"#ff91af"}
 };
+const SHOT_SPRITE_SIZE=48, DRONE_SPRITE_SIZE=52, ATTACK_RANGE_DASH=[5,5];
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), rand=(a,b)=>a+Math.random()*(b-a), d2=(a,b)=>(a.x-b.x)**2+(a.y-b.y)**2;
 let GRAPHICS_SCALE=Settings.scale/100;
 const enemySpriteURLs=Object.fromEntries(EnemyTypes.ids.map(type=>[type,EnemyTypes.directions.map(direction=>`./assets/enemy/enemy_${type}_${direction}.png`)]));
 const enemySprites=Object.fromEntries(Object.entries(enemySpriteURLs).map(([type,urls])=>
  [type,urls.map(src=>{const image=new Image();image.src=src;return image})]));
 const mapItemSpriteURLs={"medkit":"./assets/items/medkit.png","magnet":"./assets/items/magnet.png"};
-const mapItemSprites=Object.fromEntries(Object.entries(mapItemSpriteURLs).map(([kind,src])=>{
- const image=new Image();image.src=src;return [kind,image];
-}));
+const xpSpriteURLs={"1":"./assets/xp/xp_01.png","2":"./assets/xp/xp_02.png","3":"./assets/xp/xp_03.png","5":"./assets/xp/xp_05.png","10":"./assets/xp/xp_10.png","20":"./assets/xp/xp_20.png"};
+const projectileSpriteURLs={"pistol":"./assets/projectiles/projectile_pistol.png","assault_rifle":"./assets/projectiles/projectile_assault_rifle.png","sniper_rifle":"./assets/projectiles/projectile_sniper_rifle.png","shotgun":"./assets/projectiles/projectile_shotgun.png","minigun":"./assets/projectiles/projectile_minigun.png","familiar":"./assets/projectiles/projectile_familiar.png"};
+const supportSpriteURLs={"familiar":"./assets/support/drone_familiar.png"};
+function loadSpriteSet(urls){
+ return Object.fromEntries(Object.entries(urls).map(([kind,src])=>{
+  const image=new Image();image.src=src;return [kind,image];
+ }));
+}
+const mapItemSprites=loadSpriteSet(mapItemSpriteURLs), xpSprites=loadSpriteSet(xpSpriteURLs);
+const projectileSprites=loadSpriteSet(projectileSpriteURLs), supportSprites=loadSpriteSet(supportSpriteURLs);
 
 const WEAPONS={
 pistol:{name:"권총",damage:40,rate:2,range:200,speed:1000,count:1,spread:0,pierce:0,movement:1,mag:12,reload:1.1,upgrade:[.15,.05]},
@@ -585,7 +593,11 @@ function spawnOutside({x:cx,y:cy,width:viewW,height:h},config){
  for(;idx<weights.length-1;idx++){pick-=weights[idx];if(pick<0)break}
  let [l,t,r,b]=valid[idx];spawnEnemy(rand(l,r),rand(t,b),config);return true;
 }
-function shoot(origin,angle,damage,range,speed,pierce,color){s.shots.push({x:origin.x,y:origin.y,vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed,remaining:range,damage,pierce,hit:new Set(),color})}
+function shoot(origin,angle,damage,range,speed,pierce,color,kind){
+ const cos=Math.cos(angle),sin=Math.sin(angle);
+ s.shots.push({x:origin.x,y:origin.y,vx:cos*speed,vy:sin*speed,remaining:range,damage,pierce,hit:new Set(),color,
+  sprite:projectileSprites[kind],cos,sin,drawHalf:SHOT_SPRITE_SIZE/2*(Math.abs(cos)+Math.abs(sin))});
+}
 function damageEnemy(e,damage){if(e.hp<=0)return;let v=damage;e.hp-=v;if(Settings.damage)addFloat(e.x,e.y,Math.round(v),"#f1d7a0");if(e.hp<=0){s.kills++;s.killsByType[e.type]++;const xp=EnemyTypes.rollXp(e.type);
 s.gems.push({x:e.x,y:e.y,xp,attract:false});
 for(let i=0;Settings.particles&&i<Math.round(16*Settings.density/100)&&s.particles.length<1200;i++){const a=rand(0,Math.PI*2),v=rand(65,230),life=rand(.6,.9);s.particles.push({x:e.x,y:e.y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,life,maxLife:life,size:rand(5,9),color:["#dce8f5","#69c9a1","#8ba5bd"][i%3]})}healPlayer((s.stacks.kill_heal||0)*UP.kill_heal.v);sound("enemy_death","effects",.05)}}
@@ -607,9 +619,9 @@ function updateCombat(dt){
  if(s.reload>0){s.reload=Math.max(0,s.reload-dt);if(!s.reload){s.ammo=magazineSize();s.reloadDelay=.1;s.reloadFlashUntil=s.elapsed+.25;sound("reload_complete","combat")}return}
  if(s.reloadDelay>0){s.reloadDelay=Math.max(0,s.reloadDelay-dt);return}
  s.cooldown=Math.max(0,s.cooldown-dt);if(s.ammo<=0){if(Settings.autoReload)reload();return}
- if(nearest&&s.aimReady&&s.cooldown<=0){let a=Math.atan2(nearest.y-s.p.y,nearest.x-s.p.x);for(let i=0;i<ws.count;i++){let off=ws.count>1?(i/(ws.count-1)-.5)*ws.spread*Math.PI/180:0;shoot(s.p,a+off,ws.damage,ws.range,ws.speed,ws.pierce, "#f1d7a0")}s.ammo--;s.cooldown=1/ws.rate;sound(s.weapon,"combat",.025);if(s.ammo===0)sound("empty_magazine","combat");}
+ if(nearest&&s.aimReady&&s.cooldown<=0){let a=Math.atan2(nearest.y-s.p.y,nearest.x-s.p.x);for(let i=0;i<ws.count;i++){let off=ws.count>1?(i/(ws.count-1)-.5)*ws.spread*Math.PI/180:0;shoot(s.p,a+off,ws.damage,ws.range,ws.speed,ws.pierce,"#f1d7a0",s.weapon)}s.ammo--;s.cooldown=1/ws.rate;sound(s.weapon,"combat",.025);if(s.ammo===0)sound("empty_magazine","combat");}
 }
-function updateDrones(dt){syncDrones();s.drones.forEach((d,i)=>{let angle=s.elapsed*.8+Math.PI+i*.8,tx=s.p.x+Math.cos(angle)*52,ty=s.p.y+Math.sin(angle)*52,l=Math.hypot(tx-d.x,ty-d.y);if(l){d.x+=(tx-d.x)/l*Math.min(l,650*dt);d.y+=(ty-d.y)/l*Math.min(l,650*dt)}d.cool=Math.max(0,d.cool-dt);if(d.cool<=0){let t=s.enemies.filter(e=>e.hp>0&&d2(e,d)<350**2).sort((a,b)=>d2(a,d)-d2(b,d))[0];if(t){shoot(d,Math.atan2(t.y-d.y,t.x-d.x),10,350,800,0,"#55bf8b");d.cool=1;sound("familiar","combat",.08)}}})}
+function updateDrones(dt){syncDrones();s.drones.forEach((d,i)=>{let angle=s.elapsed*.8+Math.PI+i*.8,tx=s.p.x+Math.cos(angle)*52,ty=s.p.y+Math.sin(angle)*52,l=Math.hypot(tx-d.x,ty-d.y);if(l){d.x+=(tx-d.x)/l*Math.min(l,650*dt);d.y+=(ty-d.y)/l*Math.min(l,650*dt)}d.cool=Math.max(0,d.cool-dt);if(d.cool<=0){let t=s.enemies.filter(e=>e.hp>0&&d2(e,d)<350**2).sort((a,b)=>d2(a,d)-d2(b,d))[0];if(t){shoot(d,Math.atan2(t.y-d.y,t.x-d.x),10,350,800,0,"#55bf8b","familiar");d.cool=1;sound("familiar","combat",.08)}}})}
 function updateFields(dt){if(!s.stacks.emp){s.fields=[];return}let f=s.fields[0];if(!f){f={x:s.p.x,y:s.p.y,tick:0};s.fields=[f]}f.x=s.p.x;f.y=s.p.y;f.tick-=dt;if(f.tick<=0){f.tick+=.25;let hit=false;for(const e of s.enemies)if(e.hp>0&&d2(e,f)<=(180+e.radius-EnemyTypes.baseRadius)**2){hit=true;damageEnemy(e,4*s.stacks.emp)}if(hit)sound("emp","effects",.25)}}
 function updateEnemies(dt,view,measurement){
  const started=measurement?.beginScope("update.enemies");
@@ -745,14 +757,25 @@ function drawHashGrid(ctx,{x,y,width,height}){
  for(let row=Math.ceil(top/size)*size;row<=bottom;row+=size){ctx.moveTo(left,row);ctx.lineTo(right,row)}
  ctx.stroke();ctx.restore();
 }
+function outsideView(x,y,half,left,top,right,bottom){
+ return x+half<left||x-half>right||y+half<top||y-half>bottom;
+}
 function drawWorld(){
  const profiling=profiler.enabled;let mark;
  const w=canvas.width,h=canvas.height,scale=h/VIEW_HEIGHT;
  const view=gameView(),{x:cx,y:cy,width:viewW,height:viewH}=view;
+ const right=cx+viewW,bottom=cy+viewH;
  if(profiling)mark=profiler.beginScope("render.background");
  ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle="#0f1419";ctx.fillRect(0,0,w,h);ctx.setTransform(scale,0,0,scale,-cx*scale,-cy*scale);ctx.fillStyle="#202831";ctx.fillRect(0,0,MAP,MAP);
  if(Settings.grid){ctx.strokeStyle="#323e4a";ctx.lineWidth=1;ctx.beginPath();for(let x=Math.floor(cx/100)*100;x<cx+viewW;x+=100){ctx.moveTo(x,cy);ctx.lineTo(x,cy+viewH)}for(let y=Math.floor(cy/100)*100;y<cy+viewH;y+=100){ctx.moveTo(cx,y);ctx.lineTo(cx+viewW,y)}ctx.stroke();}
  if(Settings.hashGrid)drawHashGrid(ctx,view);
+ if(Settings.attackRange&&started&&s.p.hp>0){
+  ctx.save();
+  ctx.globalAlpha=.3;ctx.strokeStyle="#9ccfff";ctx.lineWidth=Math.max(1.5,1/scale);
+  ctx.setLineDash(ATTACK_RANGE_DASH);
+  ctx.beginPath();ctx.arc(s.p.x,s.p.y,weaponStats().range,0,Math.PI*2);ctx.stroke();
+  ctx.restore();
+ }
  if(profiling)profiler.endScope("render.background",mark);
  if(profiling)mark=profiler.beginScope("render.enemies");
  for(const e of s.enemies){
@@ -779,9 +802,18 @@ function drawWorld(){
  if(profiling)mark=profiler.beginScope("render.objects");
  for(const g of s.gems){
   const {color,radius}=GEM_STYLES[g.xp]??GEM_STYLES[1];
+  if(outsideView(g.x,g.y,radius*1.06+2.5,cx,cy,right,bottom))continue;
   const y=g.y+Math.sin(s.elapsed*4+g.x*.03)*1.5;
-  ctx.fillStyle=color;ctx.beginPath();ctx.arc(g.x,y,radius*(1+.06*Math.sin(s.elapsed*5+g.y*.03)),0,Math.PI*2);ctx.fill();
-  if(g.xp>=10){ctx.strokeStyle="#fff4d9";ctx.lineWidth=2;ctx.stroke()}
+  const half=radius*(1+.06*Math.sin(s.elapsed*5+g.y*.03));
+  const image=xpSprites[g.xp],ready=image?.complete&&image.naturalWidth;
+  if(outsideView(g.x,y,half+(!ready&&g.xp>=10?1:0),cx,cy,right,bottom))continue;
+  if(ready){
+   if(profiling)profiler.countImageDraw();
+   ctx.drawImage(image,g.x-half,y-half,half*2,half*2);
+  }else{
+   ctx.fillStyle=color;ctx.beginPath();ctx.arc(g.x,y,half,0,Math.PI*2);ctx.fill();
+   if(g.xp>=10){ctx.strokeStyle="#fff4d9";ctx.lineWidth=2;ctx.stroke()}
+  }
  }
  for(let f of s.fields){ctx.globalAlpha=.2;ctx.fillStyle="#55aaf5";ctx.beginPath();ctx.arc(f.x,f.y,180,0,7);ctx.fill();ctx.globalAlpha=1} if((s.stacks.slow_field||0)>0){
   ctx.save();
@@ -793,7 +825,16 @@ function drawWorld(){
   ctx.beginPath();ctx.arc(s.p.x,s.p.y,190,0,Math.PI*2);ctx.stroke();
   ctx.restore();
  }
- for(let d of s.drones){
+ const drone=supportSprites.familiar,droneReady=drone.complete&&drone.naturalWidth;
+ const droneHalf=DRONE_SPRITE_SIZE*GRAPHICS_SCALE/2;
+ const droneCullHalf=droneReady?droneHalf:18*GRAPHICS_SCALE+18/scale;
+ for(const d of s.drones){
+  if(outsideView(d.x,d.y,droneCullHalf,cx,cy,right,bottom))continue;
+  if(droneReady){
+   if(profiling)profiler.countImageDraw();
+   ctx.drawImage(drone,d.x-droneHalf,d.y-droneHalf,droneHalf*2,droneHalf*2);
+   continue;
+  }
   ctx.save();ctx.translate(d.x,d.y);ctx.scale(GRAPHICS_SCALE,GRAPHICS_SCALE);
   ctx.shadowColor="#63c9ff";ctx.shadowBlur=9;
   ctx.fillStyle="#263b50";ctx.strokeStyle="#91b8d8";ctx.lineWidth=2;
@@ -804,7 +845,21 @@ function drawWorld(){
   for(const sx of [-1,1]){ctx.beginPath();ctx.arc(sx*14,0,3,0,Math.PI*2);ctx.fill()}
   ctx.restore();
  }
- for(let b of s.shots){ctx.fillStyle=b.color;ctx.beginPath();ctx.arc(b.x,b.y,4,0,7);ctx.fill()}
+ let rotatedShots=false;
+ for(const b of s.shots){
+  const ready=b.sprite?.complete&&b.sprite.naturalWidth;
+  if(outsideView(b.x,b.y,ready?b.drawHalf:4,cx,cy,right,bottom))continue;
+  if(ready){
+   ctx.setTransform(scale*b.cos,scale*b.sin,-scale*b.sin,scale*b.cos,(b.x-cx)*scale,(b.y-cy)*scale);
+   rotatedShots=true;
+   if(profiling)profiler.countImageDraw();
+   ctx.drawImage(b.sprite,-SHOT_SPRITE_SIZE/2,-SHOT_SPRITE_SIZE/2,SHOT_SPRITE_SIZE,SHOT_SPRITE_SIZE);
+  }else{
+   if(rotatedShots){ctx.setTransform(scale,0,0,scale,-cx*scale,-cy*scale);rotatedShots=false}
+   ctx.fillStyle=b.color;ctx.beginPath();ctx.arc(b.x,b.y,4,0,7);ctx.fill();
+  }
+ }
+ if(rotatedShots)ctx.setTransform(scale,0,0,scale,-cx*scale,-cy*scale);
  if(profiling)profiler.endScope("render.objects",mark);
  if(profiling)mark=profiler.beginScope("render.player");
  drawPlayer(ctx);
