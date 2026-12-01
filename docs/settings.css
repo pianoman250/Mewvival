@@ -58,7 +58,8 @@
 #startScreen{position:fixed;inset:0;z-index:35;background:#0b1016e8;display:flex;flex-direction:column;align-items:center;justify-content:safe center;gap:12px;padding:12px;overflow:auto}
 .record-save-notice{max-width:38ch;margin:0;color:#ffadb6;text-align:center}
 .record-save-notice:empty{display:none}
-#countdownDisplay{position:fixed;inset:0;display:grid;place-items:center;font-size:72px;pointer-events:none;z-index:34}
+#countdownDisplay{position:fixed;inset:0;display:grid;place-items:center;pointer-events:none;z-index:34}
+#countdownNumber{display:grid;place-items:center;width:clamp(74px,30vmin,124px);aspect-ratio:1;border-radius:50%;background:rgba(0,0,0,.35);color:#fff;font-size:clamp(42px,18vmin,72px);font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
 #countdownDisplay[hidden]{display:none}
 #portraitSettings{min-height:44px;padding:8px 14px}
 .hud-action{position:fixed;top:max(10px,env(safe-area-inset-top));z-index:35;display:grid;place-items:center;width:var(--hud-action-size);height:var(--hud-action-size);padding:0;-webkit-tap-highlight-color:transparent}

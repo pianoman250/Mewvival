@@ -9,13 +9,24 @@ rowsByKey.motion[1]='애니메이션'; rowsByKey.resolution[1]='렌더링 배율
 rowsByKey.allStats.push('pending');
 const extra=[['baseResolution','기준 해상도','auto',['auto','hd','fhd','qhd','4k','custom']],['customW','사용자 지정 가로',1920,320,4096,1],['customH','사용자 지정 세로',1080,320,4096,1],['smoothing','이미지 스무딩',true],['frameTime','프레임타임 표시',false],['hitboxes','충돌 판정 표시',false],['objects','객체 수 표시',false],['camera','카메라 좌표 표시',false],['audioDebug','오디오 엔진 상태 표시',false],['profiler','성능 프로파일러','action']];
 for(const r of extra)rowsByKey[r[0]]=r;
-const MAX_TOTAL_SPAWN_RATE=5;
+const enemyFields=[
+ ['hp','최대 체력',1,10000,1,'HP'],
+ ['speed','이동속도',0,2000,1,'단위/초'],
+ ['damage','접촉 피해',0,1000,1,'HP'],
+ ['spawnStart','등장 시작 시간',0,3600,1,'초'],
+ ['spawnInitial','초기 초당 생성량',0,5,.05,'마리/초'],
+ ['spawnStep','구간별 생성량 증가량',0,5,.05,'마리/초'],
+ ['spawnPeriod','생성량 증가 주기',1,600,.5,'초'],
+ ['spawnRateLimit','최대 초당 생성량',0,5,.05,'마리/초']
+];
+const enemyTypeGroups=EnemyTypes.ids.map(id=>{
+ const {name,hp,speed,damage,spawn}=EnemyTypes.definitions[id];
+ const defaults=[hp,speed,damage,spawn.start,spawn.initial,spawn.step,spawn.period,spawn.cap];
+ return [name+" 몹",[],enemyFields.map(([field,label,min,max,step],i)=>
+  [EnemyTypes.settingKey(id,field),name+" "+label,defaults[i],min,max,step])];
+});
 const enemySettingGroups=[
  ['몹 생성',[],[
-  ['spawnInitial','초기 초당 생성량',.2,0,MAX_TOTAL_SPAWN_RATE,.1],
-  ['spawnStep','구간별 생성량 증가량',.2,0,MAX_TOTAL_SPAWN_RATE,.1],
-  ['spawnPeriod','생성량 증가 주기',30,1,600,.5],
-  ['spawnRateLimit','최대 초당 생성량',MAX_TOTAL_SPAWN_RATE,0,MAX_TOTAL_SPAWN_RATE,.1],
   ['enemyLimit','최대 동시 존재 몹 수',500,1,500,1]
  ]],
  ['공간 해싱·충돌',[],[
@@ -41,15 +52,16 @@ const enemySettingGroups=[
   ['overloadReleasePercent','과밀 해제 기준',80,0,100,1],
   ['overloadSpeedMultiplier','과밀 몹 이동속도 배율',2,1,10,.1],
   ['overloadDamageMultiplier','과밀 몹 접촉 피해 배율',2,1,10,.1]
- ]]
+ ]],
+ ...enemyTypeGroups
 ];
 const enemyNumericSettings=new Map(enemySettingGroups.flatMap(([, ,rows])=>rows)
  .filter(([, ,value])=>typeof value==='number').map(row=>[row[0],row]));
 const recordBalanceSettings=enemySettingGroups.flatMap(([, ,rows])=>rows.map(([key])=>key))
  .filter(key=>!["hashMode","hashCellSize","hashGrid","overloadCautionPercent","overloadDangerPercent"].includes(key));
 const settingNumberSuffix={
- spawnInitial:'마리/초',spawnRateLimit:'마리/초',spawnStep:'마리/초',
- spawnPeriod:'초',enemyLimit:'마리',hashCellSize:'단위',
+ ...Object.fromEntries(EnemyTypes.ids.flatMap(id=>enemyFields.map(([field,,,,,suffix])=>[EnemyTypes.settingKey(id,field),suffix]))),
+ enemyLimit:'마리',hashCellSize:'단위',
  collisionPushSpeed:'단위/초',collisionIterations:'회',enemyActiveRange:'단위',enemyViewMargin:'단위',enemyFarInterval:'초',
  overloadSpeedMultiplier:'배',overloadDamageMultiplier:'배'
 };
@@ -81,7 +93,7 @@ const Defaults=Object.fromEntries(SettingRows.filter(r=>r[2]!=='action').map(r=>
 const cloneSettings=x=>JSON.parse(JSON.stringify(x));
 const Settings=cloneSettings(Defaults);
 const SETTINGS_STORAGE_KEY='surmowval.settings';
-const SETTINGS_SCHEMA_VERSION=1;
+const SETTINGS_SCHEMA_VERSION=2;
 const TOUCH_LAYOUT_IDS=['touchReload','touchStats','touchPause','touchMute'];
 
 function loadSettings(){
@@ -117,7 +129,8 @@ function loadSettings(){
     Settings.layout[key]={x:Math.max(0,Math.min(1,position.x)),y:Math.max(0,Math.min(1,position.y))};
    }
   }
-  if(!saved.schemaVersion||saved.schemaVersion<SETTINGS_SCHEMA_VERSION)saveSettings();
+  // Normal spawn keys are unchanged. Absent per-type keys keep their new defaults.
+  if(!saved.schemaVersion||saved.schemaVersion<SETTINGS_SCHEMA_VERSION)saveSettings(true);
  }catch{}
 }
 function saveSettings(force=false){

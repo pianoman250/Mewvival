@@ -47,13 +47,12 @@
   const advancedHome = { id: "advanced", label: "고급 설정", entries: [], advanced: true };
   const keyNames = { up: "위로 이동", down: "아래로 이동", left: "왼쪽으로 이동", right: "오른쪽으로 이동", reload: "재장전", stats: "스탯 확인", fps: "FPS 표시", mute: "전체 음소거", pause: "일시정지" };
   const mobileNames = ["재장전", "스탯", "일시정지", "음소거"];
-  const detail = {spawnStep:'각 증가 주기마다 초당 생성량에 더하는 값입니다.',spawnPeriod:'초당 생성량이 한 단계 오르기까지 걸리는 게임 진행 시간입니다.',spawnRateLimit:`모든 몹을 합산한 초당 목표 생성량을 최대 ${MAX_TOTAL_SPAWN_RATE}까지 설정할 수 있습니다.`,enemyLimit:'동시 존재 상한은 최대 500까지 설정할 수 있습니다. 낮추면 기존 몹은 그대로 두고 새 생성을 멈춥니다.',hashMode:'AABB는 충돌 영역이 닿는 모든 셀에, Center는 중심 셀에 등록합니다.',enemyFarInterval:'화면과 플레이어에서 멀리 떨어진 몹의 이동을 묶어 처리하는 주기입니다.',scale:'객체의 그림 크기만 변경합니다. 충돌 판정은 유지됩니다.',cap:'초당 렌더링 횟수를 제한합니다. 게임 진행 속도는 유지됩니다.',motion:'이동 및 대기 애니메이션을 켜거나 끕니다. 표정 애니메이션은 추후 연동됩니다.',particles:'적 처치 등의 입자 효과를 표시합니다.',grid:'배경 격자를 표시합니다.',fullscreen:'브라우저 전체 화면을 전환합니다.',master:'모든 사운드의 전체 출력 크기입니다.',combat:'무기 발사음의 출력 크기입니다.',effects:'피격 및 경험치 등 효과음의 출력 크기입니다.',ui:'레벨업 등 UI 효과음의 출력 크기입니다.',music:'배경 음악 출력 크기입니다. 추후 지원합니다.',uiScale:'HUD의 표시 크기를 변경합니다.',opacity:'HUD의 불투명도를 변경합니다.',hp:'플레이어 체력 바를 표시합니다.',ammo:'탄창 바를 표시합니다.',damage:'적에게 가한 피해량을 표시합니다.',xp:'획득 경험치를 표시합니다.',unit:'스탯의 거리 단위를 변경합니다.',language:'표시 언어입니다. 영어는 추후 지원합니다.',autoReload:'탄창이 비면 자동으로 재장전합니다.',bindings:'PC 단축키를 변경합니다.',stickSize:'모바일 조이스틱 크기를 변경합니다.',stickOpacity:'조이스틱 불투명도를 변경합니다.',stickMode:'고정 위치 또는 터치 위치에 조이스틱을 배치합니다.',buttonSize:'모바일 버튼 크기를 변경합니다.',layout:'모바일 버튼을 드래그하여 배치합니다.',vibration:'지원 기기에서 피격 시 진동합니다.',countdown:'게임 시작 전 대기 시간입니다.',backgroundPause:'페이지가 숨겨지면 게임을 정지합니다.',backgroundMute:'페이지가 숨겨지면 소리를 끕니다.',reset:'모든 설정을 기본값으로 복원합니다.',baseResolution:'렌더링 기준 해상도를 선택합니다. 화면 비율은 유지됩니다.',customW:'사용자 지정 기준 가로 픽셀 수입니다.',customH:'사용자 지정 기준 가로 픽셀 수입니다.',resolution:'기준 해상도에 적용할 배율입니다.',density:'생성하는 파티클 수의 배율입니다.',smoothing:'이미지 확대 시 보간을 적용합니다.',voices:'동시 재생할 효과음의 최대 개수입니다.',fps:'실제 렌더링 FPS를 표시합니다. F2로 전환할 수 있습니다.',frameTime:'렌더링 프레임 간 평균 시간입니다.',hitboxes:'노란 사각형은 몹끼리의 충돌 영역, 파란 점선 원은 투사체 피격 범위, 녹색 원은 플레이어 몸체입니다.',objects:'현재 게임 객체 수를 표시합니다.',camera:'카메라의 월드 좌표를 표시합니다.',audioDebug:'오디오 활성 음성과 상태를 표시합니다.',profiler:'실행 세션 동안만 성능을 측정합니다. 기본적으로 꺼져 있으며 측정 자료는 JSON/CSV로 로컬 저장할 수 있습니다.',autosave:'설정 변경을 브라우저에 자동 저장합니다.'};
+  const detail = {enemyLimit:'동시 존재 상한은 최대 500까지 설정할 수 있습니다. 낮추면 기존 몹은 그대로 두고 새 생성을 멈춥니다.',hashMode:'AABB는 충돌 영역이 닿는 모든 셀에, Center는 중심 셀에 등록합니다.',enemyFarInterval:'화면과 플레이어에서 멀리 떨어진 몹의 이동을 묶어 처리하는 주기입니다.',scale:'객체의 그림 크기만 변경합니다. 충돌 판정은 유지됩니다.',cap:'초당 렌더링 횟수를 제한합니다. 게임 진행 속도는 유지됩니다.',motion:'이동 및 대기 애니메이션을 켜거나 끕니다. 표정 애니메이션은 추후 연동됩니다.',particles:'적 처치 등의 입자 효과를 표시합니다.',grid:'배경 격자를 표시합니다.',fullscreen:'브라우저 전체 화면을 전환합니다.',master:'모든 사운드의 전체 출력 크기입니다.',combat:'무기 발사음의 출력 크기입니다.',effects:'피격 및 경험치 등 효과음의 출력 크기입니다.',ui:'레벨업 등 UI 효과음의 출력 크기입니다.',music:'배경 음악 출력 크기입니다. 추후 지원합니다.',uiScale:'HUD의 표시 크기를 변경합니다.',opacity:'HUD의 불투명도를 변경합니다.',hp:'플레이어 체력 바를 표시합니다.',ammo:'탄창 바를 표시합니다.',damage:'적에게 가한 피해량을 표시합니다.',xp:'획득 경험치를 표시합니다.',unit:'스탯의 거리 단위를 변경합니다.',language:'표시 언어입니다. 영어는 추후 지원합니다.',autoReload:'탄창이 비면 자동으로 재장전합니다.',bindings:'PC 단축키를 변경합니다.',stickSize:'모바일 조이스틱 크기를 변경합니다.',stickOpacity:'조이스틱 불투명도를 변경합니다.',stickMode:'고정 위치 또는 터치 위치에 조이스틱을 배치합니다.',buttonSize:'모바일 버튼 크기를 변경합니다.',layout:'모바일 버튼을 드래그하여 배치합니다.',vibration:'지원 기기에서 피격 시 진동합니다.',countdown:'게임 시작 전 대기 시간입니다.',backgroundPause:'페이지가 숨겨지면 게임을 정지합니다.',backgroundMute:'페이지가 숨겨지면 소리를 끕니다.',reset:'모든 설정을 기본값으로 복원합니다.',baseResolution:'렌더링 기준 해상도를 선택합니다. 화면 비율은 유지됩니다.',customW:'사용자 지정 기준 가로 픽셀 수입니다.',customH:'사용자 지정 기준 가로 픽셀 수입니다.',resolution:'기준 해상도에 적용할 배율입니다.',density:'생성하는 파티클 수의 배율입니다.',smoothing:'이미지 확대 시 보간을 적용합니다.',voices:'동시 재생할 효과음의 최대 개수입니다.',fps:'실제 렌더링 FPS를 표시합니다. F2로 전환할 수 있습니다.',frameTime:'렌더링 프레임 간 평균 시간입니다.',hitboxes:'노란 사각형은 몹끼리의 충돌 영역, 파란 점선 원은 투사체 피격 범위, 녹색 원은 플레이어 몸체입니다.',objects:'현재 게임 객체 수를 표시합니다.',camera:'카메라의 월드 좌표를 표시합니다.',audioDebug:'오디오 활성 음성과 상태를 표시합니다.',profiler:'실행 세션 동안만 성능을 측정합니다. 기본적으로 꺼져 있으며 측정 자료는 JSON/CSV로 로컬 저장할 수 있습니다.',autosave:'설정 변경을 브라우저에 자동 저장합니다.'};
   Object.assign(detail, {
     records: "이 브라우저에 저장된 모든 버전의 플레이 기록을 삭제합니다.",
     controlEnvironment: "현재 입력 장치에 맞는 조작 설정을 표시합니다. 이 옵션은 게임 조작 자체에 영향을 주지 않습니다.",
     expression: "캐릭터 표정 애니메이션입니다. 추후 지원합니다.",
     allStats: "아직 획득하지 못한 스탯을 확인하는 옵션입니다. 추후 지원합니다.",
-    spawnInitial: "게임이 시작된 첫 구간의 초당 몹 생성량입니다.",
     hashCellSize: "충돌 후보를 찾는 공간 해싱 격자의 한 칸 크기입니다.",
     enemyCollision: "몹끼리의 몸체 충돌과 위치 보정을 켜거나 끕니다.",
     playerEnemyCollision: "플레이어와 몹이 서로 파고들지 않도록 위치를 보정합니다. 접촉 피해는 유지됩니다.",
@@ -72,6 +71,19 @@
     overloadDamageMultiplier: "과밀 중 몹 접촉 피해에 적용할 배율입니다.",
     customH: "사용자 지정 기준 세로 픽셀 수입니다."
   });
+  const enemyFieldDetails = {
+    hp: "몹의 최대 체력입니다. 진행 중에 바꾸면 현재 체력 비율을 유지합니다.",
+    speed: "과밀 배율이 적용되기 전 몹의 이동속도입니다.",
+    damage: "과밀 배율이 적용되기 전 몹의 접촉 피해입니다.",
+    spawnStart: "이 시간이 지나면 이 종류가 생성되기 시작합니다.",
+    spawnInitial: "등장 시작 시점의 초당 생성량입니다.",
+    spawnStep: "증가 주기마다 이 종류의 초당 생성량에 더하는 값입니다.",
+    spawnPeriod: "초당 생성량이 한 단계 오르기까지 걸리는 시간입니다.",
+    spawnRateLimit: "이 종류의 초당 목표 생성량 상한입니다."
+  };
+  for (const id of EnemyTypes.ids) {
+    for (const [field, description] of Object.entries(enemyFieldDetails)) detail[EnemyTypes.settingKey(id,field)] = description;
+  }
 
   const inputMedia = Object.fromEntries([
     "(pointer: coarse)", "(any-pointer: coarse)", "(pointer: fine)", "(any-pointer: fine)",

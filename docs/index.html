@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Surmowval v0.9.2</title>
+<title>Surmowval v0.9.3</title>
 <style>
 *{box-sizing:border-box;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}input,textarea,[contenteditable="true"]{user-select:text;-webkit-user-select:text}html,body{margin:0;width:100%;height:100%;min-height:100%;overflow:hidden;background:#0f1419;color:#dce6f0;font:15px system-ui,"Malgun Gothic",sans-serif}
 canvas{display:block;width:100%;height:100%}
@@ -168,7 +168,7 @@ body.modal-open #touchControls{display:none!important}
   <input id="recordsFile" type="file" accept=".json,application/json" hidden>
  </footer>
 </dialog>
-<div id="countdownDisplay" hidden></div>
+<div id="countdownDisplay" hidden><span id="countdownNumber"></span></div>
 <section id="startupError" role="alert" hidden><h1>게임을 시작할 수 없어요</h1><p id="startupErrorDetail"></p></section>
 <script>
 function showStartupError(event) {
@@ -185,6 +185,7 @@ function showStartupError(event) {
 }
 window.addEventListener("error",showStartupError,true);
 </script>
+<script src="enemy-types.js"></script>
 <script src="settings.js"></script><script src="settings-ui.js"></script><script src="sound-presets.js"></script>
 <script src="sound-engine.js"></script>
 <script src="performance-profiler.js"></script>
@@ -194,15 +195,21 @@ window.addEventListener("error",showStartupError,true);
 <script src="play-records-ui.js"></script>
 <script>
 "use strict";
-const VERSION="0.9.2";
+const VERSION="0.9.3";
 const MAP=7500, DT=1/60, PLAYER_SPEED=500, MAX_HP=100, TPS=60;
 const UPGRADE_INVULNERABILITY_SECONDS=1;
 const VIEW_HEIGHT=1080, MAX_FRAME_DELTA=.25;
+const GEM_STYLES={
+ 1:{radius:6,color:"#55bf8b"},2:{radius:8,color:"#62d6b0"},3:{radius:10,color:"#6e9fff"},
+ 5:{radius:12,color:"#c18aff"},10:{radius:14,color:"#f2be65"},20:{radius:16,color:"#ff91af"}
+};
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), rand=(a,b)=>a+Math.random()*(b-a), d2=(a,b)=>(a.x-b.x)**2+(a.y-b.y)**2;
 let GRAPHICS_SCALE=Settings.scale/100;
 const spriteURLs=Array.from({length:8},(_,i)=>`./assets/player/normal/player_${i}.png`);
 const sprites=spriteURLs.map(src=>{const im=new Image();im.src=src;return im});
-const enemySprite=new Image();enemySprite.src='./assets/enemy/enemy_normal.png';
+const enemySpriteURLs=Object.fromEntries(EnemyTypes.ids.map(type=>[type,EnemyTypes.directions.map(direction=>`./assets/enemy/enemy_${type}_${direction}.png`)]));
+const enemySprites=Object.fromEntries(Object.entries(enemySpriteURLs).map(([type,urls])=>
+ [type,urls.map(src=>{const image=new Image();image.src=src;return image})]));
 const mapItemSpriteURLs={"medkit":"./assets/items/medkit.png","magnet":"./assets/items/magnet.png"};
 const mapItemSprites=Object.fromEntries(Object.entries(mapItemSpriteURLs).map(([kind,src])=>{
  const image=new Image();image.src=src;return [kind,image];
@@ -270,6 +277,7 @@ profiler.setMetadataProvider(()=>({
 window.togglePerformanceProfiler=()=>profiler.toggle();
 window.performanceProfilerEnabled=()=>profiler.enabled;
 let s,keys=new Set(),acc=0,last=performance.now(),paused=false,statsOpen=false,autoPaused=false,muted=false,menuSignature="";
+let enemyConfigs=EnemySimulation.createConfigs(Settings);
 let playRecord=null;
 function hasCustomBalance(){
  return recordBalanceSettings.some(key=>Settings[key]!==Defaults[key]);
@@ -302,7 +310,7 @@ function finishPlayRecord(endReason){
   $(endReason==="quit"?"startRecordNotice":"gameOverRecordNotice").textContent=error.message;
  }
 }
-function makeState(){return {p:{x:MAP/2,y:MAP/2,hp:100,maxHp:100,speed:500,level:1,xp:0,damageCd:0,upgradeProtectedUntil:0,regen:0,moveX:0,moveY:1,attackX:1,attackY:0,attackRelease:0},weapon:"pistol",weaponLevel:1,parts:{},ammo:12,reload:0,reloadDelay:0,cooldown:0,enemies:[],overloadStage:"normal",shots:[],gems:[],mapItems:MapItems.create(),drones:[],fields:[],particles:[],texts:[],stacks:{},choices:[],pending:0,elapsed:0,kills:0,spawnCredit:0,empCooldown:0,uid:0,seed:Math.random()*1e9|0};}
+function makeState(){return {p:{x:MAP/2,y:MAP/2,hp:100,maxHp:100,speed:500,level:1,xp:0,damageCd:0,upgradeProtectedUntil:0,regen:0,moveX:0,moveY:1,attackX:1,attackY:0,attackRelease:0},weapon:"pistol",weaponLevel:1,parts:{},ammo:12,reload:0,reloadDelay:0,cooldown:0,enemies:[],overloadStage:"normal",shots:[],gems:[],mapItems:MapItems.create(),drones:[],fields:[],particles:[],texts:[],stacks:{},choices:[],pending:0,elapsed:0,kills:0,spawnCredits:EnemyTypes.ids.map(()=>0),spawnReady:EnemyTypes.ids.map(()=>0),spawnCursor:0,empCooldown:0,uid:0,seed:Math.random()*1e9|0};}
 function sound(id,bus,gap){soundEngine.play(id,bus,gap)}
 function toggleMute(){Settings.mutes.master=!Settings.mutes.master;saveSettings();applyGameSettings()}
 addEventListener('pointerdown',()=>soundEngine.unlock(),true);
@@ -371,9 +379,27 @@ function syncDrones(){while(s.drones.length<(s.stacks.familiar||0))s.drones.push
 function gameView(){
  return EnemySimulation.cameraView(s.p,canvas.width/canvas.height*VIEW_HEIGHT,VIEW_HEIGHT,MAP);
 }
-function spawnEnemy(x,y){
- const enemy={x,y,hp:50,maxHp:50,uid:s.uid++,speed:300,farTime:0,active:false,...EnemySimulation.NORMAL_ENEMY};
+function syncEnemyConfigs(){
+ const configs=EnemySimulation.createConfigs(Settings);
+ const changed=configs.filter((config,i)=>{
+  const previous=enemyConfigs[i];
+  return config.hp!==previous.hp||config.speed!==previous.speed||config.damage!==previous.damage;
+ });
+ enemyConfigs=configs;
+ for(const config of changed)for(const enemy of s.enemies){
+  if(enemy.type!==config.id)continue;
+  if(enemy.maxHp!==config.hp){enemy.hp=enemy.hp/enemy.maxHp*config.hp;enemy.maxHp=config.hp}
+  enemy.speed=config.speed;
+  enemy.damage=config.damage;
+ }
+}
+function spawnEnemy(x,y,config=enemyConfigs[0]){
+ const type=config.id;
+ const enemy={x,y,type,hp:config.hp,maxHp:config.hp,uid:s.uid++,speed:config.speed,damage:config.damage,farTime:0,active:false,
+  direction:2,...EnemyTypes.definitions[type].body};
  EnemySimulation.clampEnemy(enemy,MAP);
+ const dx=s.p.x-enemy.x,dy=s.p.y-enemy.y;
+ if(dx||dy)enemy.direction=EnemySimulation.directionIndex(dx,dy);
  s.enemies.push(enemy);
  return enemy;
 }
@@ -399,16 +425,16 @@ function updateOverload(livingCount){
  if(stage==="overload")sound("overload_start","ui",0);
  else if(stage==="danger")sound("overload_danger","ui",0);
 }
-function spawnOutside({x:cx,y:cy,width:viewW,height:h}){
+function spawnOutside({x:cx,y:cy,width:viewW,height:h},config){
  let lo=215,hi=615;
  let rects=[[cx-hi,cy-hi,cx-lo,cy+h+hi],[cx+viewW+lo,cy-hi,cx+viewW+hi,cy+h+hi],[cx-lo,cy-hi,cx+viewW+lo,cy-lo],[cx-lo,cy+h+lo,cx+viewW+lo,cy+h+hi]];
  let valid=rects.map(([l,t,r,b])=>[Math.max(15,l),Math.max(15,t),Math.min(MAP-15,r),Math.min(MAP-15,b)]).filter(([l,t,r,b])=>r>l&&b>t);
  if(!valid.length)return false;let weights=valid.map(([l,t,r,b])=>(r-l)*(b-t)),total=weights.reduce((a,b)=>a+b,0),pick=Math.random()*total,idx=0;
  for(;idx<weights.length-1;idx++){pick-=weights[idx];if(pick<0)break}
- let [l,t,r,b]=valid[idx];spawnEnemy(rand(l,r),rand(t,b));return true;
+ let [l,t,r,b]=valid[idx];spawnEnemy(rand(l,r),rand(t,b),config);return true;
 }
 function shoot(origin,angle,damage,range,speed,pierce,color){s.shots.push({x:origin.x,y:origin.y,vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed,remaining:range,damage,pierce,hit:new Set(),color})}
-function damageEnemy(e,damage){if(e.hp<=0)return;let v=damage;e.hp-=v;if(Settings.damage)addFloat(e.x,e.y,Math.round(v),"#f1d7a0");if(e.hp<=0){s.kills++;const roll=Math.random(),xp=roll<.72?1:roll<.92?2:roll<.985?3:5;
+function damageEnemy(e,damage){if(e.hp<=0)return;let v=damage;e.hp-=v;if(Settings.damage)addFloat(e.x,e.y,Math.round(v),"#f1d7a0");if(e.hp<=0){s.kills++;const xp=EnemyTypes.rollXp(e.type);
 s.gems.push({x:e.x,y:e.y,xp,attract:false});
 for(let i=0;Settings.particles&&i<Math.round(16*Settings.density/100)&&s.particles.length<1200;i++){const a=rand(0,Math.PI*2),v=rand(65,230),life=rand(.6,.9);s.particles.push({x:e.x,y:e.y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,life,maxLife:life,size:rand(5,9),color:["#dce8f5","#69c9a1","#8ba5bd"][i%3]})}s.p.hp=Math.min(s.p.maxHp,s.p.hp+(s.stacks.kill_heal||0)*UP.kill_heal.v);sound("enemy_death","effects",.05)}}
 function reload(manual=false){let cap=magazineSize();if(s.reload>0||s.ammo>=cap||(!manual&&s.ammo>0))return false;s.reload=weaponStats().reloadTime;s.reloadVisualDuration=s.reload;s.cooldown=0;sound("reload","combat");return true}
@@ -423,7 +449,7 @@ function updateCombat(dt){
  if(nearest&&s.cooldown<=0){let a=Math.atan2(nearest.y-s.p.y,nearest.x-s.p.x);for(let i=0;i<ws.count;i++){let off=ws.count>1?(i/(ws.count-1)-.5)*ws.spread*Math.PI/180:0;shoot(s.p,a+off,ws.damage,ws.range,ws.speed,ws.pierce, "#f1d7a0")}s.ammo--;s.cooldown=1/ws.rate;sound(s.weapon,"combat",.025);if(s.ammo===0)sound("empty_magazine","combat");}
 }
 function updateDrones(dt){syncDrones();s.drones.forEach((d,i)=>{let angle=s.elapsed*.8+Math.PI+i*.8,tx=s.p.x+Math.cos(angle)*52,ty=s.p.y+Math.sin(angle)*52,l=Math.hypot(tx-d.x,ty-d.y);if(l){d.x+=(tx-d.x)/l*Math.min(l,650*dt);d.y+=(ty-d.y)/l*Math.min(l,650*dt)}d.cool=Math.max(0,d.cool-dt);if(d.cool<=0){let t=s.enemies.filter(e=>e.hp>0&&d2(e,d)<350**2).sort((a,b)=>d2(a,d)-d2(b,d))[0];if(t){shoot(d,Math.atan2(t.y-d.y,t.x-d.x),10,350,800,0,"#55bf8b");d.cool=1;sound("familiar","combat",.08)}}})}
-function updateFields(dt){if(!s.stacks.emp){s.fields=[];return}let f=s.fields[0];if(!f){f={x:s.p.x,y:s.p.y,tick:0};s.fields=[f]}f.x=s.p.x;f.y=s.p.y;f.tick-=dt;if(f.tick<=0){f.tick+=.25;let hit=false;for(const e of s.enemies)if(e.hp>0&&d2(e,f)<=180**2){hit=true;damageEnemy(e,4*s.stacks.emp)}if(hit)sound("emp","effects",.25)}}
+function updateFields(dt){if(!s.stacks.emp){s.fields=[];return}let f=s.fields[0];if(!f){f={x:s.p.x,y:s.p.y,tick:0};s.fields=[f]}f.x=s.p.x;f.y=s.p.y;f.tick-=dt;if(f.tick<=0){f.tick+=.25;let hit=false;for(const e of s.enemies)if(e.hp>0&&d2(e,f)<=(180+e.radius-EnemyTypes.baseRadius)**2){hit=true;damageEnemy(e,4*s.stacks.emp)}if(hit)sound("emp","effects",.25)}}
 function updateEnemies(dt,view,measurement){
  const started=measurement?.beginScope("update.enemies");
  const overloaded=s.overloadStage==="overload";
@@ -431,24 +457,22 @@ function updateEnemies(dt,view,measurement){
  const nearby=EnemySimulation.updateMovement(s.enemies,s.p,view,dt,s.stacks.slow_field||0,Settings,MAP,speedMultiplier);
  const canTakeContactDamage=s.p.damageCd<=0&&s.elapsed+1e-9>=s.p.upgradeProtectedUntil;
  // Record contact before any position correction so separation cannot cancel damage.
- let touched=canTakeContactDamage&&nearby.some(e=>EnemySimulation.touchingPlayer(s.p,e));
+ let contactDamage=canTakeContactDamage?EnemySimulation.maxContactDamage(s.p,nearby):0;
  const playerBody=Settings.playerEnemyCollision?s.p:null;
- if(playerBody&&EnemySimulation.solvePlayerContacts(playerBody,nearby,MAP))touched=true;
+ if(playerBody)contactDamage=EnemySimulation.solvePlayerContacts(playerBody,nearby,MAP,contactDamage);
  const candidates=EnemySimulation.collisionCandidates(s.enemies,nearby,s.p,view,Settings,dt);
  if(measurement)measurement.endScope("update.enemies",started);
  EnemySimulation.solve(candidates,dt,Settings,MAP,measurement,playerBody,nearby.length);
  const contactStarted=measurement?.beginScope("update.enemies");
- if(canTakeContactDamage&&!touched){
-  touched=nearby.some(e=>EnemySimulation.touchingPlayer(s.p,e));
- }
- if(touched&&canTakeContactDamage){
+ if(canTakeContactDamage)contactDamage=EnemySimulation.maxContactDamage(s.p,nearby,contactDamage);
+ if(contactDamage>0&&canTakeContactDamage){
   const damageMultiplier=overloaded?Settings.overloadDamageMultiplier:1;
-  s.p.hp=Math.max(0,s.p.hp-10*damageMultiplier);
+  s.p.hp=Math.max(0,s.p.hp-contactDamage*damageMultiplier);
   s.p.damageCd=.25;if(Settings.vibration)navigator.vibrate?.(35);s.p.hitUntil=s.elapsed+.3;sound("player_hit","effects");
  }
  if(measurement)measurement.endScope("update.enemies",contactStarted);
 }
-function updateShots(dt){let alive=[];for(let b of s.shots){let dx=b.vx*dt,dy=b.vy*dt,len=Math.hypot(dx,dy),factor=Math.min(1,b.remaining/Math.max(len,.001));b.x+=dx*factor;b.y+=dy*factor;b.remaining-=len*factor;let hit=false;for(let e of s.enemies){if(e.hp>0&&!b.hit.has(e.uid)&&d2(e,b)<25**2){damageEnemy(e,b.damage);b.hit.add(e.uid);if(b.pierce<=0){hit=true;break}b.pierce--}}if(!hit&&b.remaining>0)alive.push(b)}s.shots=alive;s.enemies=s.enemies.filter(e=>e.hp>0)}
+function updateShots(dt){let alive=[];for(let b of s.shots){let dx=b.vx*dt,dy=b.vy*dt,len=Math.hypot(dx,dy),factor=Math.min(1,b.remaining/Math.max(len,.001));b.x+=dx*factor;b.y+=dy*factor;b.remaining-=len*factor;let hit=false;for(let e of s.enemies){if(e.hp>0&&!b.hit.has(e.uid)&&d2(e,b)<e.shotRadius**2){damageEnemy(e,b.damage);b.hit.add(e.uid);if(b.pierce<=0){hit=true;break}b.pierce--}}if(!hit&&b.remaining>0)alive.push(b)}s.shots=alive;s.enemies=s.enemies.filter(e=>e.hp>0)}
 function updateGems(dt,range=MapItems.pullRange(s.stacks.magnet)){
  let xp=0,kept=0;
  for(const gem of s.gems){
@@ -473,7 +497,7 @@ function update(dt){
  updatePlayer(dt);if(profiling)profiler.endScope("update.player",mark);
  const view=gameView(),measurement=profiling?profiler:null;
  if(profiling)mark=profiler.beginScope("update.spawn");
- const spawned=EnemySimulation.advanceSpawn(s,spawnSeconds,dt,Settings,()=>spawnOutside(view));
+ const spawned=EnemySimulation.advanceSpawn(s,spawnSeconds,dt,enemyConfigs,Settings.enemyLimit,config=>spawnOutside(view,config));
  if(profiling){
   profiler.endScope("update.spawn",mark);
   profiler.recordEnemyTick(spawned);
@@ -553,15 +577,19 @@ function drawWorld(){
  if(Settings.hashGrid)drawHashGrid(ctx,view);
  if(profiling)profiler.endScope("render.background",mark);
  if(profiling)mark=profiler.beginScope("render.enemies");
- for(let e of s.enemies){
-  const size=42*GRAPHICS_SCALE;
-  if(enemySprite.complete&&enemySprite.naturalWidth){
-   const bounce=Settings.motion?Math.sin(s.elapsed*10+(e.uid||0)*1.7)*1.8:0;if(profiling)profiler.countImageDraw();ctx.drawImage(enemySprite,e.x-size/2,e.y-size/2-bounce,size,size);
+ for(const e of s.enemies){
+  const size=e.spriteSize*GRAPHICS_SCALE,half=size/2;
+  if(e.x+half<cx||e.x-half>cx+viewW||e.y+half<cy||e.y-half-7>cy+viewH)continue;
+  const sprite=enemySprites[e.type][e.direction];
+  if(sprite.complete&&sprite.naturalWidth){
+   if(profiling)profiler.countImageDraw();
+   ctx.drawImage(sprite,e.x-half,e.y-half,size,size);
   }else{
-   ctx.fillStyle=e.hp<35?"#bd5252":"#59616b";ctx.beginPath();ctx.arc(e.x,e.y,15*GRAPHICS_SCALE,0,Math.PI*2);ctx.fill();
+   ctx.fillStyle=e.hp<e.maxHp*.7?"#bd5252":"#59616b";ctx.beginPath();ctx.arc(e.x,e.y,e.radius*GRAPHICS_SCALE,0,Math.PI*2);ctx.fill();
   }
-  ctx.fillStyle="#151b22";ctx.fillRect(e.x-17*GRAPHICS_SCALE,e.y-size/2-7,34*GRAPHICS_SCALE,4);
-  ctx.fillStyle=e.hp<35?"#ef7777":"#e06d78";ctx.fillRect(e.x-17*GRAPHICS_SCALE,e.y-size/2-7,34*GRAPHICS_SCALE*clamp(e.hp/e.maxHp,0,1),4);
+  const barWidth=size*(34/42),barX=e.x-barWidth/2,barY=e.y-half-7;
+  ctx.fillStyle="#151b22";ctx.fillRect(barX,barY,barWidth,4);
+  ctx.fillStyle=e.hp<e.maxHp*.7?"#ef7777":"#e06d78";ctx.fillRect(barX,barY,barWidth*clamp(e.hp/e.maxHp,0,1),4);
  }
  if(profiling)profiler.endScope("render.enemies",mark);
  if(profiling)mark=profiler.beginScope("render.effects");
@@ -571,7 +599,12 @@ function drawWorld(){
  MapItems.draw(ctx,s.mapItems,view,s.elapsed,GRAPHICS_SCALE,Settings.motion,mapItemSprites,profiling?profiler:null);
  if(profiling)profiler.endScope("render.mapItems",mark);
  if(profiling)mark=profiler.beginScope("render.objects");
- for(let g of s.gems){ctx.fillStyle=g.xp>=5?"#c18aff":g.xp>=3?"#6e9fff":g.xp>=2?"#62d6b0":"#55bf8b";ctx.beginPath();ctx.arc(g.x,g.y+Math.sin(s.elapsed*4+g.x*.03)*1.5,(g.xp>=5?12:g.xp>=3?10:g.xp>=2?8:6)*(1+.06*Math.sin(s.elapsed*5+g.y*.03)),0,Math.PI*2);ctx.fill()}
+ for(const g of s.gems){
+  const {color,radius}=GEM_STYLES[g.xp]??GEM_STYLES[1];
+  const y=g.y+Math.sin(s.elapsed*4+g.x*.03)*1.5;
+  ctx.fillStyle=color;ctx.beginPath();ctx.arc(g.x,y,radius*(1+.06*Math.sin(s.elapsed*5+g.y*.03)),0,Math.PI*2);ctx.fill();
+  if(g.xp>=10){ctx.strokeStyle="#fff4d9";ctx.lineWidth=2;ctx.stroke()}
+ }
  for(let f of s.fields){ctx.globalAlpha=.2;ctx.fillStyle="#55aaf5";ctx.beginPath();ctx.arc(f.x,f.y,180,0,7);ctx.fill();ctx.globalAlpha=1} if((s.stacks.slow_field||0)>0){
   ctx.save();
   ctx.globalAlpha=.18;
@@ -600,7 +633,7 @@ function drawWorld(){
  if(Settings.hitboxes){
   ctx.save();ctx.lineWidth=1.5;
   ctx.strokeStyle="#86bdf5";ctx.setLineDash([5,4]);ctx.beginPath();
-  for(const e of s.enemies){ctx.moveTo(e.x+25,e.y);ctx.arc(e.x,e.y,25,0,Math.PI*2)}
+  for(const e of s.enemies){ctx.moveTo(e.x+e.shotRadius,e.y);ctx.arc(e.x,e.y,e.shotRadius,0,Math.PI*2)}
   ctx.stroke();
   ctx.setLineDash([]);ctx.strokeStyle="#ffdb77";
   for(const e of s.enemies){const box=EnemySimulation.bounds(e);ctx.strokeRect(box.left,box.top,e.width,e.height)}
@@ -772,15 +805,21 @@ function frame(now){
   if(Settings.audioDebug)lines.push(`Audio: ${soundEngine.voices.size}/${Settings.voices} · ${soundEngine.ctx?.state||'대기'}`);
   $("fpsCounter").textContent=lines.join('\n');fpsStart=now;fpsFrames=0;
  }
- $("countdownDisplay").hidden=!started||now>=countdownEnd||settingsOpen;$("countdownDisplay").textContent=Math.ceil((countdownEnd-now)/1000);
+ const countdown=$("countdownDisplay");
+ countdown.hidden=!started||now>=countdownEnd||settingsOpen;
+ if(!countdown.hidden)$("countdownNumber").textContent=Math.ceil((countdownEnd-now)/1000);
  renderHudActions();
  if(profiling){
   const stats=profiler.enemyMetrics;
-  EnemySimulation.spawnProfile(spawnClock(),Settings,stats);
+  EnemySimulation.spawnProfile(spawnClock(),enemyConfigs,stats);
   stats.enemies=s.enemies.length;
   stats.overloadActive=s.overloadStage==="overload";
   stats.active=0;
-  for(const enemy of s.enemies)if(enemy.active)stats.active++;
+  for(const id of EnemyTypes.ids)stats[id+"Count"]=0;
+  for(const enemy of s.enemies){
+   stats[enemy.type+"Count"]++;
+   if(enemy.active)stats.active++;
+  }
   stats.inactive=stats.enemies-stats.active;
   stats.hashMode=Settings.hashMode;
   stats.cellSize=Settings.hashCellSize;
@@ -888,7 +927,7 @@ $("gameSettings").onclick=()=>openSettings();
 $("portraitSettings").onclick=()=>openSettings();
 $("quitGame").onclick=()=>gameConfirm("현재 게임을 포기하고 시작 화면으로 돌아갈까요?",()=>{finishPlayRecord("quit");restartGame();started=false;$("startScreen").hidden=false},"게임 포기");
 s=makeState();
-window.applyGameSettings=function(){if(playRecord&&!playRecord.custom&&hasCustomBalance())markPlayCustom();overloadLimits=overloadThresholds();GRAPHICS_SCALE=Settings.scale/100;muted=Settings.mutes.master;soundEngine.applySettings();$("fpsCounter").hidden=![Settings.fps,Settings.frameTime,Settings.objects,Settings.camera,Settings.audioDebug].some(Boolean);$("hud").style.setProperty("--hud-scale",Settings.uiScale/100);for(const id of ["hud","health","hint"]){$(id).style.scale=Settings.uiScale/100;$(id).style.opacity=Settings.opacity/100}stickBase.style.width=stickBase.style.height=132*Settings.stickSize/100+"px";stickBase.style.opacity=Settings.stickOpacity/100;stickKnob.style.width=stickKnob.style.height=50*Settings.stickSize/100+"px";stickKnob.style.left=stickKnob.style.top=39*Settings.stickSize/100+"px";stickBase.style.left="28px";stickBase.style.top="";for(const b of document.querySelectorAll(".touchBtn")){b.style.width=b.style.height=64*Settings.buttonSize/100+"px";let pos=Settings.layout[b.id];b.style.position=pos?"fixed":"relative";b.style.left=pos?`clamp(${32*Settings.buttonSize/100}px, ${pos.x*100}vw, calc(100vw - ${32*Settings.buttonSize/100}px))`:"";b.style.top=pos?`clamp(${32*Settings.buttonSize/100}px, ${pos.y*100}vh, calc(100vh - ${32*Settings.buttonSize/100}px))`:"";b.style.transform=pos?"translate(-50%,-50%)":""}$("touchButtons").style.gridTemplateColumns=`repeat(2,${64*Settings.buttonSize/100}px)`;resize();if(statsOpen)renderStats();};
+window.applyGameSettings=function(){if(playRecord&&!playRecord.custom&&hasCustomBalance())markPlayCustom();syncEnemyConfigs();overloadLimits=overloadThresholds();GRAPHICS_SCALE=Settings.scale/100;muted=Settings.mutes.master;soundEngine.applySettings();$("fpsCounter").hidden=![Settings.fps,Settings.frameTime,Settings.objects,Settings.camera,Settings.audioDebug].some(Boolean);$("hud").style.setProperty("--hud-scale",Settings.uiScale/100);for(const id of ["hud","health","hint"]){$(id).style.scale=Settings.uiScale/100;$(id).style.opacity=Settings.opacity/100}stickBase.style.width=stickBase.style.height=132*Settings.stickSize/100+"px";stickBase.style.opacity=Settings.stickOpacity/100;stickKnob.style.width=stickKnob.style.height=50*Settings.stickSize/100+"px";stickKnob.style.left=stickKnob.style.top=39*Settings.stickSize/100+"px";stickBase.style.left="28px";stickBase.style.top="";for(const b of document.querySelectorAll(".touchBtn")){b.style.width=b.style.height=64*Settings.buttonSize/100+"px";let pos=Settings.layout[b.id];b.style.position=pos?"fixed":"relative";b.style.left=pos?`clamp(${32*Settings.buttonSize/100}px, ${pos.x*100}vw, calc(100vw - ${32*Settings.buttonSize/100}px))`:"";b.style.top=pos?`clamp(${32*Settings.buttonSize/100}px, ${pos.y*100}vh, calc(100vh - ${32*Settings.buttonSize/100}px))`:"";b.style.transform=pos?"translate(-50%,-50%)":""}$("touchButtons").style.gridTemplateColumns=`repeat(2,${64*Settings.buttonSize/100}px)`;resize();if(statsOpen)renderStats();};
 window.onSettingsOpen=()=>{
  settingsOpen=true;
  settingsCountdownRemaining=started?Math.max(0,countdownEnd-performance.now()):0;

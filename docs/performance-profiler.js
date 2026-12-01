@@ -41,6 +41,7 @@
   const SYSTEM_INDEX = Object.fromEntries(SYSTEMS.map(([key], index) => [key, index]));
   const ENEMY_FIELDS = [
     "targetRate", "actualRate", "rateLimited", "overloadActive", "spawned", "enemies", "active", "inactive",
+    ...EnemyTypes.ids.flatMap(id=>[id+"Count",id+"Rate"]),
     "checks", "contacts", "duplicates", "cells", "entries", "maxDensity", "hashMode", "cellSize",
     "iterations", "configuredIterations"
   ];
@@ -388,6 +389,7 @@
       this.elements.profilerEnemies.textContent =
         `목표 ${e.targetRate.toFixed(2)}/초 · 실제 ${e.actualRate.toFixed(2)}/초 · 한도 ${e.rateLimited ? "도달" : "미도달"}\n` +
         `전체 ${e.enemies} · 활성 ${e.active} · 비활성 ${e.inactive}\n` +
+        EnemyTypes.ids.map(id=>`${EnemyTypes.definitions[id].name} ${e[id+"Count"]} · 목표 ${e[id+"Rate"].toFixed(2)}/초`).join(" / ")+"\n" +
         `과밀 이벤트 ${e.overloadActive ? "진행 중" : "대기"}\n` +
         `최근 콜백 검사 ${e.checks} · 충돌 ${e.contacts} · 중복 제외 ${e.duplicates}\n` +
         `${e.hashMode} · 셀 크기 ${e.cellSize} · 셀 ${e.cells} · 등록 ${e.entries} · 최대 밀집 ${e.maxDensity} · 반복 ${e.iterations}/${e.configuredIterations}`;

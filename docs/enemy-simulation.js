@@ -2,42 +2,83 @@
 
 const EnemySimulation = (() => {
   const PLAYER_RADIUS = 15;
-  // The body stays in world units, independent of sprite scaling and player contact.
-  const NORMAL_ENEMY = Object.freeze({ radius: 15, width: 44, height: 36 });
   const CONTACT_EPSILON = .001;
   const COLLISION_SLOP = .05;
   const MULTI_CONTACT_DAMPING = 1.6;
   const CROWD_BRAKE = 6;
   const CROWD_BRAKE_DECAY = .5;
 
-  function spawnProfile(seconds, settings, out) {
-    const steps = Math.floor(seconds / settings.spawnPeriod);
-    const raw = settings.spawnInitial + steps * settings.spawnStep;
-    const limited = raw >= settings.spawnRateLimit;
-    const rate = limited ? settings.spawnRateLimit : raw;
-    if (out) {
-      out.targetRate = rate;
-      out.rateLimited = limited;
-    }
-    return rate;
+  const directionStep = Math.PI / 4;
+  const directionThreshold = Math.cos(Math.PI / 8 + Math.PI / 36);
+  const directionX = EnemyTypes.directions.map((_, i) => Math.cos(i * directionStep));
+  const directionY = EnemyTypes.directions.map((_, i) => Math.sin(i * directionStep));
+
+  function createConfigs(settings) {
+    return EnemyTypes.ids.map(id => {
+      const read = field => settings[EnemyTypes.settingKey(id, field)];
+      return { id, hp: read("hp"), speed: read("speed"), damage: read("damage"),
+        start: read("spawnStart"), initial: read("spawnInitial"), step: read("spawnStep"),
+        period: read("spawnPeriod"), cap: read("spawnRateLimit") };
+    });
   }
 
-  function advanceSpawn(state, seconds, dt, settings, spawn) {
-    const rate = spawnProfile(seconds, settings);
-    const room = settings.enemyLimit - state.enemies.length;
+  function spawnRate(seconds, config) {
+    if (seconds < config.start) return 0;
+    const steps = Math.floor((seconds - config.start) / config.period);
+    return Math.min(config.cap, config.initial + steps * config.step);
+  }
+
+  function spawnProfile(seconds, configs, out) {
+    out.targetRate = 0;
+    out.rateLimited = false;
+    for (const config of configs) {
+      const rate = spawnRate(seconds, config);
+      out[config.id + "Rate"] = rate;
+      out.targetRate += rate;
+      if (seconds >= config.start && rate >= config.cap) out.rateLimited = true;
+    }
+  }
+
+  function advanceSpawn(state, seconds, dt, configs, enemyLimit, spawn) {
+    const credits = state.spawnCredits, ready = state.spawnReady;
+    let room = enemyLimit - state.enemies.length;
     if (room <= 0) {
-      state.spawnCredit = 0;
+      credits.fill(0);
       return 0;
     }
-    const credit = state.spawnCredit + rate * dt;
-    // Keep exact whole-mob thresholds stable against fixed-tick rounding.
-    const whole = Math.floor(credit + 1e-9);
-    state.spawnCredit = whole < room ? Math.max(0, credit - whole) : 0;
-    let spawned = 0;
-    for (let i = 0; i < Math.min(whole, room); i++) {
-      if (spawn()) spawned++;
+    let queued = 0;
+    for (let i = 0; i < configs.length; i++) {
+      const rate = spawnRate(seconds, configs[i]);
+      const credit = rate > 0 ? credits[i] + rate * dt : 0;
+      // Keep exact whole-mob thresholds stable against fixed-tick rounding.
+      const whole = Math.floor(credit + 1e-9);
+      credits[i] = Math.max(0, credit - whole);
+      ready[i] = whole;
+      queued += whole;
     }
+    if (!queued) return 0;
+    const contested = queued > room;
+    let spawned = 0;
+    let cursor = state.spawnCursor;
+    while (room && queued) {
+      if (ready[cursor] > 0) {
+        ready[cursor]--;
+        queued--;
+        if (spawn(configs[cursor])) {
+          spawned++;
+          room--;
+        }
+      }
+      cursor = (cursor + 1) % configs.length;
+    }
+    // Rotate the next contested slot and discard demand while the world is full.
+    if (contested) state.spawnCursor = cursor;
+    if (room === 0) credits.fill(0);
     return spawned;
+  }
+
+  function directionIndex(dx, dy) {
+    return (Math.round(Math.atan2(dy, dx) / directionStep) + directionX.length) % directionX.length;
   }
 
   function cameraView(player, width, height, map) {
@@ -301,7 +342,7 @@ const EnemySimulation = (() => {
     const distance = Math.hypot(dx, dy);
     const minimum = settings.playerEnemyCollision ? minimumDistance(enemy) : 0;
     if (distance > minimum) {
-      const slow = slowLevel && distance <= 190 ? Math.min(.50, slowLevel * .10) : 0;
+      const slow = slowLevel && distance <= 190 + enemy.radius - EnemyTypes.baseRadius ? Math.min(.50, slowLevel * .10) : 0;
       const step = Math.min(enemy.speed * (1 - slow) * dt, distance - minimum);
       let x = dx / distance * step, y = dy / distance * step;
       if (enemy.active && settings.enemyCollision && settings.collisionPushSpeed > 0) {
@@ -311,10 +352,17 @@ const EnemySimulation = (() => {
         x -= Math.sign(x) * Math.min(Math.abs(x), blockX * CROWD_BRAKE);
         y -= Math.sign(y) * Math.min(Math.abs(y), blockY * CROWD_BRAKE);
       }
+      const oldX = enemy.x, oldY = enemy.y;
       enemy.x += x;
       enemy.y += y;
+      clampEnemy(enemy, map);
+      if ((enemy.x !== oldX || enemy.y !== oldY) &&
+          dx * directionX[enemy.direction] + dy * directionY[enemy.direction] < distance * directionThreshold) {
+        enemy.direction = directionIndex(dx, dy);
+      }
+    } else {
+      clampEnemy(enemy, map);
     }
-    clampEnemy(enemy, map);
   }
 
   function updateMovement(enemies, player, view, dt, slowLevel, settings, map, speedMultiplier = 1) {
@@ -396,21 +444,22 @@ const EnemySimulation = (() => {
     return true;
   }
 
-  function solvePlayerContacts(player, enemies, map) {
+  function solvePlayerContacts(player, enemies, map, contactDamage) {
     let playerPushLeft = Math.hypot(player.x - player.prevX, player.y - player.prevY);
-    let touched = false;
     let displaced = false;
     for (const enemy of enemies) {
       const x = player.x, y = player.y;
-      if (separatePlayer(player, enemy, map, playerPushLeft)) touched = true;
+      if (separatePlayer(player, enemy, map, playerPushLeft)) contactDamage = Math.max(contactDamage, enemy.damage);
       if (x !== player.x || y !== player.y) {
         playerPushLeft = Math.max(0, playerPushLeft - Math.hypot(player.x - x, player.y - y));
         displaced = true;
       }
     }
     // A later correction may put the player back in contact with an earlier enemy.
-    if (displaced) for (const enemy of enemies) separatePlayer(player, enemy, map, 0);
-    return touched;
+    if (displaced) for (const enemy of enemies) {
+      if (separatePlayer(player, enemy, map, 0)) contactDamage = Math.max(contactDamage, enemy.damage);
+    }
+    return contactDamage;
   }
 
   function touchingPlayer(player, enemy) {
@@ -418,9 +467,16 @@ const EnemySimulation = (() => {
       (minimumDistance(enemy) + CONTACT_EPSILON) ** 2;
   }
 
+  function maxContactDamage(player, enemies, damage = 0) {
+    for (const enemy of enemies) {
+      if (enemy.damage > damage && touchingPlayer(player, enemy)) damage = enemy.damage;
+    }
+    return damage;
+  }
+
   return {
-    PLAYER_RADIUS, NORMAL_ENEMY, spawnProfile, advanceSpawn, cameraView, bounds,
+    PLAYER_RADIUS, createConfigs, spawnRate, spawnProfile, advanceSpawn, directionIndex, cameraView, bounds,
     buildSpatialHash, buildCenterHash, aabbPairs, centerPairs, overlaps, solve,
-    clampEnemy, updateMovement, collisionCandidates, solvePlayerContacts, touchingPlayer
+    clampEnemy, updateMovement, collisionCandidates, solvePlayerContacts, touchingPlayer, maxContactDamage
   };
 })();
