@@ -4,11 +4,11 @@ const PlayRecordsUI = (() => {
   const pageSize = 40;
   const typeName = { normal: "일반", custom: "커스텀" };
   const reasonName = { game_over: "게임 오버", quit: "게임 포기" };
-  const dateFormat = new Intl.DateTimeFormat("ko-KR", { dateStyle: "medium", timeStyle: "medium" });
+  const dateFormats = new Map(["ko-KR", "en-US"].map(locale => [locale, new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "medium" })]));
   const byId = id => document.getElementById(id);
-  const formatCount = value => value.toLocaleString("ko-KR");
-  const formatDate = iso => dateFormat.format(new Date(iso));
-  const formatEquipment = item => item ? `${item.name} Lv.${item.level}` : "미장착";
+  const formatCount = value => value.toLocaleString(I18n.locale());
+  const formatDate = iso => dateFormats.get(I18n.locale()).format(new Date(iso));
+  const formatEquipment = item => item ? `${I18n.text(item.name)} Lv.${item.level}` : "미장착";
 
   function formatDuration(seconds) {
     const centiseconds = Math.round(seconds * 100);
@@ -19,7 +19,7 @@ const PlayRecordsUI = (() => {
 
   function element(tag, text, className) {
     const node = document.createElement(tag);
-    if (text !== undefined) node.textContent = text;
+    if (text !== undefined) node.textContent = I18n.text(text);
     if (className) node.className = className;
     return node;
   }
@@ -68,7 +68,7 @@ const PlayRecordsUI = (() => {
 
     function report(message, failed = false) {
       const notice = byId("recordsNotice");
-      notice.textContent = message;
+      notice.textContent = I18n.text(message);
       notice.toggleAttribute("data-error", failed);
     }
 
@@ -106,7 +106,7 @@ const PlayRecordsUI = (() => {
         for (const [slot, label] of Object.entries(PART_SLOT_NAMES)) {
           if (!Object.hasOwn(record.parts, slot)) continue;
           const part = record.parts[slot];
-          const rarity = part?.rarity ? ` · ${RNAME[part.rarity]}` : "";
+          const rarity = part?.rarity ? ` · ${rarityName(part.rarity)}` : "";
           addDetail(equipment, label, formatEquipment(part) + rarity, part?.effects);
         }
         content.append(equipment, element("h4", "획득 업그레이드"));
@@ -155,17 +155,17 @@ const PlayRecordsUI = (() => {
       const inVersion = records.filter(record => chosenVersion === "all" || record.version === chosenVersion);
       const best = PlayRecords.personalBests(inVersion);
       byId("bestSurvival").textContent = best ? formatDuration(best.survivalSeconds) : "—";
-      byId("bestScore").textContent = best ? best.score === null ? "미기록" : formatCount(best.score) : "—";
+      byId("bestScore").textContent = best ? best.score === null ? t("미기록") : formatCount(best.score) : "—";
       byId("bestKills").textContent = best ? formatCount(best.kills) : "—";
       byId("bestLevel").textContent = best ? formatCount(best.playerLevel) : "—";
       visible = inVersion.filter(record => chosenType === "all" || record.type === chosenType);
       const sortValue = record => sortBy === "score" ? record.score?.total ?? -1 : record[sortBy];
       visible.sort((a, b) => (sortBy === "recent" ? 0 : sortValue(b) - sortValue(a)) ||
         b.startedAt.localeCompare(a.startedAt) || b.endedAt.localeCompare(a.endedAt));
-      byId("recordsCount").textContent = `${formatCount(visible.length)}건`;
+      byId("recordsCount").textContent = t("{0}건",formatCount(visible.length));
       const empty = byId("recordsEmpty");
       empty.hidden = visible.length > 0 || !byId("recordsStorageError").hidden;
-      empty.textContent = records.length ? "필터에 맞는 기록이 없어요." : "저장된 플레이 기록이 없어요.";
+      empty.textContent = t(records.length ? "필터에 맞는 기록이 없어요." : "저장된 플레이 기록이 없어요.");
       list.replaceChildren();
       renderedCount = 0;
       showMore();
@@ -181,11 +181,11 @@ const PlayRecordsUI = (() => {
         errorMessage = error.message;
       }
       storageError.hidden = !errorMessage;
-      storageError.textContent = errorMessage;
+      storageError.textContent = I18n.text(errorMessage);
       const previousVersion = versionSelect.value;
       const previousVersions = [...new Set(records.map(record => record.version))].filter(item => item !== version);
       previousVersions.sort((a, b) => b.localeCompare(a, undefined, { numeric: true }));
-      versionSelect.replaceChildren(new Option("전체 버전", "all"), new Option(`현재 버전 (v${version})`, version),
+      versionSelect.replaceChildren(new Option(t("전체 버전"), "all"), new Option(t("현재 버전 (v{0})", version), version),
         ...previousVersions.map(item => new Option(`v${item}`, item)));
       versionSelect.value = previousVersion === "all" || previousVersions.includes(previousVersion) ? previousVersion : version;
       byId("recordsClear").disabled = !errorMessage && !records.length;
@@ -251,6 +251,7 @@ const PlayRecordsUI = (() => {
       if (panel.open && (event.key === PlayRecords.storageKey || event.key === null)) reload();
     });
 
+    I18n.onChange(() => { if (panel.open) reload(); });
     return {
       open() {
         if (panel.open) return;

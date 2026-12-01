@@ -28,6 +28,7 @@
       </footer>
     </div>`;
   document.body.append(panel);
+  I18n.bindMarkup(panel);
 
   const q = id => document.getElementById(id);
   const rows = q("settingsRows");
@@ -41,18 +42,18 @@
   const primary = [];
   const advanced = [];
   for (const [label, ordinary, developer] of SettingGroups) {
-    if (ordinary.length) primary.push({ id: "main-" + primary.length, label, entries: ordinary });
+    if (ordinary.length) primary.push({ id: "main-" + primary.length, get label() { return label === "일반" ? t("settings.general") : label; }, entries: ordinary });
     if (developer.length) advanced.push({ id: "advanced-" + advanced.length, label, entries: developer, advanced: true });
   }
   const advancedHome = { id: "advanced", label: "고급 설정", entries: [], advanced: true };
   const keyNames = { up: "위로 이동", down: "아래로 이동", left: "왼쪽으로 이동", right: "오른쪽으로 이동", reload: "재장전", stats: "스탯 확인", fps: "FPS 표시", mute: "전체 음소거", pause: "일시정지" };
   const mobileNames = ["재장전", "스탯", "일시정지", "음소거"];
-  const detail = {enemyLimit:'동시 존재 상한은 최대 500까지 설정할 수 있습니다. 낮추면 기존 몹은 그대로 두고 새 생성을 멈춥니다.',hashMode:'AABB는 충돌 영역이 닿는 모든 셀에, Center는 중심 셀에 등록합니다.',enemyFarInterval:'화면과 플레이어에서 멀리 떨어진 몹의 이동을 묶어 처리하는 주기입니다.',scale:'객체의 그림 크기만 변경합니다. 충돌 판정은 유지됩니다.',cap:'초당 렌더링 횟수를 제한합니다. 게임 진행 속도는 유지됩니다.',motion:'이동 및 대기 애니메이션을 켜거나 끕니다. 표정 애니메이션은 추후 연동됩니다.',particles:'적 처치 등의 입자 효과를 표시합니다.',grid:'배경 격자를 표시합니다.',fullscreen:'브라우저 전체 화면을 전환합니다.',master:'모든 사운드의 전체 출력 크기입니다.',combat:'무기 발사음의 출력 크기입니다.',effects:'피격 및 경험치 등 효과음의 출력 크기입니다.',ui:'레벨업 등 UI 효과음의 출력 크기입니다.',music:'배경 음악 출력 크기입니다. 추후 지원합니다.',uiScale:'HUD의 표시 크기를 변경합니다.',opacity:'HUD의 불투명도를 변경합니다.',hp:'플레이어 체력 바를 표시합니다.',ammo:'탄창 바를 표시합니다.',damage:'적에게 가한 피해량을 표시합니다.',xp:'획득 경험치를 표시합니다.',unit:'스탯의 거리 단위를 변경합니다.',language:'표시 언어입니다. 영어는 추후 지원합니다.',autoReload:'탄창이 비면 자동으로 재장전합니다.',bindings:'PC 단축키를 변경합니다.',stickSize:'모바일 조이스틱 크기를 변경합니다.',stickOpacity:'조이스틱 불투명도를 변경합니다.',stickMode:'고정 위치 또는 터치 위치에 조이스틱을 배치합니다.',buttonSize:'모바일 버튼 크기를 변경합니다.',layout:'모바일 버튼을 드래그하여 배치합니다.',vibration:'지원 기기에서 피격 시 진동합니다.',countdown:'게임 시작 전 대기 시간입니다.',backgroundPause:'페이지가 숨겨지면 게임을 정지합니다.',backgroundMute:'페이지가 숨겨지면 소리를 끕니다.',reset:'모든 설정을 기본값으로 복원합니다.',baseResolution:'렌더링 기준 해상도를 선택합니다. 화면 비율은 유지됩니다.',customW:'사용자 지정 기준 가로 픽셀 수입니다.',customH:'사용자 지정 기준 가로 픽셀 수입니다.',resolution:'기준 해상도에 적용할 배율입니다.',density:'생성하는 파티클 수의 배율입니다.',smoothing:'이미지 확대 시 보간을 적용합니다.',voices:'동시 재생할 효과음의 최대 개수입니다.',fps:'실제 렌더링 FPS를 표시합니다. F2로 전환할 수 있습니다.',frameTime:'렌더링 프레임 간 평균 시간입니다.',hitboxes:'노란 사각형은 몹끼리의 충돌 영역, 파란 점선 원은 투사체 피격 범위, 녹색 원은 플레이어 몸체입니다.',objects:'현재 게임 객체 수를 표시합니다.',camera:'카메라의 월드 좌표를 표시합니다.',audioDebug:'오디오 활성 음성과 상태를 표시합니다.',profiler:'실행 세션 동안만 성능을 측정합니다. 기본적으로 꺼져 있으며 측정 자료는 JSON/CSV로 로컬 저장할 수 있습니다.',autosave:'설정 변경을 브라우저에 자동 저장합니다.'};
+  const detail = {enemyLimit:'동시 존재 상한은 최대 500까지 설정할 수 있습니다. 낮추면 기존 몹은 그대로 두고 새 생성을 멈춥니다.',hashMode:'AABB는 충돌 영역이 닿는 모든 셀에, Center는 중심 셀에 등록합니다.',enemyFarInterval:'화면과 플레이어에서 멀리 떨어진 몹의 이동을 묶어 처리하는 주기입니다.',scale:'객체의 그림 크기만 변경합니다. 충돌 판정은 유지됩니다.',cap:'초당 렌더링 횟수를 제한합니다. 게임 진행 속도는 유지됩니다.',motion:'이동 및 대기 애니메이션을 켜거나 끕니다.',particles:'적 처치 등의 입자 효과를 표시합니다.',grid:'배경 격자를 표시합니다.',fullscreen:'브라우저 전체 화면을 전환합니다.',master:'모든 사운드의 전체 출력 크기입니다.',combat:'무기 발사음의 출력 크기입니다.',effects:'피격 및 경험치 등 효과음의 출력 크기입니다.',ui:'레벨업 등 UI 효과음의 출력 크기입니다.',music:'배경 음악 출력 크기입니다.',uiScale:'HUD의 표시 크기를 변경합니다.',opacity:'HUD의 불투명도를 변경합니다.',hp:'플레이어 체력 바를 표시합니다.',ammo:'탄창 바를 표시합니다.',damage:'적에게 가한 피해량을 표시합니다.',xp:'획득 경험치를 표시합니다.',unit:'주무기 상세 정보에 나오는 사거리 참고 단위를 변경합니다.',language:'게임 표시 언어를 변경합니다.',autoReload:'탄창이 비면 자동으로 재장전합니다.',bindings:'PC 단축키를 변경합니다.',stickSize:'모바일 조이스틱 크기를 변경합니다.',stickOpacity:'조이스틱 불투명도를 변경합니다.',stickMode:'고정 위치 또는 터치 위치에 조이스틱을 배치합니다.',buttonSize:'모바일 버튼 크기를 변경합니다.',layout:'모바일 버튼을 드래그하여 배치합니다.',vibration:'지원 기기에서 피격 시 진동합니다.',countdown:'게임 시작 전 대기 시간입니다.',backgroundPause:'페이지가 숨겨지면 게임을 정지합니다.',backgroundMute:'페이지가 숨겨지면 소리를 끕니다.',reset:'모든 설정을 기본값으로 복원합니다.',baseResolution:'렌더링 기준 해상도를 선택합니다. 화면 비율은 유지됩니다.',customW:'사용자 지정 기준 가로 픽셀 수입니다.',customH:'사용자 지정 기준 가로 픽셀 수입니다.',resolution:'기준 해상도에 적용할 배율입니다.',density:'생성하는 파티클 수의 배율입니다.',smoothing:'이미지 확대 시 보간을 적용합니다.',voices:'동시 재생할 효과음의 최대 개수입니다.',fps:'실제 렌더링 FPS를 표시합니다. F2로 전환할 수 있습니다.',frameTime:'렌더링 프레임 간 평균 시간입니다.',hitboxes:'노란 사각형은 몹끼리의 충돌 영역, 파란 점선 원은 투사체 피격 범위, 녹색 원은 플레이어 몸체입니다.',objects:'현재 게임 객체 수를 표시합니다.',camera:'카메라의 월드 좌표를 표시합니다.',audioDebug:'오디오 활성 음성과 상태를 표시합니다.',profiler:'실행 세션 동안만 성능을 측정합니다. 기본적으로 꺼져 있으며 측정 자료는 JSON/CSV로 로컬 저장할 수 있습니다.',autosave:'설정 변경을 브라우저에 자동 저장합니다.'};
   Object.assign(detail, {
     records: "이 브라우저에 저장된 모든 버전의 플레이 기록을 삭제합니다.",
     controlEnvironment: "현재 입력 장치에 맞는 조작 설정을 표시합니다. 이 옵션은 게임 조작 자체에 영향을 주지 않습니다.",
-    expression: "캐릭터 표정 애니메이션입니다. 추후 지원합니다.",
-    allStats: "아직 획득하지 못한 스탯을 확인하는 옵션입니다. 추후 지원합니다.",
+    expression: "피격 및 레벨업 시 플레이어 표정을 변경합니다.",
+    allStats: "미획득 일반 업그레이드를 능력치 패널에 Lv.0으로 표시합니다.",
     hashCellSize: "충돌 후보를 찾는 공간 해싱 격자의 한 칸 크기입니다.",
     enemyCollision: "몹끼리의 몸체 충돌과 위치 보정을 켜거나 끕니다.",
     playerEnemyCollision: "플레이어와 몹이 서로 파고들지 않도록 위치를 보정합니다. 접촉 피해는 유지됩니다.",
@@ -121,7 +122,7 @@
   function button(label, onClick, parent, disabled = false) {
     const element = document.createElement("button");
     element.type = "button";
-    element.textContent = label;
+    element.textContent = I18n.text(label);
     element.disabled = disabled;
     element.onclick = onClick;
     parent.append(element);
@@ -130,13 +131,13 @@
 
   function textElement(tag, text, parent) {
     const el = document.createElement(tag);
-    el.textContent = text;
+    el.textContent = I18n.text(text);
     parent.append(el);
     return el;
   }
 
   function notice(message = "") {
-    q("settingsNotice").textContent = message;
+    q("settingsNotice").textContent = I18n.text(message);
   }
 
   function trimSearch(text) {
@@ -179,16 +180,16 @@
     picker.replaceChildren();
     for (const [index, group] of primary.entries()) {
       addCategory(group, headings[index], false);
-      picker.add(new Option(group.label, group.id));
+      picker.add(new Option(I18n.text(group.label), group.id));
     }
     addCategory(advancedHome, Settings.developerUnlocked ? "⚙" : "▣", false);
-    picker.add(new Option(advancedHome.label, advancedHome.id));
+    picker.add(new Option(I18n.text(advancedHome.label), advancedHome.id));
     if (Settings.developerUnlocked) {
       const options = document.createElement("optgroup");
-      options.label = advancedHome.label;
+      options.label = I18n.text(advancedHome.label);
       for (const group of advanced) {
         addCategory(group, "·", true);
-        options.append(new Option(group.label, group.id));
+        options.append(new Option(I18n.text(group.label), group.id));
       }
       picker.append(options);
     }
@@ -210,7 +211,7 @@
     textElement("h3", "검색 결과", rows);
     for (const group of groups) {
       for (const [key, label] of visibleEntries(group)) {
-        if (!terms.every(term => trimSearch(label + " " + (detail[key] || "")).includes(term))) continue;
+        if (!terms.every(term => trimSearch(I18n.text(label) + " " + I18n.text(detail[key] || "") + " " + label + " " + (detail[key] || "")).includes(term))) continue;
         found = true;
         const link = button("", () => setCategory(group, key), rows);
         link.className = "settingsSearchResult";
@@ -265,6 +266,7 @@
   }
 
   function choiceLabel(key, value) {
+    if (key === "language") return value === "ko" ? "한국어" : "English";
     if (key === "controlEnvironment") return controls[value];
     if (key === "baseResolution") {
       return { auto: "자동", hd: "HD 1280 × 720", fhd: "FHD 1920 × 1080", qhd: "QHD 2560 × 1440", "4k": "4K 3840 × 2160", custom: "사용자 지정" }[value];
@@ -313,7 +315,7 @@
       const toggle = button("", () => { changeSetting(key, !Settings[key]); updateToggle(); }, control, pending);
       function updateToggle() {
         toggle.textContent = Settings[key] ? "ON" : "OFF";
-        toggle.setAttribute("aria-label", label + (Settings[key] ? " 켜짐" : " 꺼짐"));
+        toggle.setAttribute("aria-label", t(Settings[key] ? "{0} 켜짐" : "{0} 꺼짐", I18n.text(label)));
         toggle.setAttribute("aria-pressed", Settings[key]);
         updateModified();
       }
@@ -328,7 +330,7 @@
           updateModified();
         }, control, pending);
         function updateMute() {
-          mute.textContent = Settings.mutes[key] ? "음소거 해제" : "음소거";
+          mute.textContent = t(Settings.mutes[key] ? "음소거 해제" : "음소거");
           mute.setAttribute("aria-pressed", Settings.mutes[key]);
         }
         updateMute();
@@ -347,7 +349,7 @@
       const update = () => {
         if (input.value !== "") changeSetting(key, Math.max(min, Math.min(max, Number(input.value))));
         if (input.type === "number") input.value = Settings[key];
-        value.textContent = Settings[key] + suffix;
+        value.textContent = I18n.text(Settings[key] + suffix);
         updateModified();
       };
       if (input.type === "number") input.onchange = update;
@@ -355,12 +357,14 @@
       if (key === "resolution") textElement("small", "", control).id = "actualResolution";
     } else {
       const select = labelled(document.createElement("select"));
-      for (const choice of min) select.add(new Option(choiceLabel(key, choice), choice));
+      for (const choice of min) select.add(new Option(I18n.text(choiceLabel(key, choice)), choice));
       select.value = Settings[key];
       select.disabled = pending;
       select.onchange = () => {
         changeSetting(key, select.value);
-        if (key === "baseResolution" || key === "controlEnvironment") {
+        if (key === "language") {
+          q("setting-" + key)?.querySelector("select")?.focus({ preventScroll: true });
+        } else if (key === "baseResolution" || key === "controlEnvironment") {
           refresh();
           q("setting-" + key)?.querySelector("select")?.focus({ preventScroll: true });
         } else updateModified();
@@ -378,7 +382,7 @@
         q("setting-" + key)?.focus({ preventScroll: true });
       }, control, pending);
       reset.className = "settingsReset";
-      reset.setAttribute("aria-label", label + " 기본값 복원");
+      reset.setAttribute("aria-label", t("{0} 기본값 복원", I18n.text(label)));
     }
     updateModified();
   }
@@ -414,7 +418,7 @@
     password.inputMode = "numeric";
     password.maxLength = 11;
     password.placeholder = "비밀번호";
-    password.setAttribute("aria-label", "고급 설정 비밀번호");
+    password.setAttribute("aria-label", t("고급 설정 비밀번호"));
     password.oninput = () => { password.value = password.value.replace(/[^0-9]/g, ""); };
     form.append(password);
     button("잠금 해제", null, form).type = "submit";
@@ -449,10 +453,10 @@
         actions.className = "settingControl";
         const target = button(keyLabel(Settings.keys[key]), () => {
           capture = key;
-          target.textContent = "키 입력 대기";
+          target.textContent = t("키 입력 대기");
           notice("새 단축키를 누르세요.");
         }, actions);
-        target.setAttribute("aria-label", keyNames[key] + " 단축키 변경");
+        target.setAttribute("aria-label", t("{0} 단축키 변경", t(keyNames[key])));
         button("기본값", () => {
           if (Object.entries(Settings.keys).some(([name, value]) => name !== key && value === DefaultKeys[key])) {
             notice("다른 단축키가 이 키를 사용 중이에요.");
@@ -469,7 +473,7 @@
     }
     const preview = document.createElement("div");
     preview.id = "layoutPreview";
-    preview.setAttribute("aria-label", "버튼 배치 미리보기");
+    preview.setAttribute("aria-label", t("버튼 배치 미리보기"));
     rows.append(preview);
     for (const [index, id] of TOUCH_LAYOUT_IDS.entries()) {
       const label = mobileNames[index];
@@ -562,11 +566,17 @@
       refresh();
     }, "카테고리 초기화");
   }, footer);
-  button("전체 설정 초기화", resetAll, footer);
+  const resetAllButton = button("전체 설정 초기화", resetAll, footer);
   const saveButton = button("수동 저장", () => {
     notice(saveSettings(true) ? "설정을 저장했어요." : "브라우저 저장소에 저장하지 못했어요.");
   }, footer);
 
+  I18n.onChange(() => {
+    resetCategory.textContent = t("현재 카테고리 초기화");
+    resetAllButton.textContent = t("전체 설정 초기화");
+    saveButton.textContent = t("수동 저장");
+    if (panel.open) { refresh(); window.updateResolutionLabel?.(); }
+  });
   search.oninput = () => {
     editor = capture = null;
     notice();

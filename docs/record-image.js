@@ -60,7 +60,7 @@ const RecordImage = (() => {
     }
     function write(value, x, y, size, weight, color, maxWidth = width - 2 * margin) {
       const style = font(size, weight), lineHeight = Math.ceil(size * 1.34);
-      const lines = wrap(value, maxWidth, style);
+      const lines = wrap(I18n.text(value), maxWidth, style);
       draw.push(() => {
         ctx.font = style;
         ctx.fillStyle = color;
@@ -92,7 +92,7 @@ const RecordImage = (() => {
     function equipment(item, label, recorded = true) {
       if (!item) return { label, name: recorded ? "미장착" : "미기록" };
       const knownGrade = typeof item.rarity === "string" && Object.hasOwn(RNAME, item.rarity);
-      const grade = knownGrade ? RNAME[item.rarity] : label === "주무기" ? "" : "등급 미기록";
+      const grade = knownGrade ? rarityName(item.rarity) : label === "주무기" ? "" : "등급 미기록";
       const accent = knownGrade ? colours.getPropertyValue("--rarity-" + item.rarity).trim() : undefined;
       return { label, name: item.name, detail: [grade, `Lv.${item.level}`, item.active === false ? "비활성화" : ""].filter(Boolean).join(" · "), accent };
     }
@@ -147,12 +147,12 @@ const RecordImage = (() => {
     reset();
     const request = { name: filename(record), url: null, blob: null, file: null };
     session = request;
-    status.textContent = "공유 이미지를 만드는 중입니다.";
+    status.textContent = t("공유 이미지를 만드는 중입니다.");
     dialog.showModal();
     setTimeout(() => {
       if (session !== request || !dialog.open) return;
       const fail = () => {
-        if (session === request && dialog.open) status.textContent = "이미지를 만들지 못했습니다.";
+        if (session === request && dialog.open) status.textContent = t("이미지를 만들지 못했습니다.");
       };
       try {
         createCanvas(record).toBlob(blob => {
@@ -191,9 +191,9 @@ const RecordImage = (() => {
     if (!request?.blob || copy.hidden) return;
     try {
       await navigator.clipboard.write([new ClipboardItem({ "image/png": request.blob })]);
-      if (session === request && dialog.open) status.textContent = "이미지를 복사했습니다.";
+      if (session === request && dialog.open) status.textContent = t("이미지를 복사했습니다.");
     } catch {
-      if (session === request && dialog.open) status.textContent = "이미지 복사에 실패했습니다. PNG 저장은 사용할 수 있습니다.";
+      if (session === request && dialog.open) status.textContent = t("이미지 복사에 실패했습니다. PNG 저장은 사용할 수 있습니다.");
     }
   };
   share.onclick = async () => {
@@ -203,7 +203,7 @@ const RecordImage = (() => {
       await navigator.share({ files: [request.file] });
     } catch (error) {
       if (error.name !== "AbortError" && session === request && dialog.open) {
-        status.textContent = "시스템 공유에 실패했습니다. PNG 저장은 사용할 수 있습니다.";
+        status.textContent = t("시스템 공유에 실패했습니다. PNG 저장은 사용할 수 있습니다.");
       }
     }
   };

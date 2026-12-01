@@ -1,4 +1,4 @@
-"""Stage the newest official Surmowval bundle for GitHub Pages."""
+"""Validate and stage the supplied Surmowval bundle for GitHub Pages."""
 
 import argparse
 from html.parser import HTMLParser
@@ -67,21 +67,12 @@ class GameMarkup(HTMLParser):
                 self.dependencies.append(match[0][:120])
 
 
-def latest_release(repo):
-    releases = []
-    for path in repo.iterdir():
-        match = RELEASE_NAME.fullmatch(path.name)
-        if match and path.is_file() and not path.is_symlink():
-            releases.append((tuple(map(int, match.groups())), path))
-    if not releases:
-        raise ValueError("No official Surmowval-vMAJOR.MINOR.PATCH.html found at the repository root.")
-    return max(releases)
-
-
-def prepare(repo, output):
-    version, release = latest_release(repo)
+def prepare(release, output):
+    version = RELEASE_NAME.fullmatch(release.name)
+    if not version:
+        raise ValueError(f"Expected a Surmowval-vMAJOR.MINOR.PATCH.html bundle: {release}")
     markup = release.read_text(encoding="utf-8")
-    if GAME_VERSION.findall(markup) != [".".join(map(str, version))]:
+    if GAME_VERSION.findall(markup) != [".".join(version.groups())]:
         raise ValueError(f"{release.name}: the game VERSION must match the filename.")
     page = GameMarkup()
     page.feed(markup)
@@ -117,11 +108,12 @@ def verify_startup(index, chrome):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("release", type=Path, help="Standalone HTML produced by build-release.py")
     parser.add_argument("output", type=Path)
     parser.add_argument("--chrome", help="Chrome executable for the standalone startup check")
     args = parser.parse_args()
     try:
-        index = prepare(Path(__file__).resolve().parents[2], args.output)
+        index = prepare(args.release, args.output)
         if args.chrome:
             verify_startup(index, args.chrome)
     except (OSError, ValueError, subprocess.TimeoutExpired) as error:

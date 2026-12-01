@@ -5,3 +5,6 @@ venv/
 .vscode/
 *.zip
 Ideas.txt
+/Surmowval-v*.html
+/releases/
+/build/

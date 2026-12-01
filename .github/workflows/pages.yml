@@ -19,8 +19,11 @@ jobs:
         uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - name: Prepare and verify standalone Surmowval
-        run: python3 .github/scripts/prepare-pages.py "${{ runner.temp }}/surmowval-pages" --chrome google-chrome
+      - name: Build and verify the standalone HTML
+        shell: bash
+        run: |
+          release="$(python3 .github/scripts/build-release.py --output-dir "$RUNNER_TEMP/surmowval-build")"
+          python3 .github/scripts/prepare-pages.py "$release" "$RUNNER_TEMP/surmowval-pages" --chrome google-chrome
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v4
         with:

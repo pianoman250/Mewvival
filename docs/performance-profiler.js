@@ -101,7 +101,7 @@
         const heading = document.createElement("div");
         heading.className = "profiler-system-heading";
         const name = document.createElement("span");
-        name.textContent = label;
+        name.textContent = t(label);
         const value = document.createElement("span");
         value.textContent = "0.000 ms · 0.0%";
         const track = document.createElement("div");
@@ -112,7 +112,7 @@
         heading.append(name, value);
         row.append(heading, track);
         container.append(row);
-        this.systemRows.push({ key, value, bar });
+        this.systemRows.push({ key, name, label, value, bar });
       }
     }
 
@@ -120,12 +120,20 @@
       this.elements.profilerCollapse.addEventListener("click", () => {
         const collapsed = !this.elements.profilerContent.hidden;
         this.elements.profilerContent.hidden = collapsed;
-        this.elements.profilerCollapse.textContent = collapsed ? "펼치기" : "접기";
+        this.elements.profilerCollapse.textContent = t(collapsed ? "펼치기" : "접기");
         this.elements.profilerCollapse.setAttribute("aria-expanded", String(!collapsed));
       });
       this.elements.profilerStop.addEventListener("click", () => this.stop());
       this.elements.profilerExportJson.addEventListener("click", () => this.export("json"));
       this.elements.profilerExportCsv.addEventListener("click", () => this.export("csv"));
+      I18n.onChange(() => {
+        for (const row of this.systemRows) row.name.textContent = t(row.label);
+        if (this.panel.hidden) return;
+        this.elements.profilerCollapse.textContent = t(this.elements.profilerContent.hidden ? "펼치기" : "접기");
+        this.elements.profilerStatus.textContent = t(this.enabled ? "측정 중" : "측정 중지 · 표본 보존됨");
+        if (this.message) this.elements.profilerMessage.textContent = I18n.text(this.message);
+        this.refresh(performance.now());
+      });
     }
 
     observeLayout() {
@@ -242,10 +250,10 @@
       this.observeLayout();
       this.layoutPanel();
       this.panel.dataset.running = "true";
-      this.elements.profilerStatus.textContent = "측정 중";
-      this.elements.profilerMessage.textContent = "최근 30초 표본을 기록합니다.";
+      this.elements.profilerStatus.textContent = t("측정 중");
+      this.setMessage("최근 30초 표본을 기록합니다.");
       this.elements.profilerContent.hidden = false;
-      this.elements.profilerCollapse.textContent = "접기";
+      this.elements.profilerCollapse.textContent = t("접기");
       this.elements.profilerCollapse.setAttribute("aria-expanded", "true");
       this.refresh(performance.now());
     }
@@ -255,8 +263,8 @@
       this.enabled = false;
       this.stoppedAtWallTime = Date.now();
       this.panel.dataset.running = "false";
-      this.elements.profilerStatus.textContent = "측정 중지 · 표본 보존됨";
-      this.elements.profilerMessage.textContent = "최근 30초 데이터를 내보낼 수 있습니다. 다시 시작하면 새 측정으로 교체됩니다.";
+      this.elements.profilerStatus.textContent = t("측정 중지 · 표본 보존됨");
+      this.setMessage("최근 30초 데이터를 내보낼 수 있습니다. 다시 시작하면 새 측정으로 교체됩니다.");
       this.refresh(performance.now());
     }
 
@@ -428,29 +436,29 @@
       const averageProfiler = sampleCount ? profilerSum / sampleCount : 0;
       const elapsedWindow = Math.min(1000, currentTime);
       const fps = elapsedWindow >= 500 ? fpsCount * 1000 / elapsedWindow : 0;
-      this.elements.profilerFPS.textContent = fps ? `${fps.toFixed(1)} FPS` : "계산 중";
+      this.elements.profilerFPS.textContent = fps ? `${fps.toFixed(1)} FPS` : t("계산 중");
       this.elements.profilerIntervals.textContent =
-        `평균 ${averageInterval.toFixed(2)} ms · P95 ${p95.toFixed(2)} ms · 최대 ${intervalMax.toFixed(2)} ms`;
+        I18n.text(`평균 ${averageInterval.toFixed(2)} ms · P95 ${p95.toFixed(2)} ms · 최대 ${intervalMax.toFixed(2)} ms`);
       this.elements.profilerCPU.textContent =
-        `최근 콜백 ${buffers.cpu[lastIndex].toFixed(2)} ms · 평균 ${averageCpu.toFixed(2)} ms`;
+        I18n.text(`최근 콜백 ${buffers.cpu[lastIndex].toFixed(2)} ms · 평균 ${averageCpu.toFixed(2)} ms`);
       this.elements.profilerDrawCalls.textContent =
-        `최근 콜백 ${buffers.drawCalls[lastIndex]}회 · 평균 ${sampleCount ? (drawSum / sampleCount).toFixed(1) : "0.0"}회`;
+        I18n.text(`최근 콜백 ${buffers.drawCalls[lastIndex]}회 · 평균 ${sampleCount ? (drawSum / sampleCount).toFixed(1) : "0.0"}회`);
       this.elements.profilerCost.textContent =
-        `평균 ${averageProfiler.toFixed(3)} ms/콜백 · 추정치`;
+        I18n.text(`평균 ${averageProfiler.toFixed(3)} ms/콜백 · 추정치`);
       let objectSummary = "";
       for (let i = 0; i < OBJECTS.length; i++) {
         if (i) objectSummary += " · ";
-        objectSummary += `${OBJECTS[i][1]} ${objectLatest[i]}`;
+        objectSummary += `${t(OBJECTS[i][1])} ${objectLatest[i]}`;
       }
       this.elements.profilerObjects.textContent = objectSummary;
       const e = this.enemySample(lastIndex);
       this.elements.profilerEnemies.textContent =
-        `목표 ${e.targetRate.toFixed(2)}/초 · 실제 ${e.actualRate.toFixed(2)}/초 · 한도 ${e.rateLimited ? "도달" : "미도달"}\n` +
-        `전체 ${e.enemies} · 활성 ${e.active} · 비활성 ${e.inactive}\n` +
-        EnemyTypes.ids.map(id=>`${EnemyTypes.definitions[id].name} ${e[id+"Count"]} · 목표 ${e[id+"Rate"].toFixed(2)}/초`).join(" / ")+"\n" +
-        `과밀 이벤트 ${e.overloadActive ? "진행 중" : "대기"}\n` +
-        `최근 콜백 검사 ${e.checks} · 충돌 ${e.contacts} · 중복 제외 ${e.duplicates}\n` +
-        `${e.hashMode} · 셀 크기 ${e.cellSize} · 셀 ${e.cells} · 등록 ${e.entries} · 최대 밀집 ${e.maxDensity} · 반복 ${e.iterations}/${e.configuredIterations}`;
+        I18n.text(`목표 ${e.targetRate.toFixed(2)}/초 · 실제 ${e.actualRate.toFixed(2)}/초 · 한도 ${e.rateLimited ? "도달" : "미도달"}\n`) +
+        I18n.text(`전체 ${e.enemies} · 활성 ${e.active} · 비활성 ${e.inactive}\n`) +
+        EnemyTypes.ids.map(id=>I18n.text(`${EnemyTypes.definitions[id].name} ${e[id+"Count"]} · 목표 ${e[id+"Rate"].toFixed(2)}/초`)).join(" / ")+"\n" +
+        I18n.text(`과밀 이벤트 ${e.overloadActive ? "진행 중" : "대기"}\n`) +
+        I18n.text(`최근 콜백 검사 ${e.checks} · 충돌 ${e.contacts} · 중복 제외 ${e.duplicates}\n`) +
+        I18n.text(`${e.hashMode} · 셀 크기 ${e.cellSize} · 셀 ${e.cells} · 등록 ${e.entries} · 최대 밀집 ${e.maxDensity} · 반복 ${e.iterations}/${e.configuredIterations}`);
 
       const denominator = cpuSum || 1;
       for (let i = 0; i < this.systemRows.length; i++) {
@@ -489,9 +497,9 @@
       }
       const span = Math.max(1, currentTime - rangeStart);
       const oldest = this.rangeStartIndex();
-      ctx.fillText(currentTime - rangeStart >= WINDOW_MS - 1 ? "30초 전" : "시작", left, bottom + 15);
+      ctx.fillText(t(currentTime - rangeStart >= WINDOW_MS - 1 ? "30초 전" : "시작"), left, bottom + 15);
       ctx.textAlign = "right";
-      ctx.fillText("현재", right, bottom + 15);
+      ctx.fillText(t("현재"), right, bottom + 15);
       ctx.textAlign = "left";
       let hasPoint = false;
       ctx.beginPath();
@@ -612,6 +620,11 @@
       };
     }
 
+    setMessage(message) {
+      this.message = message;
+      this.elements.profilerMessage.textContent = I18n.text(message);
+    }
+
     export(format) {
       try {
         const snapshot = this.captureSnapshot();
@@ -627,9 +640,9 @@
         link.click();
         link.remove();
         setTimeout(() => URL.revokeObjectURL(url), 1000);
-        this.elements.profilerMessage.textContent = `${format.toUpperCase()} 파일을 로컬로 저장했습니다.`;
+        this.setMessage(`${format.toUpperCase()} 파일을 로컬로 저장했습니다.`);
       } catch (error) {
-        this.elements.profilerMessage.textContent = `내보내기 실패: ${error.message}`;
+        this.setMessage(`내보내기 실패: ${error.message}`);
         console.error("Performance profiler export failed.", error);
       }
     }

@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Surmowval v0.10.2</title>
+<title>Surmowval v0.10.4</title>
 <style>
 *{box-sizing:border-box;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}input,textarea,[contenteditable="true"]{user-select:text;-webkit-user-select:text}html,body{margin:0;width:100%;height:100%;min-height:100%;overflow:hidden;background:#0f1419;color:#dce6f0;font:15px system-ui,"Malgun Gothic",sans-serif}
 canvas{display:block;width:100%;height:100%}
@@ -114,6 +114,7 @@ body.modal-open #touchControls{display:none!important}
 #statsBody{display:grid;gap:14px}.stats-section h3{margin:0 0 8px;color:#9fc9e8;font-size:16px;border-bottom:1px solid #405264;padding-bottom:6px}.stats-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.statcard{display:flex;flex-direction:column;gap:4px;padding:10px;background:#222e3a;border:1px solid #344656;border-radius:8px;min-width:0}.statname{font-size:12px;color:#aebdca}.statvalue{font-size:15px;color:#f0f5fa;font-variant-numeric:tabular-nums}.statcard small{font-size:11px;color:#8fc7a7}.stats-empty{color:#aab7c4}@media(max-width:650px){.stats-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .statcard[data-rarity]{--stat-accent:var(--rarity);border-color:var(--stat-accent);background:color-mix(in srgb,var(--rarity) 8%,#222e3a)}
 .statcard[data-rarity][data-inactive]{--stat-accent:color-mix(in srgb,var(--rarity) 72%,#a6b0bd);background:color-mix(in srgb,var(--rarity) 5%,#222e3a)}
+.statcard[data-unowned]{border-color:#596473;background:#202933}.statcard[data-unowned] .statname,.statcard[data-unowned] .statvalue,.statcard[data-unowned] small{color:#aeb8c3}
 .statcard[data-rarity] .statname,.statcard[data-rarity] .statgrade{color:var(--stat-accent)}
 .stat-heading{display:flex;align-items:center;justify-content:space-between;gap:4px;min-height:24px}
 .stat-info{display:grid;place-items:center;flex:none;width:28px;height:28px;padding:0;border:1px solid #567088;border-radius:7px;background:#26394d;color:#dce6f0;font:700 14px system-ui;cursor:pointer;touch-action:manipulation}
@@ -272,8 +273,9 @@ function showStartupError(event) {
  if(!failedScript&&!(event instanceof ErrorEvent))return;
  const detail=document.getElementById("startupErrorDetail");
  if(!detail.textContent){
-  const reason=failedScript ? failedScript+" 파일을 불러오지 못했어요. " : "게임을 초기화하는 중 오류가 발생했어요. ";
-  detail.textContent=reason+(location.protocol==="content:"
+  const tr=typeof I18n==="undefined"?(value)=>value:I18n.text;
+  const reason=tr(failedScript ? failedScript+" 파일을 불러오지 못했어요." : "게임을 초기화하는 중 오류가 발생했어요.");
+  detail.textContent=reason+" "+tr(location.protocol==="content:"
    ? "다운로드한 HTML을 파일 앱에서 열면 필요한 파일에 접근하지 못할 수 있어요. 게임의 웹 주소를 Chrome에서 열어 주세요."
    : "게임 폴더에 필요한 파일이 모두 있는지 확인한 뒤 페이지를 다시 열어 주세요.");
  }
@@ -281,9 +283,16 @@ function showStartupError(event) {
 }
 window.addEventListener("error",showStartupError,true);
 </script>
+<script src="messages-ko.js"></script>
+<script src="messages-en.js"></script>
+<script src="i18n.js"></script>
+<script>I18n.bindMarkup(document.body);</script>
 <script src="enemy-types.js"></script>
 <script src="settings.js"></script><script src="settings-ui.js"></script><script src="sound-presets.js"></script>
 <script src="sound-engine.js"></script>
+<script src="bgm-score.js"></script>
+<script src="background-music.js"></script>
+<script src="player-sprites.js"></script>
 <script src="performance-profiler.js"></script>
 <script src="enemy-simulation.js"></script>
 <script src="map-items.js"></script>
@@ -293,7 +302,7 @@ window.addEventListener("error",showStartupError,true);
 <script src="upgrade-ui.js"></script>
 <script>
 "use strict";
-const VERSION="0.10.2";
+const VERSION="0.10.4";
 const MAP=7500, DT=1/60, PLAYER_SPEED=500, MAX_HP=100, TPS=60;
 const UPGRADE_INVULNERABILITY_SECONDS=1;
 const VIEW_HEIGHT=1080, MAX_FRAME_DELTA=.25;
@@ -303,8 +312,6 @@ const GEM_STYLES={
 };
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), rand=(a,b)=>a+Math.random()*(b-a), d2=(a,b)=>(a.x-b.x)**2+(a.y-b.y)**2;
 let GRAPHICS_SCALE=Settings.scale/100;
-const spriteURLs=Array.from({length:8},(_,i)=>`./assets/player/normal/player_${i}.png`);
-const sprites=spriteURLs.map(src=>{const im=new Image();im.src=src;return im});
 const enemySpriteURLs=Object.fromEntries(EnemyTypes.ids.map(type=>[type,EnemyTypes.directions.map(direction=>`./assets/enemy/enemy_${type}_${direction}.png`)]));
 const enemySprites=Object.fromEntries(Object.entries(enemySpriteURLs).map(([type,urls])=>
  [type,urls.map(src=>{const image=new Image();image.src=src;return image})]));
@@ -384,6 +391,7 @@ const PARTS=Object.fromEntries(PART_RARITIES.flatMap((rarity,i)=>{
 const RARITY={common:50,uncommon:30,rare:15,epic:4,legendary:1}, CATEGORY={upgrade:35,part:40,weapon_upgrade:15,weapon_change:10};
 const OWNED_WEIGHT_MULTIPLIER=2, PART_INCREASE_LIMIT=3;
 const RNAME={common:"일반",uncommon:"고급",rare:"레어",epic:"에픽",legendary:"전설"};
+const rarityName=id=>I18n.rarity(id,RNAME[id]);
 const $=id=>document.getElementById(id), canvas=$("game"),ctx=canvas.getContext("2d");
 const profiler=window.SurmowvalPerformanceProfiler.create(TPS);
 profiler.setMetadataProvider(()=>({
@@ -431,16 +439,20 @@ function finishPlayRecord(endReason,score=scoreSnapshot()){
   };
   PlayRecords.add(record);
  }catch(error){
-  $(endReason==="quit"?"startRecordNotice":"gameOverRecordNotice").textContent=error.message;
+  $(endReason==="quit"?"startRecordNotice":"gameOverRecordNotice").textContent=I18n.text(error.message);
  }
  return record;
 }
-function makeState(){return {p:{x:MAP/2,y:MAP/2,hp:100,maxHp:100,speed:500,level:1,xp:0,damageCd:0,upgradeProtectedUntil:0,regen:0,moveX:0,moveY:1,attackX:1,attackY:0,attackRelease:0},weapon:"pistol",weaponLevel:1,parts:{},ammo:12,reload:0,reloadDelay:0,cooldown:0,aimSince:null,aimReady:false,enemies:[],overloadStage:"normal",shots:[],gems:[],mapItems:MapItems.create(),drones:[],fields:[],particles:[],texts:[],stacks:{},choices:[],pending:0,elapsed:0,kills:0,killsByType:Object.fromEntries(EnemyTypes.ids.map(id=>[id,0])),spawnCredits:EnemyTypes.ids.map(()=>0),spawnReady:EnemyTypes.ids.map(()=>0),spawnCursor:0,empCooldown:0,uid:0,seed:Math.random()*1e9|0};}
+function makeState(){return {p:{x:MAP/2,y:MAP/2,hp:100,maxHp:100,speed:500,level:1,xp:0,damageCd:0,upgradeProtectedUntil:0,regen:0,moveX:0,moveY:1,attackX:1,attackY:0,attackRelease:0,expression:PlayerSprites.create()},weapon:"pistol",weaponLevel:1,parts:{},ammo:12,reload:0,reloadDelay:0,cooldown:0,aimSince:null,aimReady:false,enemies:[],overloadStage:"normal",shots:[],gems:[],mapItems:MapItems.create(),drones:[],fields:[],particles:[],texts:[],stacks:{},choices:[],pending:0,elapsed:0,kills:0,killsByType:Object.fromEntries(EnemyTypes.ids.map(id=>[id,0])),spawnCredits:EnemyTypes.ids.map(()=>0),spawnReady:EnemyTypes.ids.map(()=>0),spawnCursor:0,empCooldown:0,uid:0,seed:Math.random()*1e9|0};}
 function sound(id,bus,gap){soundEngine.play(id,bus,gap)}
 function toggleMute(){Settings.mutes.master=!Settings.mutes.master;saveSettings();applyGameSettings()}
-addEventListener('pointerdown',()=>soundEngine.unlock(),true);
-addEventListener('keydown',()=>soundEngine.unlock(),true);
-function baseWeapon(){return WEAPONS[s.weapon]}
+function unlockAudio(){soundEngine.unlock();BackgroundMusic.prepare(soundEngine.ctx)}
+addEventListener('pointerdown',unlockAudio,true);
+addEventListener('pointerup',event=>{
+ if(event.pointerType!=="mouse"&&soundEngine.ctx?.state!=="running")unlockAudio();
+},true);
+addEventListener('keydown',unlockAudio,true);
+function baseWeapon(weapon=s.weapon){return WEAPONS[weapon]}
 function partIncrease(part,base,isInteger=false){if(!part)return 0;let level=part.level-1,absolute=part.absolute[level]*(part.slot==="optic"?10:1),relative=base*part.relative[level],increase=Math.min(Math.max(absolute,relative),PART_INCREASE_LIMIT*Math.min(absolute,relative));return isInteger?Math.round(increase):increase}
 function equippedPart(slot){let equipped=s.parts[slot];return equipped?PARTS[equipped.id]&&{...PARTS[equipped.id],level:equipped.level}:null}
 function weaponSupportsPart(weapon,slot){return !WEAPONS[weapon].disabledParts?.includes(slot)}
@@ -502,7 +514,10 @@ function upgradeChoices(){
  }
  s.choices=chosen;
 }
-function offerXp(amount){s.p.xp+=amount*(1+(s.stacks.wisdom||0)*.10);while(s.p.xp>=xpRequired(s.p.level)){s.p.xp-=xpRequired(s.p.level);s.p.level++;s.pending++;sound("level_up","ui",.08)}if(s.choices.length===0&&s.pending)upgradeChoices()}
+function healPlayer(amount){
+ s.p.hp=Math.min(s.p.maxHp,s.p.hp+amount);
+}
+function offerXp(amount){s.p.xp+=amount*(1+(s.stacks.wisdom||0)*.10);while(s.p.xp>=xpRequired(s.p.level)){s.p.xp-=xpRequired(s.p.level);s.p.level++;s.pending++;PlayerSprites.trigger(s.p.expression,"level_up",s.elapsed);sound("level_up","ui",.08)}if(s.choices.length===0&&s.pending)upgradeChoices()}
 const XP_REQUIREMENTS=[
  5,10,25,50,75,
  100,150,200,250,300
@@ -573,9 +588,9 @@ function spawnOutside({x:cx,y:cy,width:viewW,height:h},config){
 function shoot(origin,angle,damage,range,speed,pierce,color){s.shots.push({x:origin.x,y:origin.y,vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed,remaining:range,damage,pierce,hit:new Set(),color})}
 function damageEnemy(e,damage){if(e.hp<=0)return;let v=damage;e.hp-=v;if(Settings.damage)addFloat(e.x,e.y,Math.round(v),"#f1d7a0");if(e.hp<=0){s.kills++;s.killsByType[e.type]++;const xp=EnemyTypes.rollXp(e.type);
 s.gems.push({x:e.x,y:e.y,xp,attract:false});
-for(let i=0;Settings.particles&&i<Math.round(16*Settings.density/100)&&s.particles.length<1200;i++){const a=rand(0,Math.PI*2),v=rand(65,230),life=rand(.6,.9);s.particles.push({x:e.x,y:e.y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,life,maxLife:life,size:rand(5,9),color:["#dce8f5","#69c9a1","#8ba5bd"][i%3]})}s.p.hp=Math.min(s.p.maxHp,s.p.hp+(s.stacks.kill_heal||0)*UP.kill_heal.v);sound("enemy_death","effects",.05)}}
+for(let i=0;Settings.particles&&i<Math.round(16*Settings.density/100)&&s.particles.length<1200;i++){const a=rand(0,Math.PI*2),v=rand(65,230),life=rand(.6,.9);s.particles.push({x:e.x,y:e.y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,life,maxLife:life,size:rand(5,9),color:["#dce8f5","#69c9a1","#8ba5bd"][i%3]})}healPlayer((s.stacks.kill_heal||0)*UP.kill_heal.v);sound("enemy_death","effects",.05)}}
 function reload(manual=false){let cap=magazineSize();if(s.reload>0||s.ammo>=cap||(!manual&&s.ammo>0))return false;s.reload=weaponStats().reloadTime;s.reloadVisualDuration=s.reload;s.cooldown=0;sound("reload","combat");return true}
-function updatePlayer(dt){let dx=(keys.has(Settings.keys.right)||keys.has("arrowright")?1:0)-(keys.has(Settings.keys.left)||keys.has("arrowleft")?1:0)+stickVector.x,dy=(keys.has(Settings.keys.down)||keys.has("arrowdown")?1:0)-(keys.has(Settings.keys.up)||keys.has("arrowup")?1:0)+stickVector.y,l=Math.hypot(dx,dy);let oldX=s.p.x,oldY=s.p.y;if(l){dx/=l;dy/=l;s.p.moveX=dx;s.p.moveY=dy;s.p.x=clamp(s.p.x+dx*s.p.speed*dt,15,MAP-15);s.p.y=clamp(s.p.y+dy*s.p.speed*dt,15,MAP-15)}let distance=Math.hypot(s.p.x-oldX,s.p.y-oldY);s.p.motionBlend=(s.p.motionBlend||0)+(Math.min(1,distance/Math.max(1,s.p.speed*dt))-(s.p.motionBlend||0))*(1-Math.exp(-12*dt));s.p.motionPhase=(s.p.motionPhase||0)+distance*.045;s.p.hp=Math.min(s.p.maxHp,s.p.hp+s.p.regen*dt);s.p.damageCd=Math.max(0,s.p.damageCd-dt)}
+function updatePlayer(dt){let dx=(keys.has(Settings.keys.right)||keys.has("arrowright")?1:0)-(keys.has(Settings.keys.left)||keys.has("arrowleft")?1:0)+stickVector.x,dy=(keys.has(Settings.keys.down)||keys.has("arrowdown")?1:0)-(keys.has(Settings.keys.up)||keys.has("arrowup")?1:0)+stickVector.y,l=Math.hypot(dx,dy);let oldX=s.p.x,oldY=s.p.y;if(l){dx/=l;dy/=l;s.p.moveX=dx;s.p.moveY=dy;s.p.x=clamp(s.p.x+dx*s.p.speed*dt,15,MAP-15);s.p.y=clamp(s.p.y+dy*s.p.speed*dt,15,MAP-15)}let distance=Math.hypot(s.p.x-oldX,s.p.y-oldY);s.p.motionBlend=(s.p.motionBlend||0)+(Math.min(1,distance/Math.max(1,s.p.speed*dt))-(s.p.motionBlend||0))*(1-Math.exp(-12*dt));s.p.motionPhase=(s.p.motionPhase||0)+distance*.045;healPlayer(s.p.regen*dt);s.p.damageCd=Math.max(0,s.p.damageCd-dt)}
 function updateCombat(dt){
  let ws=weaponStats(),nearest=null,best=ws.range*ws.range;
  for(let e of s.enemies){let d=d2(e,s.p);if(e.hp>0&&d<best){best=d;nearest=e}}
@@ -613,7 +628,9 @@ function updateEnemies(dt,view,measurement){
  if(canTakeContactDamage)contactDamage=EnemySimulation.maxContactDamage(s.p,nearby,contactDamage);
  if(contactDamage>0&&canTakeContactDamage){
   const damageMultiplier=overloaded?Settings.overloadDamageMultiplier:1;
-  s.p.hp=Math.max(0,s.p.hp-contactDamage*damageMultiplier);
+  const hp=s.p.hp;
+  s.p.hp=Math.max(0,hp-contactDamage*damageMultiplier);
+  if(s.p.hp<hp)PlayerSprites.trigger(s.p.expression,"hurt",s.elapsed);
   s.p.damageCd=.25;if(Settings.vibration)navigator.vibrate?.(35);s.p.hitUntil=s.elapsed+.3;sound("player_hit","effects");
  }
  if(measurement)measurement.endScope("update.enemies",contactStarted);
@@ -680,7 +697,7 @@ function chooseUpgrade(i){
  else if(k.startsWith("part:")){const id=k.slice(5),part=PARTS[id],equipped=s.parts[part.slot];s.parts[part.slot]=equipped?.id===id?{id,level:equipped.level+1}:{id,level:1};s.ammo=Math.min(s.ammo,magazineSize())}
  else{s.stacks[k]=(s.stacks[k]||0)+1}
  if(k==="familiar")syncDrones();
- let oldMax=s.p.maxHp;s.p.maxHp=playerMaxHp();s.p.hp=Math.min(s.p.maxHp,s.p.hp+(s.p.maxHp-oldMax));
+ let oldMax=s.p.maxHp;s.p.maxHp=playerMaxHp();healPlayer(s.p.maxHp-oldMax);
  const stats=weaponStats();
  if(oldRate&&oldRate!==stats.rate)s.cooldown*=oldRate/stats.rate;
  s.p.speed=stats.movement;s.p.regen=(s.stacks.regeneration||0)*.1;
@@ -704,7 +721,7 @@ function finishUpgradeChoice(){
   menuSignature="";
  }
 }
-function drawPlayer(ctx){const profiling=profiler.enabled;let angle=s.p.attackRelease>0?Math.atan2(s.p.attackY,s.p.attackX):Math.atan2(s.p.moveY,s.p.moveX);let sector=(Math.round(angle/(Math.PI/4))+8)%8;let map=[3,2,1,0,4,6,5,6],im=sprites[map[sector]],flip=sector===3||sector===7;if(im?.complete&&im.naturalWidth){ctx.save();const blend=Settings.motion?(s.p.motionBlend||0):0,phase=s.p.motionPhase||0;
+function drawPlayer(ctx){const profiling=profiler.enabled;const im=PlayerSprites.select(s.p,s.elapsed,Settings.expression);if(im?.complete&&im.naturalWidth){ctx.save();const blend=Settings.motion?(s.p.motionBlend||0):0,phase=s.p.motionPhase||0;
  const walk=Math.sin(phase),bob=Math.abs(walk)*4*blend;
  const idle=Settings.motion?Math.sin(s.elapsed*3)*.8*(1-blend):0;
  const progress=s.reload>0?clamp(1-s.reload/Math.max(.001,s.reloadVisualDuration||s.reload),0,1):0;
@@ -713,7 +730,7 @@ function drawPlayer(ctx){const profiling=profiler.enabled;let angle=s.p.attackRe
  ctx.translate(s.p.x+Math.sin(s.elapsed*85)*hit*2,s.p.y-bob+idle+reloadPose*2);
  ctx.rotate(walk*.055*blend+reloadPose*.13);
  ctx.scale(1+Math.abs(walk)*.025*blend,1-Math.abs(walk)*.035*blend-reloadPose*.035);
- if(flip)ctx.scale(-1,1);ctx.scale(GRAPHICS_SCALE,GRAPHICS_SCALE);if(profiling)profiler.countImageDraw();ctx.drawImage(im,-34,-34,68,68);ctx.restore();}else{ctx.fillStyle="#7fb7f1";ctx.beginPath();ctx.arc(s.p.x,s.p.y,15*GRAPHICS_SCALE,0,Math.PI*2);ctx.fill()}
+ ctx.scale(GRAPHICS_SCALE,GRAPHICS_SCALE);if(profiling)profiler.countImageDraw();ctx.drawImage(im,-34,-34,68,68);ctx.restore();}else{ctx.fillStyle="#7fb7f1";ctx.beginPath();ctx.arc(s.p.x,s.p.y,15*GRAPHICS_SCALE,0,Math.PI*2);ctx.fill()}
  if(s.reload>0){ctx.save();ctx.strokeStyle="#344656";ctx.lineWidth=3;ctx.beginPath();ctx.arc(s.p.x,s.p.y,38*GRAPHICS_SCALE,0,Math.PI*2);ctx.stroke();ctx.strokeStyle="#f1d7a0";ctx.beginPath();ctx.arc(s.p.x,s.p.y,38*GRAPHICS_SCALE,-Math.PI/2,-Math.PI/2+Math.PI*2*clamp(1-s.reload/Math.max(.001,s.reloadVisualDuration||s.reload),0,1));ctx.stroke();ctx.restore();}
  if(s.reloadFlashUntil>s.elapsed){ctx.save();ctx.globalAlpha=clamp((s.reloadFlashUntil-s.elapsed)/.25,0,1);ctx.strokeStyle="#f1d7a0";ctx.lineWidth=2;ctx.beginPath();ctx.arc(s.p.x,s.p.y,GRAPHICS_SCALE*(38+12*(1-ctx.globalAlpha)),0,Math.PI*2);ctx.stroke();ctx.restore();}
  if(s.p.hitUntil>s.elapsed){ctx.save();ctx.globalAlpha=.65*clamp((s.p.hitUntil-s.elapsed)/.3,0,1);ctx.strokeStyle="#ef7777";ctx.lineWidth=2;ctx.beginPath();ctx.arc(s.p.x,s.p.y,35*GRAPHICS_SCALE,0,Math.PI*2);ctx.stroke();ctx.restore();}
@@ -818,7 +835,7 @@ function partEffectLines(slot,stats,previewInactive=false){
   [`${PART_SLOT_NAMES[slot]} 비활성화. 현재 장비에서 효과가 적용되지 않습니다.`,"inactive"],
   [PART_REACTIVATE_TEXT,"inactive"]
  ];
- if(slot==="optic")return [[`사거리 +${rangeLabel(stats.rangeBonus)}`,"buff"],[`최초 조준 지연 +${stats.aimDelayMs}ms`,"debuff"]];
+ if(slot==="optic")return [[`사거리 +${relativeLabel(stats.rangeBonus,baseWeapon(stats.weapon).range)}`,"buff"],[`최초 조준 지연 +${stats.aimDelayMs}ms`,"debuff"]];
  if(slot==="magazine")return [
   [`장탄수 +${stats.magBonus}발`,"buff"],
   [`이동속도 -${partPercent(stats.movePenalty)}%`,"debuff"],
@@ -838,7 +855,8 @@ function partEffectLines(slot,stats,previewInactive=false){
   [`투사체 속도 -${partPercent(stats.speedPenalty)}%`,"debuff"]
  ];
 }
-function movementLabel(speed){return String(Math.round(speed))}
+function relativeLabel(value,baseline){return `${partPercent(value/baseline)}%`}
+function movementLabel(speed){return relativeLabel(speed,PLAYER_SPEED)}
 function renderStats(){
  UpgradeUI.close();
  const ws=weaponStats(),b=baseWeapon();
@@ -847,9 +865,9 @@ function renderStats(){
   ["무기",WEAPONS[s.weapon].name,`강화 Lv.${s.weaponLevel}`,[],null,false,"weapon"],
   ["공격력",damageLabel(ws.damage),damageDetail],
   ["공격 속도",`${ws.rate.toFixed(2)}/초`,`기본 ${b.rate}/초 · 레벨당 +5%`],
-  ["사거리",rangeLabel(ws.range),`기본 ${rangeLabel(b.range,1)}`],
+  ["사거리",relativeLabel(ws.range,b.range),"기본 100%"],
   ["관통",String(ws.pierce),pierceBreakdown(ws)],
-  ["투사체 속도",damageLabel(ws.speed),`기본 ${b.speed}`],
+  ["투사체 속도",relativeLabel(ws.speed,b.speed),"기본 100%"],
   ["탄창",`${magazineSize()}발`,`기본 ${b.mag}발`],
   ["재장전",`${ws.reloadTime.toFixed(2)}초`,`기본 ${b.reload}초`],
   ["이동속도",movementLabel(ws.movement),`무기 ${Math.round(b.movement*100)}% · 강화 Lv.${s.stacks.speed||0}`]
@@ -857,27 +875,30 @@ function renderStats(){
  const parts=Object.keys(PART_SLOT_NAMES).map(slot=>{
   const part=equippedPart(slot);
   if(!part)return [slot==="magazine"?"탄창 파츠":PART_SLOT_NAMES[slot],"미장착","",[],null,false,"part:"+slot];
-  const level=`${RNAME[part.rarity]} · Lv.${part.level}`;
+  const level=`${rarityName(part.rarity)} · Lv.${part.level}`;
   return [part.name,level,"",partEffectLines(slot,ws),part.rarity,!weaponSupportsPart(s.weapon,slot),"part:"+slot];
  });
- const player=Object.keys(UP).filter(key=>!["familiar","emp","slow_field"].includes(key)&&(s.stacks[key]||0)>0).map(key=>{
-  const item=UP[key],level=s.stacks[key];
-  let value=item.kind==="pct"?`+${(item.v*level*100).toFixed(0)}%`:key==="regeneration"?`+${(item.v*level).toFixed(1)} HP/초`:key==="kill_heal"?`+${(item.v*level).toFixed(1)} HP/처치`:key==="slow_field"?`감속 +${item.v*level*100}%p`:key==="emp"?`피해 ${item.v*level}/틱`:`+${item.v*level}`;
-  if(key==="slow_field")value=`감속 +${Math.min(50,item.v*level*100)}%p`;
-  return [item.name,value,`${RNAME[item.rarity]} · Lv.${level}`,[],item.rarity,false,key];
+ const player=Object.keys(UP).filter(key=>!["familiar","emp","slow_field"].includes(key)&&(Settings.allStats||(s.stacks[key]||0)>0)).map(key=>{
+  const item=UP[key],level=s.stacks[key]||0;
+  if(!level)return [item.name,"Lv.0","미획득",[],null,false,key,true];
+  const value=key==="magnet"?relativeLabel(MapItems.pullRange(level),MapItems.pullRange(0)):
+   key==="projectile_speed"?relativeLabel(ws.speed,b.speed):key==="speed"?movementLabel(ws.movement):
+   item.kind==="pct"?`+${(item.v*level*100).toFixed(0)}%`:
+   `+${(item.v*level).toFixed(1)} ${key==="regeneration"?"HP/초":"HP/처치"}`;
+  return [item.name,value,`${rarityName(item.rarity)} · Lv.${level}`,[],item.rarity,false,key];
  });
  const support=Object.keys(UP).filter(key=>key==="familiar"||key==="emp"||key==="slow_field").filter(key=>(s.stacks[key]||0)>0).map(key=>{
   const item=UP[key],level=s.stacks[key],value=key==="familiar"?`${s.drones.length}대`:key==="emp"?`${level*item.v} 피해/틱`:`감속 ${Math.min(50,level*item.v*100)}%`;
-  return [item.name,value,`${RNAME[item.rarity]} · Lv.${level}`,[],item.rarity,false,key];
+  return [item.name,value,`${rarityName(item.rarity)} · Lv.${level}`,[],item.rarity,false,key];
  });
  const groups=[["주무기",weapon],["파츠",parts],["플레이어 업그레이드",player],["보조 장비",support]];
- const itemHtml=([name,value,detail,effects=[],rarity,inactive,key])=>`<div class="statcard${rarity?" "+rarity:""}"${rarity?` data-rarity="${rarity}"`:""}${inactive?" data-inactive":""}>
-  ${key?`<div class="stat-heading"><span class="statname">${name}</span><button class="stat-info" type="button" data-stat="${key}">i</button></div>`:`<span class="statname">${name}</span>`}
-  <strong class="statvalue${rarity&&!detail?" statgrade":""}">${value}</strong>
-  ${detail?`<small${rarity?' class="statgrade"':""}>${detail}</small>`:""}
-  ${effects.map(([text,kind])=>`<small class="effect-${kind}">${text}</small>`).join("")}
+ const itemHtml=([name,value,detail,effects=[],rarity,inactive,key,unowned])=>`<div class="statcard${rarity?" "+rarity:""}"${rarity?` data-rarity="${rarity}"`:""}${inactive?" data-inactive":""}${unowned?" data-unowned":""}>
+  ${key?`<div class="stat-heading"><span class="statname">${I18n.text(name)}</span><button class="stat-info" type="button" data-stat="${key}">i</button></div>`:`<span class="statname">${I18n.text(name)}</span>`}
+  <strong class="statvalue${rarity&&!detail?" statgrade":""}">${I18n.text(value)}</strong>
+  ${detail?`<small${rarity?' class="statgrade"':""}>${I18n.text(detail)}</small>`:""}
+  ${effects.map(([text,kind])=>`<small class="effect-${kind}">${I18n.text(text)}</small>`).join("")}
  </div>`;
- $("statsBody").innerHTML=groups.map(([title,items])=>`<section class="stats-section"><h3>${title}</h3>${items.length?`<div class="stats-grid">${items.map(itemHtml).join("")}</div>`:`<div class="stats-empty">없음</div>`}</section>`).join("");
+ $("statsBody").innerHTML=groups.map(([title,items])=>`<section class="stats-section"><h3>${t(title)}</h3>${items.length?`<div class="stats-grid">${items.map(itemHtml).join("")}</div>`:`<div class="stats-empty">${t("없음")}</div>`}</section>`).join("");
  for(const button of $("statsBody").querySelectorAll(".stat-info")){
   UpgradeUI.bindStatInfo(button,button.dataset.stat,button.previousElementSibling.textContent);
  }
@@ -892,14 +913,14 @@ function renderOverloadHud(){
  const heading=$("overloadTitle");
  hud.hidden=stage==="normal";
  $("overloadBorder").hidden=stage!=="overload";
- const title=OVERLOAD_HUD_LABELS[stage]||"";
+ const title=t(OVERLOAD_HUD_LABELS[stage]||"");
  if(heading.textContent!==title)heading.textContent=title;
  if(hud.hidden)return;
  hud.dataset.stage=stage;
- $("overloadCount").textContent=`몹 ${count} / ${capacity}`;
+ $("overloadCount").textContent=t("몹 {0} / {1}",count,capacity);
  $("overloadHint").textContent=stage==="overload"
-  ?`몹을 ${overloadLimits.release}마리 이하로 줄이면 해제돼요.`
-  :"몹을 처치해 수를 줄이세요.";
+  ?t("몹을 {0}마리 이하로 줄이면 해제돼요.",overloadLimits.release)
+   :t("몹을 처치해 수를 줄이세요.");
  const meter=$("overloadMeter");
  meter.hidden=stage==="caution";
  meter.max=capacity;
@@ -908,23 +929,29 @@ function renderOverloadHud(){
 function clockLabel(seconds){
  return `${String(Math.floor(seconds/60)).padStart(2,"0")}:${String(seconds%60).padStart(2,"0")}`;
 }
-let hudSeconds=0,hudKills=0;
+let hudSeconds=-1,hudKills=-1;
 function renderRunHud(){
  const seconds=Math.floor(spawnClock());
  const newSecond=seconds!==hudSeconds,killsChanged=s.kills!==hudKills;
  if(newSecond){hudSeconds=seconds;$("clock").textContent=clockLabel(seconds)}
- if(killsChanged){hudKills=s.kills;$("killsHud").textContent=`무력화 ${PlayRecordsUI.formatCount(s.kills)}`}
- if(newSecond||killsChanged)$("scoreHud").textContent=`점수 ${PlayRecordsUI.formatCount(defeatScore()+seconds)}`;
+ if(killsChanged){hudKills=s.kills;$("killsHud").textContent=t("무력화 {0}",PlayRecordsUI.formatCount(s.kills))}
+ if(newSecond||killsChanged)$("scoreHud").textContent=t("점수 {0}",PlayRecordsUI.formatCount(defeatScore()+seconds));
 }
-function renderHud(){let p=s.p;$("xpFill").style.width=`${p.xp/xpRequired(p.level)*100}%`;$("xpText").textContent=`레벨 ${p.level} · 경험치 ${Math.floor(p.xp)} / ${xpRequired(p.level)}`;renderRunHud();$("hpFill").style.width=`${p.hp/p.maxHp*100}%`;$("hpText").textContent=`체력 ${Math.ceil(p.hp)} / ${p.maxHp}`;$("weaponHud").textContent=`${WEAPONS[s.weapon].name} Lv.${s.weaponLevel} · 탄약 ${s.ammo}/${magazineSize()}${s.reload>0?" · 재장전 중":""} · 사운드 ${muted?"OFF":"ON"}`;renderOverloadHud()}
+function renderHud(){let p=s.p;$("xpFill").style.width=`${p.xp/xpRequired(p.level)*100}%`;$("xpText").textContent=t("레벨 {0} · 경험치 {1} / {2}",p.level,Math.floor(p.xp),xpRequired(p.level));renderRunHud();$("hpFill").style.width=`${p.hp/p.maxHp*100}%`;$("hpText").textContent=t("체력 {0} / {1}",Math.ceil(p.hp),p.maxHp);$("weaponHud").textContent=`${t(WEAPONS[s.weapon].name)} Lv.${s.weaponLevel} · ${t("탄약 {0}/{1}",s.ammo,magazineSize())}${s.reload>0?" · "+t("재장전 중"):""} · ${t("사운드 {0}",muted?"OFF":"ON")}`;renderOverloadHud()}
 function showChoices(){
  let signature=s.choices.join("|")+":"+s.pending+":"+s.weapon+":"+s.weaponLevel+":"+JSON.stringify(s.stacks)+":"+JSON.stringify(s.parts)+":"+Settings.unit;
  if(signature===menuSignature)return;
  menuSignature=signature;
  UpgradeUI.render(s.choices,chooseUpgrade);
- $("overlay").hidden=false;$("heading").textContent="레벨 업!";
- $("subtitle").textContent=`업그레이드를 선택하세요 · 남은 선택 ${s.pending}`;
+ $("overlay").hidden=false;$("heading").textContent=t("레벨 업!");
+ $("subtitle").textContent=t("업그레이드를 선택하세요 · 남은 선택 {0}",s.pending);
  $("skipUpgrade").hidden=false;
+}
+function renderFinalResult(score){
+ $("heading").textContent=t("게임 오버");
+ $("finalScore").textContent=t("{0}점",PlayRecordsUI.formatCount(score.total));
+ $("finalRunSummary").textContent=t("생존 {0} · 무력화 {1} · 최종 Lv.{2}",clockLabel(score.survivalPoints),PlayRecordsUI.formatCount(s.kills),s.p.level);
+ $("finalScoreBreakdown").replaceChildren(PlayRecordsUI.createScoreBreakdown(score));
 }
 function showGameOver(){
  UpgradeUI.close();
@@ -938,11 +965,8 @@ function showGameOver(){
  overlay.hidden=false;
  overlay.setAttribute("data-game-over","");
  overlay.scrollTop=0;
- $("heading").textContent="게임 오버";
  $("subtitle").textContent="";
- $("finalScore").textContent=`${PlayRecordsUI.formatCount(score.total)}점`;
- $("finalRunSummary").textContent=`생존 ${clockLabel(score.survivalPoints)} · 무력화 ${PlayRecordsUI.formatCount(s.kills)} · 최종 Lv.${s.p.level}`;
- $("finalScoreBreakdown").replaceChildren(PlayRecordsUI.createScoreBreakdown(score));
+ renderFinalResult(score);
  $("finalScoreDetails").open=false;
  $("gameOverResults").hidden=false;
  $("cards").replaceChildren();
@@ -963,8 +987,11 @@ function render(){
  if(profiling)profiler.endScope("render.ui",mark);
 }
 let started=false,settingsOpen=false,countdownEnd=0,settingsCountdownRemaining=0,lastRender=0,fpsStart=0,fpsFrames=0;
+function isRunActive(now){
+ return started&&!settingsOpen&&now>=countdownEnd&&!paused&&!statsOpen&&!autoPaused&&s.p.hp>0;
+}
 function isPlaying(now){
- return started&&!settingsOpen&&now>=countdownEnd&&!paused&&!statsOpen&&!autoPaused&&!s.choices.length&&s.p.hp>0;
+ return isRunActive(now)&&!s.choices.length;
 }
 function renderHudActions(){
  const pauseButton=$("quickPause"),stopped=paused||autoPaused;
@@ -974,17 +1001,17 @@ function renderHudActions(){
  $("gameSettings").hidden=!inGame||stopped||obstructed;
  const pauseKey=Settings.keys.pause;
  if(stopped){
-  const title=$("pauseTitle"),text=autoPaused?"화면 비활성화 · 일시정지":"일시정지";
+  const title=$("pauseTitle"),text=t(autoPaused?"화면 비활성화 · 일시정지":"일시정지");
   if(title.textContent!==text)title.textContent=text;
  }
  if(pauseButton.dataset.pauseKey!==pauseKey||pauseButton.hasAttribute("data-paused")!==stopped){
-  const label=stopped?"계속하기":"일시정지";
+  const label=t(stopped?"계속하기":"일시정지");
   const key=keyLabel(pauseKey);
   pauseButton.dataset.pauseKey=pauseKey;
   pauseButton.dataset.tooltip=`${label} (${key})`;
   pauseButton.setAttribute("aria-label",label);
   pauseButton.toggleAttribute("data-paused",stopped);
-  $("pauseHelp").textContent=`${key} 또는 계속하기를 눌러 재개`;
+  $("pauseHelp").textContent=t("{0} 또는 계속하기를 눌러 재개",key);
  }
 }
 function frame(now){
@@ -999,15 +1026,16 @@ function frame(now){
    if(s.choices.length||s.p.hp<=0){acc=0;break}
   }
  }else acc=0;
+ BackgroundMusic.sync(!started ? "idle" : s.p.hp<=0 ? "ended" : isRunActive(now) ? "playing" : "paused");
  const interval=Settings.cap==="0"?0:1000/+Settings.cap;let rendered=false;
  if(!interval||now-lastRender>=interval-.5){lastRender=interval?now-((now-lastRender)%interval):now;render();fpsFrames++;rendered=true;}
  if(now-fpsStart>=500){
   const rate=fpsFrames*1000/(now-fpsStart),lines=[];
   if(Settings.fps)lines.push('FPS: '+Math.round(rate));
   if(Settings.frameTime)lines.push('Frame: '+(rate?1000/rate:0).toFixed(2)+' ms');
-  if(Settings.objects)lines.push(`적 ${s.enemies.length} · 경험치 ${s.gems.length} · 투사체 ${s.shots.length} · 드론 ${s.drones.length} · 파티클 ${s.particles.length}`);
+  if(Settings.objects)lines.push(t("적 {0} · 경험치 {1} · 투사체 {2} · 드론 {3} · 파티클 {4}",s.enemies.length,s.gems.length,s.shots.length,s.drones.length,s.particles.length));
   if(Settings.camera){const view=gameView();lines.push(`Camera: ${Math.round(view.x)}, ${Math.round(view.y)}`)}
-  if(Settings.audioDebug)lines.push(`Audio: ${soundEngine.voices.size}/${Settings.voices} · ${soundEngine.ctx?.state||'대기'}`);
+  if(Settings.audioDebug)lines.push(`Audio: ${soundEngine.voices.size}/${Settings.voices} · ${soundEngine.ctx?.state||t('대기')}`);
   $("fpsCounter").textContent=lines.join('\n');fpsStart=now;fpsFrames=0;
  }
  const countdown=$("countdownDisplay");
@@ -1043,7 +1071,7 @@ function resize(){
  if(canvas.width!==w||canvas.height!==hgt){canvas.width=w;canvas.height=hgt}ctx.imageSmoothingEnabled=Settings.smoothing;window.updateResolutionLabel?.();
  profiler.layoutPanel();
 }
-window.updateResolutionLabel=()=>{const el=$("actualResolution");if(el)el.textContent=`실제 ${canvas.width} × ${canvas.height}`};
+window.updateResolutionLabel=()=>{const el=$("actualResolution");if(el)el.textContent=t("실제 {0} × {1}",canvas.width,canvas.height)};
 addEventListener("resize",resize);
 window.visualViewport?.addEventListener("resize",resize);
 resize();
@@ -1081,7 +1109,11 @@ function pauseForHiddenDocument(){
  paused=false;
  $("pause").hidden=false;
 }
-document.addEventListener("visibilitychange",pauseForHiddenDocument);
+document.addEventListener("visibilitychange",()=>{
+ pauseForHiddenDocument();
+ BackgroundMusic.applySettings();
+ if(document.hidden&&Settings.backgroundPause&&started&&s.p.hp>0)BackgroundMusic.sync("paused");
+});
 $("resumePause").onclick=()=>{paused=false;autoPaused=false;keys.clear();acc=0;last=performance.now();$("pause").hidden=true};$("resume").onclick=()=>{paused=false;$("overlay").hidden=true};
 let stickPointer=null,stickVector={x:0,y:0};
 const stickBase=$("stickBase"),stickKnob=$("stickKnob");
@@ -1121,7 +1153,7 @@ bindTouchButton("touchPause",()=>{
  $("pause").hidden=!paused;
 });
 bindTouchButton("touchMute",()=>{toggleMute();renderHud()});
-function restartGame(){UpgradeUI.close();soundEngine.stop();s=makeState();renderOverloadHud();if(profiler.enabled)profiler.resetEnemyWorld();keys.clear();acc=0;paused=false;statsOpen=false;autoPaused=false;$("stats").hidden=true;$("pause").hidden=true;$("overlay").hidden=true;$("overlay").removeAttribute("data-game-over");$("gameOverResults").hidden=true;$("gameOverActions").hidden=true;$("shareGameOver").onclick=null;$("restartGame").hidden=true;menuSignature="";renderRunHud();last=performance.now();countdownEnd=last+Number(Settings.countdown)*1000}
+function restartGame(){UpgradeUI.close();soundEngine.stop();BackgroundMusic.reset();s=makeState();renderOverloadHud();if(profiler.enabled)profiler.resetEnemyWorld();keys.clear();acc=0;paused=false;statsOpen=false;autoPaused=false;$("stats").hidden=true;$("pause").hidden=true;$("overlay").hidden=true;$("overlay").removeAttribute("data-game-over");$("gameOverResults").hidden=true;$("gameOverActions").hidden=true;$("shareGameOver").onclick=null;$("restartGame").hidden=true;menuSignature="";renderRunHud();last=performance.now();countdownEnd=last+Number(Settings.countdown)*1000}
 $("restartGame").onclick=()=>{restartGame();beginPlayRecord()};
 $("skipUpgrade").onclick=()=>{
  if(s.pending&&s.choices.length&&!paused&&!autoPaused&&!settingsOpen&&s.p.hp>0)finishUpgradeChoice();
@@ -1134,7 +1166,7 @@ $("gameSettings").onclick=()=>openSettings();
 $("portraitSettings").onclick=()=>openSettings();
 $("quitGame").onclick=()=>gameConfirm("현재 게임을 포기하고 시작 화면으로 돌아갈까요?",()=>{finishPlayRecord("quit");restartGame();started=false;$("startScreen").hidden=false},"게임 포기");
 s=makeState();
-window.applyGameSettings=function(){if(playRecord&&!playRecord.custom&&hasCustomBalance())markPlayCustom();syncEnemyConfigs();overloadLimits=overloadThresholds();GRAPHICS_SCALE=Settings.scale/100;muted=Settings.mutes.master;soundEngine.applySettings();$("fpsCounter").hidden=![Settings.fps,Settings.frameTime,Settings.objects,Settings.camera,Settings.audioDebug].some(Boolean);$("hud").style.setProperty("--hud-scale",Settings.uiScale/100);for(const id of ["hud","health","hint"]){$(id).style.scale=Settings.uiScale/100;$(id).style.opacity=Settings.opacity/100}stickBase.style.width=stickBase.style.height=132*Settings.stickSize/100+"px";stickBase.style.opacity=Settings.stickOpacity/100;stickKnob.style.width=stickKnob.style.height=50*Settings.stickSize/100+"px";stickKnob.style.left=stickKnob.style.top=39*Settings.stickSize/100+"px";stickBase.style.left="28px";stickBase.style.top="";for(const b of document.querySelectorAll(".touchBtn")){b.style.width=b.style.height=64*Settings.buttonSize/100+"px";let pos=Settings.layout[b.id];b.style.position=pos?"fixed":"relative";b.style.left=pos?`clamp(${32*Settings.buttonSize/100}px, ${pos.x*100}vw, calc(100vw - ${32*Settings.buttonSize/100}px))`:"";b.style.top=pos?`clamp(${32*Settings.buttonSize/100}px, ${pos.y*100}vh, calc(100vh - ${32*Settings.buttonSize/100}px))`:"";b.style.transform=pos?"translate(-50%,-50%)":""}$("touchButtons").style.gridTemplateColumns=`repeat(2,${64*Settings.buttonSize/100}px)`;resize();if(statsOpen)renderStats();};
+window.applyGameSettings=function(){const languageChanged=I18n.set(Settings.language);if(languageChanged){hudSeconds=hudKills=-1;overloadHudSignature=menuSignature="";delete $("quickPause").dataset.pauseKey;renderHud();renderHudActions();if(s.gameOverSound)renderFinalResult(scoreSnapshot());else if(s.choices.length)showChoices();}if(playRecord&&!playRecord.custom&&hasCustomBalance())markPlayCustom();syncEnemyConfigs();overloadLimits=overloadThresholds();GRAPHICS_SCALE=Settings.scale/100;muted=Settings.mutes.master;soundEngine.applySettings();BackgroundMusic.applySettings();$("fpsCounter").hidden=![Settings.fps,Settings.frameTime,Settings.objects,Settings.camera,Settings.audioDebug].some(Boolean);$("hud").style.setProperty("--hud-scale",Settings.uiScale/100);for(const id of ["hud","health","hint"]){$(id).style.scale=Settings.uiScale/100;$(id).style.opacity=Settings.opacity/100}stickBase.style.width=stickBase.style.height=132*Settings.stickSize/100+"px";stickBase.style.opacity=Settings.stickOpacity/100;stickKnob.style.width=stickKnob.style.height=50*Settings.stickSize/100+"px";stickKnob.style.left=stickKnob.style.top=39*Settings.stickSize/100+"px";stickBase.style.left="28px";stickBase.style.top="";for(const b of document.querySelectorAll(".touchBtn")){b.style.width=b.style.height=64*Settings.buttonSize/100+"px";let pos=Settings.layout[b.id];b.style.position=pos?"fixed":"relative";b.style.left=pos?`clamp(${32*Settings.buttonSize/100}px, ${pos.x*100}vw, calc(100vw - ${32*Settings.buttonSize/100}px))`:"";b.style.top=pos?`clamp(${32*Settings.buttonSize/100}px, ${pos.y*100}vh, calc(100vh - ${32*Settings.buttonSize/100}px))`:"";b.style.transform=pos?"translate(-50%,-50%)":""}$("touchButtons").style.gridTemplateColumns=`repeat(2,${64*Settings.buttonSize/100}px)`;resize();if(statsOpen)renderStats();};
 window.onSettingsOpen=()=>{
  UpgradeUI.close();
  settingsOpen=true;
