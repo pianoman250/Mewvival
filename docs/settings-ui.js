@@ -50,6 +50,16 @@
   const mobileNames = ["재장전", "스탯", "일시정지", "음소거"];
   const detail = {enemyLimit:'동시 존재 상한은 최대 500까지 설정할 수 있습니다. 낮추면 기존 몹은 그대로 두고 새 생성을 멈춥니다.',hashMode:'AABB는 충돌 영역이 닿는 모든 셀에, Center는 중심 셀에 등록합니다.',enemyFarInterval:'화면과 플레이어에서 멀리 떨어진 몹의 이동을 묶어 처리하는 주기입니다.',scale:'객체의 그림 크기만 변경합니다. 충돌 판정은 유지됩니다.',cap:'초당 렌더링 횟수를 제한합니다. 게임 진행 속도는 유지됩니다.',motion:'이동 및 대기 애니메이션을 켜거나 끕니다.',particles:'적 처치 등의 입자 효과를 표시합니다.',grid:'배경 격자를 표시합니다.',fullscreen:'브라우저 전체 화면을 전환합니다.',master:'모든 사운드의 전체 출력 크기입니다.',combat:'무기 발사음의 출력 크기입니다.',effects:'피격 및 경험치 등 효과음의 출력 크기입니다.',ui:'레벨업 등 UI 효과음의 출력 크기입니다.',music:'배경 음악 출력 크기입니다.',uiScale:'HUD의 표시 크기를 변경합니다.',opacity:'HUD의 불투명도를 변경합니다.',hp:'플레이어 체력 바를 표시합니다.',ammo:'탄창 바를 표시합니다.',damage:'적에게 가한 피해량을 표시합니다.',xp:'획득 경험치를 표시합니다.',unit:'주무기 상세 정보에 나오는 사거리 참고 단위를 변경합니다.',language:'게임 표시 언어를 변경합니다.',autoReload:'탄창이 비면 자동으로 재장전합니다.',bindings:'PC 단축키를 변경합니다.',stickSize:'모바일 조이스틱 크기를 변경합니다.',stickOpacity:'조이스틱 불투명도를 변경합니다.',stickMode:'고정 위치 또는 터치 위치에 조이스틱을 배치합니다.',buttonSize:'모바일 버튼 크기를 변경합니다.',layout:'모바일 버튼을 드래그하여 배치합니다.',vibration:'지원 기기에서 피격 시 진동합니다.',countdown:'게임 시작 전 대기 시간입니다.',backgroundPause:'페이지가 숨겨지면 게임을 정지합니다.',backgroundMute:'페이지가 숨겨지면 소리를 끕니다.',reset:'모든 설정을 기본값으로 복원합니다.',baseResolution:'렌더링 기준 해상도를 선택합니다. 화면 비율은 유지됩니다.',customW:'사용자 지정 기준 가로 픽셀 수입니다.',customH:'사용자 지정 기준 가로 픽셀 수입니다.',resolution:'기준 해상도에 적용할 배율입니다.',density:'생성하는 파티클 수의 배율입니다.',smoothing:'이미지 확대 시 보간을 적용합니다.',voices:'동시 재생할 효과음의 최대 개수입니다.',fps:'실제 렌더링 FPS를 표시합니다. F2로 전환할 수 있습니다.',frameTime:'렌더링 프레임 간 평균 시간입니다.',hitboxes:'노란 사각형은 몹끼리의 충돌 영역, 파란 점선 원은 투사체 피격 범위, 녹색 원은 플레이어 몸체입니다.',objects:'현재 게임 객체 수를 표시합니다.',camera:'카메라의 월드 좌표를 표시합니다.',audioDebug:'오디오 활성 음성과 상태를 표시합니다.',profiler:'실행 세션 동안만 성능을 측정합니다. 기본적으로 꺼져 있으며 측정 자료는 JSON/CSV로 로컬 저장할 수 있습니다.',autosave:'설정 변경을 브라우저에 자동 저장합니다.'};
   Object.assign(detail, {
+    fieldVisuals:"자기장 그림 표시를 켜거나 끕니다.",
+    fieldOpacity:"자기장 그림의 불투명도를 조절합니다.",
+    statusHud:"획득한 조건부 효과와 쿨타임을 표시합니다.",
+    statusHudOpacity:"상태 효과 HUD의 불투명도를 조절합니다.",
+    hudPreset:"현재 화면 유형의 HUD 위치를 선택합니다.",
+    hudMode:"현재 화면 유형의 상태 효과 배치를 선택합니다.",
+    hudEdit:"HUD를 끌어 위치와 크기를 편집합니다.",
+    hudReset:"현재 화면 유형의 HUD 배치를 복원합니다.",
+    unit: "카메라 디버그 좌표에 표시할 단위를 선택합니다.",
+    rangeOpacity: "사거리와 경험치 흡수 범위 점선의 불투명도를 조절합니다.",
     attackRange: "현재 주무기의 사거리를 플레이어 주변에 점선으로 표시합니다.",
     xpAttractionRange: "일반 경험치 흡수 범위를 민트색 점선으로 표시합니다. 경험치 자석의 전체 맵 효과는 원 크기에 반영되지 않습니다.",
     developerMinimap: "전체 맵의 플레이어, 몬스터, 카메라 영역을 초당 10회 갱신해 표시합니다.",
@@ -226,7 +236,7 @@
     if (!found) textElement("p", "일치하는 설정이 없어요.", rows);
   }
 
-  function confirmationBox(message, accept, title) {
+  function confirmationBox(message, accept, title, acceptLabel = "확인") {
     if (confirmation) return;
     const dialog = document.createElement("dialog");
     confirmation = dialog;
@@ -239,7 +249,7 @@
     actions.className = "confirmActions";
     dialog.append(actions);
     const cancel = button("취소", dismissConfirmation, actions);
-    button("확인", () => { dismissConfirmation(); accept(); }, actions);
+    button(acceptLabel, () => { dismissConfirmation(); accept(); }, actions);
     document.body.append(dialog);
     dialog.addEventListener("cancel", event => {
       event.preventDefault();
@@ -257,7 +267,7 @@
     dialog.remove();
   }
 
-  window.gameConfirm = (message, accept, title = "확인") => confirmationBox(message, accept, title);
+  window.gameConfirm = (message, accept, title = "확인", acceptLabel) => confirmationBox(message, accept, title, acceptLabel);
 
   function actionKey(key) {
     return key === "bindings" ? "keys" : key === "layout" ? "layout" : key;
@@ -266,10 +276,12 @@
   function isChanged(key, defaultValue) {
     if (key === "bindings") return Object.keys(DefaultKeys).some(key => Settings.keys[key] !== DefaultKeys[key]);
     if (key === "layout") return Object.keys(Settings.layout).length > 0;
-    return defaultValue !== "action" && (Settings[key] !== defaultValue || Boolean(Settings.mutes[key]));
+    return defaultValue !== "action" && (settingValue(key) !== defaultValue || Boolean(Settings.mutes[key]));
   }
 
   function choiceLabel(key, value) {
+    if(key==="hudPreset")return HudLayout.presets[value];
+    if(key==="hudMode")return HudLayout.modes[value];
     if (key === "language") return value === "ko" ? "한국어" : "English";
     if (key === "controlEnvironment") return controls[value];
     if (key === "baseResolution") {
@@ -362,7 +374,7 @@
     } else {
       const select = labelled(document.createElement("select"));
       for (const choice of min) select.add(new Option(I18n.text(choiceLabel(key, choice)), choice));
-      select.value = Settings[key];
+      select.value = settingValue(key);
       select.disabled = pending;
       select.onchange = () => {
         changeSetting(key, select.value);
@@ -522,6 +534,11 @@
 
   function action(key) {
     if (key === "reset") return resetAll();
+    if(key==="hudEdit")return StatusHud.open();
+    if(key==="hudReset"){
+      if(!StatusHud.reset())notice("HUD 설정을 저장하지 못했어요.");
+      return refresh();
+    }
     if (key === "records") return PlayRecordsUI.confirmClear(notice);
     if (key === "profiler") {
       window.togglePerformanceProfiler?.();
@@ -562,6 +579,8 @@
     renderNavigation();
     renderContent(keepScroll);
   }
+  window.refreshGameSettings=()=>{if(panel.open)refresh();};
+  HudLayout.watch(()=>{if(panel.open&&!StatusHud.isOpen())refresh();});
 
   const footer = q("settingsFooter");
   const resetCategory = button("현재 카테고리 초기화", () => {

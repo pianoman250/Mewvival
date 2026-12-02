@@ -342,7 +342,7 @@ const EnemySimulation = (() => {
     const distance = Math.hypot(dx, dy);
     const minimum = settings.playerEnemyCollision ? minimumDistance(enemy) : 0;
     if (distance > minimum) {
-      const slow = slowLevel && distance <= 190 + enemy.radius - EnemyTypes.baseRadius ? Math.min(.50, slowLevel * .10) : 0;
+      const slow = slowLevel && distance <= GrowthData.tuning.disruptionRadius + enemy.radius - EnemyTypes.baseRadius ? Math.min(.50, slowLevel * .10) : 0;
       const step = Math.min(enemy.speed * (1 - slow) * dt, distance - minimum);
       let x = dx / distance * step, y = dy / distance * step;
       if (enemy.active && settings.enemyCollision && settings.collisionPushSpeed > 0) {

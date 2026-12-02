@@ -76,34 +76,60 @@ rowsByKey.controlEnvironment=['controlEnvironment','조작 환경','auto',['auto
 rowsByKey.preventCtrlShortcuts=['preventCtrlShortcuts','Ctrl 단축키 방지',true];
 rowsByKey.attackRange=['attackRange','사거리 표시',true];
 rowsByKey.xpAttractionRange=['xpAttractionRange','경험치 흡수 범위 표시',true];
+rowsByKey.rangeOpacity=['rangeOpacity','범위 표시 불투명도',75,10,100,1];
+rowsByKey.fieldVisuals=['fieldVisuals','자기장 시각 효과 표시',true];
+rowsByKey.fieldOpacity=['fieldOpacity','자기장 효과 불투명도',100,10,100,1];
+rowsByKey.statusHud=['statusHud','상태 효과 HUD 표시',true];
+rowsByKey.statusHudOpacity=['statusHudOpacity','상태 효과 HUD 불투명도',85,25,100,1];
+rowsByKey.hudPreset=['hudPreset','상태 효과 HUD 위치','right',Object.keys(HudLayout.presets)];
+rowsByKey.hudMode=['hudMode','상태 효과 HUD 표시 방식','auto',Object.keys(HudLayout.modes)];
+rowsByKey.hudEdit=['hudEdit','HUD 편집','action'];
+rowsByKey.hudReset=['hudReset','HUD 위치 및 크기 초기화','action'];
 rowsByKey.developerMinimap=['developerMinimap','개발자 미니맵',false];
+rowsByKey.unit[1]='디버그 좌표 단위';
 SettingGroups.push(
  ['일반',pick('language','fullscreen','cap'),[]],
  ['그래픽',pick('scale','motion','particles','grid','expression'),[]],
  ['오디오',pick('master','combat','effects','ui','music'),[]],
- ['인터페이스',pick('uiScale','opacity','hp','ammo','attackRange','xpAttractionRange','damage','xp','unit','allStats'),[]],
+ ['인터페이스',pick('uiScale','opacity','hp','ammo','attackRange','xpAttractionRange','rangeOpacity','fieldVisuals','fieldOpacity','statusHud','statusHudOpacity','hudPreset','hudMode','hudEdit','hudReset','damage','xp','allStats'),[]],
  ['조작',pick('autoReload','controlEnvironment','bindings','preventCtrlShortcuts','stickSize','stickOpacity','stickMode','buttonSize','layout','vibration'),[]],
- ['시스템',pick('countdown','backgroundPause','backgroundMute','reset'),[]],
+ ['시스템',pick('countdown','backgroundPause','backgroundMute','profiler','reset'),[]],
  ['렌더링',[],pick('baseResolution','customW','customH','resolution','density','smoothing')],
  ['오디오 엔진',[],pick('voices')],
- ['디버깅',[],pick('fps','frameTime','hitboxes','objects','camera','developerMinimap','audioDebug','profiler')],
+ ['디버깅',[],pick('fps','frameTime','hitboxes','objects','camera','unit','developerMinimap','audioDebug')],
  ['데이터 관리',[],pick('autosave','records')]
 );
 SettingGroups.push(...enemySettingGroups);
 const SettingRows=SettingGroups.flatMap(g=>[...g[1],...g[2]]), DefaultKeys={up:'w',down:'s',left:'a',right:'d',reload:'r',stats:'tab',fps:'f2',mute:'m',pause:'escape'};
 const keyLabel=key=>({escape:"Esc",tab:"Tab"," ":"Space"}[key]||key.toUpperCase());
-const Defaults=Object.fromEntries(SettingRows.filter(r=>r[2]!=='action').map(r=>[r[0],r[2]]));Object.assign(Defaults,{mutes:{master:false,combat:false,effects:false,ui:false,music:false},keys:DefaultKeys,layout:{},developerUnlocked:false});
+const hudProfileKey=key=>key==="hudPreset"?"preset":key==="hudMode"?"mode":null;
+const Defaults=Object.fromEntries(SettingRows.filter(r=>r[2]!=='action'&&!hudProfileKey(r[0])).map(r=>[r[0],r[2]]));Object.assign(Defaults,{mutes:{master:false,combat:false,effects:false,ui:false,music:false},keys:DefaultKeys,layout:{},hudLayouts:{},developerUnlocked:false});
 const cloneSettings=x=>JSON.parse(JSON.stringify(x));
 const Settings=cloneSettings(Defaults);
-const SETTINGS_STORAGE_KEY='surmowval.settings';
-const SETTINGS_SCHEMA_VERSION=9;
+const SETTINGS_STORAGE_KEY='surmowval.demo.settings';
+const SETTINGS_SCHEMA_VERSION=10;
 const TOUCH_LAYOUT_IDS=['touchReload','touchStats','touchPause','touchMute'];
+function settingValue(key){
+ const property=hudProfileKey(key);
+ return property?HudLayout.profile(Settings.hudLayouts)[property]:Settings[key];
+}
+function storeSetting(key,value){
+ const property=hudProfileKey(key);
+ if(property){
+  const screen=HudLayout.type();
+  Settings.hudLayouts[screen]={...HudLayout.profile(Settings.hudLayouts,screen),[property]:value};
+ }else Settings[key]=value;
+}
 
 function loadSettings(){
  try{
-  const saved=JSON.parse(localStorage.getItem(SETTINGS_STORAGE_KEY)||'null');
+  const current=localStorage.getItem(SETTINGS_STORAGE_KEY);
+  const saved=JSON.parse(current??localStorage.getItem('surmowval.settings')??'null');
   if(!saved||typeof saved!=='object'||Array.isArray(saved))return;
+  // The previous public release used schema 9. Later schemas may belong to a different edition.
+  if(current===null&&(!Number.isInteger(saved.schemaVersion??0)||(saved.schemaVersion??0)<0||(saved.schemaVersion??0)>9))return;
   for(const [key,,fallback,min,max] of SettingRows){
+   if(hudProfileKey(key))continue;
    const value=key==='language'?(saved[key]==='한국어'?'ko':saved[key]==='English'?'en':saved[key]):saved[key];
    if(enemyNumericSettings.has(key)){
     Settings[key]=validEnemyNumber(key,value);
@@ -140,6 +166,7 @@ function loadSettings(){
    for(const [key,value] of Object.entries(oldSteps))if(saved[key]===value)Settings[key]=Defaults[key];
   }
   Settings.developerUnlocked=saved.developerUnlocked===true;
+  Settings.hudLayouts=HudLayout.validate(saved.hudLayouts);
   for(const key of Object.keys(Defaults.mutes)){
    if(typeof saved.mutes?.[key]==='boolean')Settings.mutes[key]=saved.mutes[key];
   }
@@ -153,7 +180,7 @@ function loadSettings(){
    }
   }
   // Normal spawn keys are unchanged. Absent per-type keys keep their new defaults.
-  if(!saved.schemaVersion||saved.schemaVersion<SETTINGS_SCHEMA_VERSION)saveSettings(true);
+  if(current===null||!saved.schemaVersion||saved.schemaVersion<SETTINGS_SCHEMA_VERSION)saveSettings(true);
  }catch{}
 }
 function saveSettings(force=false){
@@ -164,13 +191,15 @@ function saveSettings(force=false){
  }catch{return false}
 }
 function changeSetting(key,value){
- Settings[key]=enemyNumericSettings.has(key)?validEnemyNumber(key,value):value;
+ storeSetting(key,enemyNumericSettings.has(key)?validEnemyNumber(key,value):value);
  saveSettings(key==='autosave');
  window.applyGameSettings?.();
 }
 function resetSettings(keys){
  for(const key of keys){
-  if(key in Defaults)Settings[key]=cloneSettings(Defaults[key]);
+  const property=hudProfileKey(key);
+  if(property)storeSetting(key,HudLayout.defaults[property]);
+  else if(key in Defaults)storeSetting(key,cloneSettings(Defaults[key]));
   if(key in Settings.mutes)Settings.mutes[key]=false;
  }
  saveSettings(keys.includes('autosave'));

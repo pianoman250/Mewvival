@@ -1,0 +1,77 @@
+.statusHudBox{
+ position:fixed;z-index:14;display:grid;grid-template-rows:minmax(0,1fr) auto;
+ box-sizing:border-box;padding:4px;border:1px solid #5e769b;border-radius:8px;
+ color:#e4eef9;background:#131d2aec;container:status-hud / size;
+ pointer-events:none;font:12px system-ui;font-variant-numeric:tabular-nums;
+}
+.statusHudBox[hidden],.statusMore[hidden]{display:none}
+body.modal-open #statusHud{visibility:hidden}
+.statusHudItems{
+ list-style:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,168px),1fr));
+ align-content:start;gap:4px;margin:0;padding:1px;overflow:hidden;overscroll-behavior:contain;
+}
+.statusHudItems li{
+ min-width:0;display:grid;grid-template-columns:18px minmax(0,1fr);align-items:center;gap:1px 5px;
+ border-radius:4px;padding:2px 4px;background:#213044;
+}
+.statusIcon{grid-row:1/3;font-size:16px;color:var(--status-color);text-align:center}
+.statusName,.statusText,.statusShort{min-width:0;overflow-wrap:anywhere}
+.statusName{font-weight:650}
+.statusText{font-size:11px;color:#c8daee}
+.statusShort{display:none}
+.statusHudItems progress{grid-column:1/-1;height:3px;width:100%;accent-color:var(--status-color)}
+.statusHudBox[data-mode=list] .statusHudItems{grid-template-columns:minmax(0,1fr)}
+.statusHudBox[data-mode=icons] .statusHudItems{grid-template-columns:repeat(auto-fit,minmax(min(100%,73px),1fr))}
+.statusHudBox[data-mode=icons] li{grid-template-columns:14px minmax(0,1fr);column-gap:3px;padding-inline:3px}
+.statusHudBox[data-mode=icons] :is(.statusName,.statusText){display:none}
+.statusHudBox[data-mode=icons] .statusShort{display:block}
+.statusHudBox[data-mode=icons] .statusIcon{grid-row:1}
+.statusMore{pointer-events:auto;min-height:24px;background:#2b4059;color:inherit;border:0;border-radius:4px;font:inherit;cursor:pointer}
+@media(pointer:coarse){.statusMore{min-height:34px}}
+@container status-hud (max-width:155px){
+ .statusHudBox[data-mode=auto] .statusHudItems{grid-template-columns:repeat(auto-fit,minmax(min(100%,65px),1fr))}
+ .statusHudBox[data-mode=auto] li{grid-template-columns:14px minmax(0,1fr);column-gap:3px;padding-inline:3px}
+ .statusHudBox[data-mode=auto] :is(.statusName,.statusText){display:none}
+ .statusHudBox[data-mode=auto] .statusShort{display:block}
+ .statusHudBox[data-mode=auto] .statusIcon{grid-row:1}
+}
+@container status-hud (max-height:115px){
+ .statusHudItems{gap:2px}
+ .statusHudBox:is([data-mode=auto],[data-mode=list]) .statusHudItems{grid-template-columns:repeat(auto-fit,minmax(min(100%,100px),1fr))}
+ .statusHudBox:is([data-mode=auto],[data-mode=list]) .statusName{display:none}
+ .statusHudBox:is([data-mode=auto],[data-mode=list]) .statusIcon{grid-row:1}
+}
+#hudEditor{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;border:0;padding:0;margin:0;background:#10192644;color:#e4eef9;overflow:hidden}
+#hudEditor::backdrop{background:#050b1470}
+#hudEditorToolbar{position:absolute;left:max(10px,var(--safe-left));top:max(8px,var(--safe-top));right:max(10px,var(--safe-right));padding:7px 10px;border:1px solid #5c7494;border-radius:8px;background:#1a283b;z-index:20}
+#hudEditorToolbar h2{font-size:16px;margin:0 0 5px}
+.hudEditControls{display:flex;flex-wrap:wrap;gap:5px;align-items:center}
+.hudEditControls button{touch-action:manipulation}
+.hudEditControls label{display:flex;gap:4px;align-items:center;font-size:12px}
+.hudEditControls select{min-height:36px;background:#26394d;color:inherit;font:inherit;font-size:16px;border-radius:5px}
+#hudEditorNotice{font-size:11px;margin:4px 0 0}
+#hudPreview{padding-top:31px;pointer-events:auto;outline:1px dashed #9ed7ff;outline-offset:1px}
+#hudPreview .statusHudItems{overflow:auto;touch-action:pan-y}
+#hudPreview [data-grip]{position:absolute;z-index:1;padding:0;border:none;background:transparent;color:#e6f4ff;touch-action:none}
+#hudPreview [data-grip=move]{top:1px;left:24px;right:24px;height:29px;border-radius:4px;background:#304867;font-size:22px;cursor:move}
+#hudPreview [data-grip]:not([data-grip=move])::after{content:"";position:absolute;background:#9dd7ff;border-radius:2px;inset:calc(50% - 3px)}
+#hudPreview [data-grip=n],#hudPreview [data-grip=s]{height:22px;left:25%;width:50%;cursor:ns-resize}
+#hudPreview [data-grip=n]{top:-14px}
+#hudPreview [data-grip=s]{bottom:-14px}
+#hudPreview [data-grip=e],#hudPreview [data-grip=w]{width:24px;top:32px;bottom:24px;cursor:ew-resize}
+#hudPreview [data-grip=e]{right:-13px}
+#hudPreview [data-grip=w]{left:-13px}
+#hudPreview :is([data-grip=ne],[data-grip=nw],[data-grip=se],[data-grip=sw]){width:30px;height:30px}
+#hudPreview :is([data-grip=ne],[data-grip=nw]){top:-8px}
+#hudPreview :is([data-grip=se],[data-grip=sw]){bottom:-8px}
+#hudPreview :is([data-grip=ne],[data-grip=se]){right:-8px}
+#hudPreview :is([data-grip=nw],[data-grip=sw]){left:-8px}
+#hudPreview :is([data-grip=nw],[data-grip=se]){cursor:nwse-resize}
+#hudPreview :is([data-grip=ne],[data-grip=sw]){cursor:nesw-resize}
+@media(pointer:coarse){
+ #hudPreview :is([data-grip=ne],[data-grip=nw],[data-grip=se],[data-grip=sw]){width:44px;height:44px}
+ #hudPreview [data-grip=move]{left:37px;right:37px;min-height:34px}
+ #hudPreview [data-grip=n],#hudPreview [data-grip=s]{height:30px}
+ #hudPreview [data-grip=e],#hudPreview [data-grip=w]{width:34px}
+ .hudEditControls button,.hudEditControls select{min-height:44px}
+}

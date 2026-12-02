@@ -43,13 +43,13 @@ const MapItems = (() => {
     return BASE_PULL_RANGE * (1 + level * .10);
   }
 
-  function pull(item, player, dt, range, magnet = false) {
+  function pull(item, player, dt, range, magnet = false, speedMultiplier = 1) {
     const dx = player.x - item.x, dy = player.y - item.y;
     const distance = Math.hypot(dx, dy);
     if (distance < range) item.attract = true;
     if (item.attract && distance > 0) {
       const speed = magnet ? MAGNET_PULL_SPEED : PULL_SPEED;
-      const fraction = Math.min(1, speed * dt / distance);
+      const fraction = Math.min(1, speed * speedMultiplier * dt / distance);
       item.x += dx * fraction;
       item.y += dy * fraction;
       if (magnet && fraction === 1) return true;
@@ -57,29 +57,36 @@ const MapItems = (() => {
     return distance < PICKUP_DISTANCE;
   }
 
-  function pullGem(gem, player, dt, range) {
-    return pull(gem, player, dt, range, gem.magnetPull === true);
+  function pullGem(gem, player, dt, range, speedMultiplier) {
+    return pull(gem, player, dt, range, gem.magnetPull === true, speedMultiplier);
   }
 
-  function update(state, player, gems, getView, mapSize, elapsed, dt, range, random = Math.random) {
+  function activate(item, gems, heal) {
+    if (item.kind === "medkit") heal(TYPES.medkit.healing, "medkit");
+    else for (const gem of gems) {
+      if (gem.removed) continue;
+      gem.attract = true;
+      gem.magnetPull = true;
+    }
+  }
+
+  function rescale(state, now, durationFactor, frequencyFactor) {
+    if (durationFactor !== 1) for (const item of state.items) {
+      item.remaining *= durationFactor;
+      item.lifetime = (item.lifetime ?? TYPES[item.kind].lifetime) * durationFactor;
+    }
+    if (frequencyFactor !== 1) for (const kind of kinds) state.next[kind] = now + Math.max(0,state.next[kind]-now)*frequencyFactor;
+  }
+
+  function update(state, player, getView, mapSize, elapsed, dt, range, modifiers, onPickup, random = Math.random) {
     const counts = { medkit: 0, magnet: 0 };
     let kept = 0;
     for (const item of state.items) {
       const canCollect = item.kind !== "medkit" || player.hp < player.maxHp;
       if (!canCollect) item.attract = false;
-      if (canCollect && pull(item, player, dt, range)) {
-        if (item.kind === "medkit") {
-          if (player.hp < player.maxHp) {
-            player.hp = Math.min(player.maxHp, player.hp + TYPES.medkit.healing);
-            continue;
-          }
-        } else {
-          for (const gem of gems) {
-            gem.attract = true;
-            gem.magnetPull = true;
-          }
-          continue;
-        }
+      if (canCollect && pull(item, player, dt, range, false, modifiers.attraction)) {
+        onPickup(item);
+        continue;
       }
       if (!item.attract) item.remaining -= dt;
       if (item.remaining <= 0 && !item.attract) continue;
@@ -92,10 +99,11 @@ const MapItems = (() => {
     for (const kind of kinds) {
       if (elapsed < state.next[kind]) continue;
       const config = TYPES[kind];
-      state.next[kind] = elapsed + nextDelay(config, random);
+      state.next[kind] = elapsed + nextDelay(config, random) / modifiers.frequency;
       if (counts[kind] >= config.limit) continue;
       const position = spawnPosition(player, view ??= getView(), mapSize, config.radius, random);
-      if (position) state.items.push({ ...position, kind, remaining: config.lifetime, attract: false });
+      const lifetime = config.lifetime * modifiers.duration;
+      if (position) state.items.push({ ...position, kind, lifetime, remaining:lifetime, attract: false });
     }
   }
 
@@ -151,11 +159,11 @@ const MapItems = (() => {
       ctx.stroke();
       ctx.beginPath();
       ctx.strokeStyle = config.glow;
-      ctx.arc(item.x, y, size * .68, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(0, item.remaining / config.lifetime));
+      ctx.arc(item.x, y, size * .68, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(0, item.remaining / (item.lifetime ?? config.lifetime)));
       ctx.stroke();
       ctx.restore();
     }
   }
 
-  return { create, update, draw, pullRange, pullGem };
+  return { create, update, draw, drawIcon, pullRange, pullGem, activate, rescale };
 })();

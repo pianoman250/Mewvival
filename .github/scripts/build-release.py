@@ -11,6 +11,7 @@ from tempfile import NamedTemporaryFile
 
 VERSION = re.compile(r"""^\s*const\s+VERSION\s*=\s*["']([^"']+)["']\s*;""", re.MULTILINE)
 SEMVER = r"(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){2}"
+RELEASE_VERSION = rf"{SEMVER}(?:-demo)?"
 
 
 def replace_declaration(markup, pattern, replacement):
@@ -48,8 +49,8 @@ def bundle(docs):
 
     markup = (docs / "index.html").read_text(encoding="utf-8")
     versions = VERSION.findall(markup)
-    if len(versions) != 1 or not re.fullmatch(SEMVER, versions[0]):
-        raise ValueError("docs/index.html must define exactly one MAJOR.MINOR.PATCH VERSION.")
+    if len(versions) != 1 or not re.fullmatch(RELEASE_VERSION, versions[0]):
+        raise ValueError("docs/index.html must define exactly one MAJOR.MINOR.PATCH VERSION, optionally ending in -demo.")
     version = versions[0]
     markup = re.sub(r'<link rel="stylesheet" href="([^"]+)">', inline_asset("style"), markup)
     markup = re.sub(r'<script src="([^"]+)"></script>', inline_asset("script"), markup)

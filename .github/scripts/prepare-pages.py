@@ -9,7 +9,7 @@ import subprocess
 from tempfile import TemporaryDirectory
 
 
-RELEASE_NAME = re.compile(r"Surmowval-v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.html")
+RELEASE_NAME = re.compile(r"Surmowval-v((?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){2}(?:-demo)?)\.html")
 GAME_VERSION = re.compile(r"""\bconst\s+VERSION\s*=\s*["']([^"']+)["']""")
 CSS_REFERENCE = re.compile(r"""@import\b|url\(\s*["']?([^"'\s)]+)""", re.IGNORECASE)
 RESOURCE_ATTRIBUTES = {
@@ -70,9 +70,9 @@ class GameMarkup(HTMLParser):
 def prepare(release, output):
     version = RELEASE_NAME.fullmatch(release.name)
     if not version:
-        raise ValueError(f"Expected a Surmowval-vMAJOR.MINOR.PATCH.html bundle: {release}")
+        raise ValueError(f"Expected a versioned Surmowval HTML bundle, optionally ending in -demo: {release}")
     markup = release.read_text(encoding="utf-8")
-    if GAME_VERSION.findall(markup) != [".".join(version.groups())]:
+    if GAME_VERSION.findall(markup) != [version[1]]:
         raise ValueError(f"{release.name}: the game VERSION must match the filename.")
     page = GameMarkup()
     page.feed(markup)

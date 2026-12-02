@@ -11,13 +11,13 @@ const UpgradeUI = (() => {
 
   const stats = {
     damage: ["공격력", value => damageLabel(value)],
-    rate: ["공격속도", value => value.toFixed(2) + "/초"],
+    rate: ["공격속도", value => t("{0}회/s",WorldUnits.number(value))],
     mag: ["장탄수", value => value + "발"],
-    movement: ["이동속도", value => movementLabel(value)],
-    range: ["사거리", (value, weapon) => relativeLabel(value, baseWeapon(weapon).range)],
+    movement: ["이동속도", value => movementLabel(value*(1+GrowthEffects.speedBonus(s)))],
+    range: ["사거리", WorldUnits.distance],
     pierce: ["관통", String],
-    speed: ["투사체 속도", (value, weapon) => relativeLabel(value, baseWeapon(weapon).speed)],
-    reloadTime: ["재장전 시간", value => value.toFixed(2) + "초", true],
+    speed: ["투사체 속도", value => WorldUnits.speed(value)],
+    reloadTime: ["재장전 시간", value => t("{0}초",WorldUnits.number(value)), true],
     aimDelayMs: ["최초 조준 지연", value => value + "ms", true],
     count: ["발사당 투사체", value => value + "발"],
     spread: ["투사체 확산각", value => value + "°"]
@@ -27,14 +27,13 @@ const UpgradeUI = (() => {
     barrel: ["damage", "pierce", "speed"], stock: ["rate", "movement"], frame: ["rate", "movement"]
   };
   const generalStats = {
-    magnet: ["경험치 흡수 범위", lv => MapItems.pullRange(lv), value => relativeLabel(value, MapItems.pullRange(0))],
-    projectile_speed: ["투사체 속도", lv => weaponStats(s.weapon, s.weaponLevel, undefined, { ...s.stacks, projectile_speed: lv }).speed, value => relativeLabel(value, baseWeapon().speed)],
+    magnet: ["경험치 흡수 범위", lv => MapItems.pullRange(lv), WorldUnits.distance],
+    projectile_speed: ["투사체 속도", lv => weaponStats(s.weapon, s.weaponLevel, undefined, { ...s.stacks, projectile_speed: lv }).speed, value => WorldUnits.speed(value)],
     vitality: ["최대 체력", lv => playerMaxHp(lv), value => value + " HP"],
-    speed: ["이동속도", lv => weaponStats(s.weapon, s.weaponLevel, undefined, { ...s.stacks, speed: lv }).movement, value => movementLabel(value)],
+    speed: ["이동속도", lv => weaponStats(s.weapon, s.weaponLevel, undefined, { ...s.stacks, speed: lv }).movement, stats.movement[1]],
     wisdom: ["경험치 획득량", lv => 1 + lv * UP.wisdom.v, value => partPercent(value) + "%"],
     familiar: ["전투 드론", lv => lv, value => value + "대"],
-    regeneration: ["체력 재생", lv => lv * UP.regeneration.v, value => value.toFixed(1) + " HP/초"],
-    kill_heal: ["처치 회복", lv => lv * UP.kill_heal.v, value => value.toFixed(1) + " HP/처치"],
+    kill_heal: ["처치 회복", lv => lv * UP.kill_heal.v, value => t("{0} HP/처치",WorldUnits.number(value))],
     emp: ["전기 자기장 피해", lv => lv * UP.emp.v, value => value + "/틱"],
     slow_field: ["교란 자기장 감속", lv => Math.min(.50, lv * UP.slow_field.v), value => partPercent(value) + "%"]
   };
@@ -45,35 +44,31 @@ const UpgradeUI = (() => {
     speed: "현재 무기와 적용 중인 파츠까지 반영한 이동속도입니다.",
     wisdom: "획득한 경험치 구슬의 보상에 이 비율을 적용합니다.",
     familiar: "전투 드론이 플레이어를 따라다니며 사거리 안의 적을 자동으로 공격합니다.",
-    regeneration: "게임 진행 중 현재 체력을 최대 체력까지 회복합니다.",
     kill_heal: "적을 한 마리 처치할 때마다 체력을 회복합니다.",
     emp: "플레이어 주변의 적에게 0.25초마다 피해를 주는 자기장입니다.",
     slow_field: "플레이어 주변 적의 이동속도를 최대 50%까지 낮춥니다."
   };
 
-  function row(label, before, after, format, lowerIsBetter = false, neutral = false) {
+  function row(label, before, after, format, lowerIsBetter = false, neutral = false, limit) {
     const a = format(before), b = format(after);
     const diff = after - before;
     const change = neutral || a === b || Math.abs(diff) < 1e-9 ? "" : (diff < 0) === lowerIsBetter ? "buff" : "debuff";
-    return { label, before: a, after: b, change, direction: diff > 0 ? "↑" : "↓" };
+    const delta=Math.abs(diff)<1e-9||a===b||(neutral&&lowerIsBetter&&!before)?"":(diff>0?"+":"−")+format(Math.abs(diff));
+    const maximum=limit===undefined?"":t(lowerIsBetter?"최소 {0}":"최대 {0}",format(limit));
+    return { label, before: a, after: b, change, delta, maximum, direction: diff > 0 ? "↑" : "↓" };
   }
 
-  function compare(current, next, keys = Object.keys(stats)) {
+  function compare(current, next, limit, keys = Object.keys(stats)) {
     return keys.map(key => {
       const [label, format, lowerIsBetter] = stats[key];
-      if (key === "range" || key === "speed") {
-        const before = current[key] / baseWeapon(current.weapon)[key];
-        const after = next[key] / baseWeapon(next.weapon)[key];
-        return row(label, before, after, value => relativeLabel(value, 1));
-      }
-      return row(label, current[key], next[key], format, lowerIsBetter, key === "spread");
+      return row(label, current[key], next[key], format, lowerIsBetter, key === "spread",limit[key]);
     });
   }
 
   function highlights(rows) {
     return ["buff", "debuff"].flatMap(kind => {
       const changes = rows.filter(item => item.change === kind).slice(0, 2);
-      return changes.length ? [[changes.map(item => t(item.label) + " " + item.direction).join(" · "), kind]] : [];
+      return changes.map(item=>[t(item.label)+" "+item.after+" ("+item.maximum+")",kind]);
     });
   }
 
@@ -96,35 +91,66 @@ const UpgradeUI = (() => {
     const current = weaponStats();
     if (upgrade) {
       const level = s.stacks[choice] || 0;
+      if (GrowthData.effects[choice]) {
+        const next = Math.min(level + 1,upgrade.max);
+        const lower=choice==="repulsion_field",limit=GrowthData.value(choice,upgrade.max);
+        const comparison = row(upgrade.name,GrowthData.value(choice,level),GrowthData.value(choice,next),
+          amount=>GrowthData.formatAmount(choice,amount),lower,!level&&lower,limit);
+        const details = [upgrade.desc,GrowthData.detail(choice,next)].filter(Boolean);
+        if(choice==="healing_field")details.push(t("슬라임 개체당 {0} HP 회복 (최대 {1} HP)",GrowthData.value(choice,next),limit));
+        const status = GrowthEffects.status(s,choice);
+        const rows=[comparison];
+        if(choice==="recon_drone"){
+          const times=GrowthData.reconCooldown;
+          rows.push(row("탐색 쿨타임",times[level-1]??0,times[next-1],amount=>amount?t("{0}초",amount):t("미획득"),true,!level,times.at(-1)));
+        }
+        return { name:upgrade.name, category:SUPPORT_UPGRADES.has(choice)?"보조 장비":"플레이어 업그레이드",
+          rarity:upgrade.rarity, levels:`Lv.${level} → Lv.${next} · ${t("최대 Lv.{0}",upgrade.max)}`,
+          summary:[[upgrade.desc,"buff"],...rows.map(item=>[t(item.label)+" "+item.after+" ("+item.maximum+")"]),
+            ...(choice==="healing_field"?[[details.at(-1),"debuff"]]:[])],
+          rows,sections:[["효과 설명",[...details.map(text=>[text]),...(status?[[status]]:[])]]] };
+      }
       const [label, value, format] = generalStats[choice];
-      const comparison = row(label, value(level), value(level + 1), format);
-      return { name: upgrade.name, category: "플레이어 업그레이드", rarity: upgrade.rarity,
-        levels: `Lv.${level} → Lv.${level + 1}`, summary: [[upgrade.desc, "buff"]],
-        rows: [comparison], sections: [["효과 설명", [[generalNotes[choice]]]]] };
+      const comparison = row(label, value(level), value(level + 1), format,false,false,value(upgrade.max));
+      const fixed=choice==="emp"?[[t("자기장 반경 {0}",rangeLabel(GrowthData.tuning.electricRadius))]]:
+        choice==="slow_field"?[[t("자기장 반경 {0}",rangeLabel(GrowthData.tuning.disruptionRadius))]]:choice==="familiar"?[[t("드론 사거리 {0} · 투사체 속도 {1}",rangeLabel(350),WorldUnits.speed(800))]]:[];
+      return { name: upgrade.name, category: SUPPORT_UPGRADES.has(choice)?"보조 장비":"플레이어 업그레이드", rarity: upgrade.rarity,
+        levels: `Lv.${level} → Lv.${level + 1} · ${t("최대 Lv.{0}",upgrade.max)}`, summary: [[upgrade.desc, "buff"],[comparison.after+" ("+comparison.maximum+")"]],
+        rows: [comparison], sections: [["효과 설명", [[generalNotes[choice]],...fixed]]] };
     }
     if (choice.startsWith("part:")) {
       const id = choice.slice(5), part = PARTS[id], slot = part.slot;
       const equipped = s.parts[slot];
       const level = equipped?.id === id ? equipped.level + 1 : 1;
       const next = weaponStats(s.weapon, s.weaponLevel, { ...part, id, level });
+      const max = weaponStats(s.weapon,s.weaponLevel,{...part,id,level:5});
       const effects = partEffectLines(slot, next, false, id);
       const active = partApplies(s.weapon, slot, id);
-      const levels = equipped && equipped.id !== id
+      const transition = equipped && equipped.id !== id
         ? `${PARTS[equipped.id].name} Lv.${equipped.level} → Lv.1`
         : `Lv.${equipped?.level ?? 0} → Lv.${level}`;
+      const levels=transition+" · "+t("최대 Lv.{0}",5);
+      const potential=active?next:weaponStats(s.weapon,s.weaponLevel,{...part,id,level},s.stacks,slot);
+      const potentialMax=active?max:weaponStats(s.weapon,s.weaponLevel,{...part,id,level:5},s.stacks,slot);
+      const potentialLines=partEffectLines(slot,potential,true), maxLines=partEffectLines(slot,potentialMax,true);
+      const summary=potentialLines.map(([text,kind],index)=>{
+        const current=I18n.text(text), maximum=I18n.text(maxLines[index][0]);
+        return [current===maximum?current:current+" ("+t("최대 효과 {0}",maximum)+")",kind];
+      });
       return { name: part.name, category: PART_SLOT_NAMES[slot] + " 파츠", rarity: part.rarity, levels,
-        summary: active ? effects : [[partManuallyEnabled(slot, id) ? "호환 불가" : "수동 비활성화", "inactive"]],
-        rows: compare(current, next, partStats[slot]),
+        summary: active ? summary : [...effects,...summary],
+        rows: compare(current, next, max,partStats[slot]),
         sections: [
           ...(equipped && partApplies(s.weapon, slot) ? [["현재 파츠 효과", partEffectLines(slot, current)]] : []),
           [active ? "강화·교체 후 파츠 효과" : "파츠 적용 상태", effects],
+          ["최대 강화 효과",maxLines],
           ...(slot === "barrel" && active ? [["관통 구성", [[pierceBreakdown(current) + " → " + pierceBreakdown(next)]]]] : [])
         ] };
     }
     const switching = choice.startsWith("weapon:");
     const weapon = switching ? choice.slice(7) : s.weapon;
     const level = switching ? 1 : s.weaponLevel + 1;
-    const next = weaponStats(weapon, level), rows = compare(current, next);
+    const next = weaponStats(weapon, level), rows = compare(current, next,weaponStats(weapon,5));
     const changes = partChanges(s.weapon, weapon);
     const equipment = Object.entries(PART_SLOT_NAMES).flatMap(([slot, label]) => {
       const active = partApplies(weapon, slot);
@@ -134,12 +160,11 @@ const UpgradeUI = (() => {
       return partEffectLines(slot, next).map(([text, kind]) => [t(label) + " · " + I18n.text(text), kind]);
     });
     return { name: WEAPONS[weapon].name, category: switching ? "주무기 교체" : "주무기 강화",
-      levels: switching ? `${WEAPONS[s.weapon].name} Lv.${s.weaponLevel} → ${WEAPONS[weapon].name} Lv.1` : `Lv.${s.weaponLevel} → Lv.${level}`,
+      levels: (switching ? `${WEAPONS[s.weapon].name} Lv.${s.weaponLevel} → ${WEAPONS[weapon].name} Lv.1` : `Lv.${s.weaponLevel} → Lv.${level}`)+" · "+t("최대 Lv.{0}",5),
       summary: [...highlights(rows), ...changes], rows, nextLabel: switching ? "교체 후" : "강화 후",
       sections: [
         ["무기 고유 효과", [
           [`강화 1레벨당 기본 공격력 +${partPercent(WEAPONS[weapon].upgrade[0])}% · 기본 공격속도 +${partPercent(WEAPONS[weapon].upgrade[1])}%`],
-          ["장비 기본값을 100%로 표시합니다."],
           ...(WEAPONS[weapon].pierceLevels ? [[`Lv.${WEAPONS[weapon].pierceLevels.join("·")}에서 관통 +1씩`]] : []),
           [`관통 구성 · 현재 ${pierceBreakdown(current)} / 변경 후 ${pierceBreakdown(next)}`]
         ]],
@@ -170,7 +195,7 @@ const UpgradeUI = (() => {
     if (model.rows?.length) {
       const table = node("table", "upgrade-compare");
       const header = table.createTHead().insertRow();
-      for (const text of ["능력치", "현재", model.nextLabel ?? "변경 후"]) {
+      for (const text of ["능력치", "현재", model.nextLabel ?? "변경 후","최대 강화"]) {
         const cell = node("th", "", text);
         cell.scope = "col";
         header.append(cell);
@@ -179,7 +204,9 @@ const UpgradeUI = (() => {
       for (const item of model.rows) {
         const tr = body.insertRow(), label = node("th", "", item.label);
         label.scope = "row";
-        tr.append(label, node("td", "", item.before), node("td", item.change ? "effect-" + item.change : "", item.after));
+        const after=node("td", item.change ? "effect-" + item.change : "", item.after);
+        if(item.delta)after.append(node("small","comparisonDelta",item.delta));
+        tr.append(label, node("td", "", item.before),after,node("td","",item.maximum));
       }
       content.append(table);
     }
@@ -316,6 +343,7 @@ const UpgradeUI = (() => {
         sections: [
           ["무기 고유 효과", [
             [`사거리 참고 · ${rangeLabel(current.range)}`],
+            [movementDetails(base)],
             [`레벨당 기본 공격력 +${partPercent(base.upgrade[0])}% · 공격속도 +${partPercent(base.upgrade[1])}%`],
             [`관통 구성 · ${pierceBreakdown(current)}`],
             ...(base.pierceLevels ? [[`Lv.${base.pierceLevels.join("·")}에서 관통 +1씩`]] : []),
@@ -342,9 +370,15 @@ const UpgradeUI = (() => {
       };
     }
     const upgrade = UP[key], level = s.stacks[key] || 0;
-    const [label, value, format] = generalStats[key];
     const category = SUPPORT_UPGRADES.has(key) ? "보조 장비 · {0} · Lv.{1}" : "플레이어 업그레이드 · {0} · Lv.{1}";
-    return { name: upgrade.name, context: t(category, rarityName(upgrade.rarity), level) + (level === 0 ? " " + t("(미획득)") : level === upgrade.max ? " " + t("(최대)") : ""),
+    const context = t(category, rarityName(upgrade.rarity), level) + (level === 0 ? " " + t("(미획득)") : level === upgrade.max ? " " + t("(최대)") : "");
+    if(GrowthData.effects[key]){
+      const details=[upgrade.desc,GrowthData.detail(key,level),GrowthEffects.status(s,key)].filter(Boolean);
+      return {name:upgrade.name,context,values:[[t("최대 Lv.{0}",upgrade.max),t("현재 {0} · 최대 {1}",GrowthData.format(key,level),GrowthData.format(key,upgrade.max))]],
+        sections:[["효과 설명",details.map(text=>[text])]]};
+    }
+    const [label, value, format] = generalStats[key];
+    return { name: upgrade.name, context,
       values: [[label, format(value(level))]],
       sections: [["효과 설명", [[generalNotes[key]], [`레벨당 효과 · ${upgrade.desc}`]]]] };
   }

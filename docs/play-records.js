@@ -1,7 +1,8 @@
 "use strict";
 
 const PlayRecords = (() => {
-  const storageKey = "surmowval.playRecords";
+  const storageKey = "surmowval.demo.playRecords";
+  const legacyKey = "surmowval.playRecords";
   const schemaVersion = 1;
   const slots = ["optic", "magazine", "barrel"];
   const optionalSlots = ["stock", "frame"];
@@ -77,7 +78,7 @@ const PlayRecords = (() => {
     } catch {
       throw new Error("브라우저에서 플레이 기록 저장소를 열 수 없어요.");
     }
-    if (text === null) return [];
+    if (text === null) return migratePublicRecords();
     try {
       return parse(text);
     } catch (error) {
@@ -87,6 +88,25 @@ const PlayRecords = (() => {
 
   function serialize(records, indent = 0) {
     return JSON.stringify({ schemaVersion, records }, null, indent);
+  }
+
+  function migratePublicRecords() {
+    let entries;
+    try {
+      const legacy=JSON.parse(localStorage.getItem(legacyKey)??"null");
+      if(legacy?.schemaVersion===schemaVersion&&Array.isArray(legacy.records))entries=legacy.records;
+    } catch {}
+    const publicVersion=version=>{
+      const match=/^0\.(\d+)\.(\d+)$/.exec(version);
+      return match&&(Number(match[1])<10||Number(match[1])===10&&Number(match[2])<=7);
+    };
+    const records=new Map();
+    for(const record of entries??[]){
+      if(isRecord(record)&&publicVersion(record.version)&&!records.has(record.id))records.set(record.id,record);
+    }
+    const restored=[...records.values()];
+    try{write(restored);}catch{}
+    return restored;
   }
 
   function write(records) {
@@ -122,7 +142,8 @@ const PlayRecords = (() => {
 
   function clear() {
     try {
-      localStorage.removeItem(storageKey);
+      // Keep the empty demo namespace so deleting records never reimports the old list.
+      write([]);
     } catch {
       throw new Error("플레이 기록을 삭제하지 못했어요. 브라우저의 저장 권한을 확인해 주세요.");
     }
