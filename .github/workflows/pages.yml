@@ -1,4 +1,4 @@
-name: Deploy Surmowval to GitHub Pages
+name: Deploy Mewvival to GitHub Pages
 
 on:
   push:
@@ -19,15 +19,16 @@ jobs:
         uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - name: Build and verify the standalone HTML
+      - name: Verify and stage the standard beta
         shell: bash
         run: |
-          release="$(python3 .github/scripts/build-release.py --output-dir "$RUNNER_TEMP/surmowval-build")"
-          python3 .github/scripts/prepare-pages.py "$release" "$RUNNER_TEMP/surmowval-pages" --chrome google-chrome
+          release="Mewvival-v0.20.6.html"
+          echo "41bc337ffc118b1329efe8bcb5bc9509fa33574a6a6ed759d1fee38a86fa33f3  $release" | sha256sum -c -
+          python3 .github/scripts/prepare-pages.py "$release" "$RUNNER_TEMP/mewvival-pages" --chrome google-chrome
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v4
         with:
-          path: ${{ runner.temp }}/surmowval-pages
+          path: ${{ runner.temp }}/mewvival-pages
 
   deploy:
     needs: build

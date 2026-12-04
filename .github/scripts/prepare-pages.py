@@ -1,4 +1,4 @@
-"""Validate and stage the supplied Surmowval bundle for GitHub Pages."""
+"""Validate and stage the supplied game bundle for GitHub Pages."""
 
 import argparse
 from html.parser import HTMLParser
@@ -9,7 +9,7 @@ import subprocess
 from tempfile import TemporaryDirectory
 
 
-RELEASE_NAME = re.compile(r"Surmowval-v((?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){2}(?:-demo)?)\.html")
+RELEASE_NAME = re.compile(r"(?:Mewvival|Surmowval)-v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.html")
 GAME_VERSION = re.compile(r"""\bconst\s+VERSION\s*=\s*["']([^"']+)["']""")
 CSS_REFERENCE = re.compile(r"""@import\b|url\(\s*["']?([^"'\s)]+)""", re.IGNORECASE)
 RESOURCE_ATTRIBUTES = {
@@ -70,10 +70,18 @@ class GameMarkup(HTMLParser):
 def prepare(release, output):
     version = RELEASE_NAME.fullmatch(release.name)
     if not version:
-        raise ValueError(f"Expected a versioned Surmowval HTML bundle, optionally ending in -demo: {release}")
+        raise ValueError(f"Expected a Mewvival-vMAJOR.MINOR.PATCH.html bundle: {release}")
     markup = release.read_text(encoding="utf-8")
-    if GAME_VERSION.findall(markup) != [version[1]]:
+    if GAME_VERSION.findall(markup) != [".".join(version.groups())]:
         raise ValueError(f"{release.name}: the game VERSION must match the filename.")
+    if '<meta name="mewvival-edition" content="standard">' not in markup or not re.search(
+        r"^const DEVELOPER_EDITION=false;$", markup, re.MULTILINE
+    ) or re.search(
+        r"\b(?:DeveloperGrowth|quickGrowth|adjustPoints|editDevelopment|bindDevelopment|resetTemporaryGrowth|"
+        r"applyDeveloperGrowth|openDeveloperGrowth|devGrowth|devPoints|devMeta|endingTest|spawnJson)\b|Shift\+F8",
+        markup,
+    ):
+        raise ValueError("Pages requires a standard bundle with no developer-only entry points.")
     page = GameMarkup()
     page.feed(markup)
     page.close()
@@ -102,7 +110,7 @@ def verify_startup(index, chrome):
     page.feed(result.stdout)
     page.close()
     if result.returncode or not page.start_enabled or not page.startup_error_hidden:
-        raise ValueError("Surmowval failed to reach the start menu when opened as a standalone file.")
+        raise ValueError("The game failed to reach the start menu when opened as a standalone file.")
     print("Verified standalone startup with Chrome and external DNS disabled.")
 
 
