@@ -3537,14 +3537,14 @@ const EnemyTypes = (() => {
   const standardXp = [[1, 60], [2, 20], [3, 15], [5, 5]];
   const definitions = {
     normal: { name: "일반형", scale: 1, hp: 50, speed: 300, damage: 10, points: 10, xp: standardXp,
-      spawn: { start: 0, initial: .3, targets: [1.5, 2.25, 3.5, 4.25] } },
+      spawn: { start: 0, initial: .3, targets: [1.5, 2.25, 3.25, 4] } },
     fast: { name: "신속형", scale: .7, hp: 25, speed: 450, damage: 5, points: 10, xp: standardXp.map(entry => [...entry]),
-      spawn: { start: 120, initial: .2, targets: [1, 1.75, 2.5, 3.25] } },
+      spawn: { start: 120, initial: .2, targets: [1, 1.75, 2.25, 3] } },
     heavy: { name: "중장형", scale: 1.5, hp: 200, speed: 150, damage: 20, points: 30,
       xp: [[3, 60], [5, 20], [10, 15], [20, 5]],
-      spawn: { start: 240, initial: .1, targets: [.5, .75, 1.25, 2] } },
+      spawn: { start: 240, initial: .1, targets: [.5, .75, 1, 1.5] } },
     ranged: { name: "원거리형", scale: .9, hp: 40, speed: 270, damage: 5, points: 20, xp: standardXp,
-      spawn: { start: 360, initial: .15, targets: [.75, 1.25, 1.75, 2.5] },
+      spawn: { start: 360, initial: .15, targets: [.75, 1.25, 1.5, 2.25] },
       attack: {range:200,projectileRange:750,visualRadius:45,damage:15,period:.75,projectileSpeed:600,projectileRadius:12,color:"#c6a2ff"} }
   };
   const ids = Object.keys(definitions);
