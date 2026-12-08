@@ -22,8 +22,8 @@ jobs:
       - name: Verify and stage the standard beta
         shell: bash
         run: |
-          release="Mewvival-v0.21.3.html"
-          echo "c9cddf4eea284fa8ba532cce3f9d498a8d43b00aeca31580b56fd21f43ff78a4  $release" | sha256sum -c -
+          release="Mewvival-v0.21.4.html"
+          echo "7f71b1d31cbd2cef872b8025e4a4f8ffb36385e6338df5d9fdba0b595e464c77  $release" | sha256sum -c -
           python3 .github/scripts/prepare-pages.py "$release" "$RUNNER_TEMP/mewvival-pages" --chrome google-chrome
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v4
